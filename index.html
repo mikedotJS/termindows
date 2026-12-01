@@ -6,308 +6,472 @@
 <title>Termindows zsh</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cascadia+Code:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cascadia+Code:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: an app mock-up, shown as if shipped
-   IDEA Windows Terminal running zsh natively, on a Windows 11 desktop
-   PICTURE the terminal window itself, live and typeable, opened mid-session
-   COLOUR Windows bloom blue wallpaper, Mica charcoal chrome, One Half Dark terminal palette
-   TYPE Segoe UI Variable (Inter fallback) for chrome + Cascadia Code for the shell
-   LAYOUT window centred over the wallpaper, taskbar below; on a phone the window fills the width */
-:root{color-scheme:dark;--wall:#061a3d;--chrome:#202020;--tab:#2b2b2b;--tabon:#0c0c0c;--term:#0c0c0c;--fg:#dcdfe4;--dim:#6b7280;--red:#e06c75;--green:#98c379;--yellow:#e5c07b;--blue:#61afef;--magenta:#c678dd;--cyan:#56b6c2;--accent:#60cdff;--seg1:#0078d4;--seg2:#3b4252;--seg3:#2f7d32}
+/* VOICE work: a shipped-quality product mock-up, nothing around it
+   IDEA Windows Terminal running a native zsh, Warp-style command blocks, Catppuccin Mocha
+   PICTURE the live terminal window on a Windows 11 desktop
+   COLOUR crust/mantle/base ramp of Catppuccin Mocha, blue #89b4fa leads, green/peach/red for state
+   TYPE Segoe UI Variable (Inter fallback) 12/16 chrome, Cascadia Code 14/20 shell
+   LAYOUT window centred over the bloom wallpaper, 48px taskbar; phone: window fills the screen
+   GRID every size and gap is a multiple of 4px; shell rows are exactly 20px */
+:root{
+  color-scheme:dark;
+  --crust:#11111b;--mantle:#181825;--base:#1e1e2e;--s0:#313244;--s1:#45475a;--s2:#585b70;
+  --o0:#6c7086;--o1:#7f849c;--o2:#9399b2;--sub0:#a6adc8;--sub1:#bac2de;--text:#cdd6f4;
+  --rose:#f5e0dc;--mauve:#cba6f7;--red:#f38ba8;--peach:#fab387;--yellow:#f9e2af;--green:#a6e3a1;--teal:#94e2d5;--sky:#89dceb;--sapph:#74c7ec;--blue:#89b4fa;--lav:#b4befe;--pink:#f5c2e7;
+  --line:rgba(255,255,255,.06);--stroke:rgba(255,255,255,.08);--stroke2:rgba(255,255,255,.12);--hover:rgba(255,255,255,.04);--press:rgba(255,255,255,.07);
+  --ui:"Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;
+  --mono:"Cascadia Code","Cascadia Mono",Consolas,ui-monospace,monospace;
+  --row:20px;
+}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--wall);color:var(--fg);font:14px/1.4 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;overflow:hidden}
-.desk{position:fixed;inset:0;background:radial-gradient(60% 70% at 50% 62%,#1e7bff 0%,#0a4fd1 28%,transparent 62%),radial-gradient(45% 55% at 30% 40%,#3fa1ff55,transparent 70%),radial-gradient(50% 50% at 72% 46%,#7a5cff44,transparent 70%),linear-gradient(#04112b,#061a3d 55%,#020a1c)}
-.stage{position:relative;height:100%;display:grid;grid-template-rows:1fr auto;padding:max(3vh,12px) max(4vw,16px,env(safe-area-inset-left,0px)) 0 max(4vw,16px,env(safe-area-inset-right,0px))}
-.win{align-self:center;justify-self:center;width:min(1080px,100%);height:min(680px,100%);display:grid;grid-template-rows:auto 1fr;background:var(--chrome);border:1px solid #ffffff1f;border-radius:8px;box-shadow:0 24px 60px #0008,0 2px 6px #0006;overflow:hidden;transition:width .2s,height .2s}
+body{margin:0;background:#050b1a;color:var(--text);font:400 12px/16px var(--ui);overflow:hidden;-webkit-font-smoothing:antialiased}
+::selection{background:rgba(137,180,250,.3)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:default}
+
+.desk{position:fixed;inset:0;background:
+  radial-gradient(38% 46% at 50% 64%,rgba(137,180,250,.55),transparent 70%),
+  radial-gradient(30% 40% at 36% 52%,rgba(116,199,236,.35),transparent 70%),
+  radial-gradient(34% 44% at 66% 50%,rgba(180,190,254,.30),transparent 70%),
+  radial-gradient(80% 60% at 50% 100%,#0b1f4d,transparent 70%),
+  linear-gradient(#060a17,#081534 60%,#040814)}
+.stage{position:relative;height:100%;display:grid;grid-template-rows:minmax(0,1fr) 48px}
+.area{display:grid;place-items:center;padding:24px max(4vw,16px,env(safe-area-inset-left,0px)) 24px max(4vw,16px,env(safe-area-inset-right,0px))}
+
+/* window: 8px radius, 1px stroke, layered Win11 shadow */
+.win{position:relative;width:min(1040px,100%);height:min(664px,100%);display:grid;grid-template-rows:40px minmax(0,1fr) 24px;background:var(--base);border-radius:8px;box-shadow:0 0 0 1px var(--stroke2),0 32px 64px rgba(0,0,0,.37),0 2px 21px rgba(0,0,0,.22);overflow:hidden;transition:width .2s cubic-bezier(.2,0,0,1),height .2s cubic-bezier(.2,0,0,1),border-radius .2s}
 .win.max{width:100%;height:100%;border-radius:0}
-.bar{display:flex;align-items:flex-end;height:40px;background:var(--chrome);user-select:none}
-.tabs{display:flex;align-items:flex-end;gap:2px;padding-left:8px;overflow:hidden;flex:1}
-.tab{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px 0 12px;border-radius:8px 8px 0 0;background:transparent;color:#c8c8c8;font-size:12px;cursor:default;width:200px;flex:0 1 200px;border:0;font-family:inherit;text-align:left}
-.tab:hover{background:#2d2d2d}
-.tab.on{background:var(--tabon);color:#fff}
+
+/* tab row: 40px, tabs 32px tall, 8px top radius */
+.bar{display:flex;align-items:flex-end;background:var(--crust);position:relative;user-select:none}
+.bar::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--stroke);z-index:0}
+.tabs{display:flex;align-items:flex-end;padding-left:8px;flex:0 1 auto;overflow:hidden}
+.tab{position:relative;z-index:1;display:flex;align-items:center;gap:8px;height:32px;width:220px;flex:0 1 220px;min-width:96px;padding:0 4px 0 12px;border-radius:8px 8px 0 0;color:var(--sub0)}
+.tab:hover{background:var(--hover);color:var(--sub1)}
+.tab.on{background:var(--base);color:var(--text);box-shadow:0 0 0 1px var(--stroke)}
+.tab.on::before,.tab.on::after{content:"";position:absolute;bottom:0;width:8px;height:8px}
+.tab.on::before{left:-8px;background:radial-gradient(circle at 0 0,transparent 7.5px,var(--base) 8px)}
+.tab.on::after{right:-8px;background:radial-gradient(circle at 100% 0,transparent 7.5px,var(--base) 8px)}
+.tab:not(.on)+.tab:not(.on) .sep{position:absolute;left:0;top:8px;width:1px;height:16px;background:var(--stroke2)}
 .tab .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tab .x{width:22px;height:22px;display:grid;place-items:center;border-radius:4px;color:#aaa;font-size:14px}
-.tab .x:hover{background:#ffffff1a;color:#fff}
-.ico{width:16px;height:16px;flex:none}
-.plus,.drop{width:34px;height:30px;margin-bottom:2px;display:grid;place-items:center;border:0;background:transparent;color:#ddd;border-radius:6px;font-size:18px;cursor:default}
-.drop{width:26px;font-size:11px}
-.plus:hover,.drop:hover{background:#ffffff14}
-.caps{display:flex;align-self:stretch}
-.caps button{width:46px;border:0;background:transparent;color:#fff;display:grid;place-items:center;cursor:default}
-.caps button:hover{background:#ffffff14}
-.caps .close:hover{background:#c42b1c}
-.term{position:relative;background:var(--term);padding:10px 14px 14px;overflow-y:auto;font:15px/1.45 "Cascadia Code","Cascadia Mono",Consolas,"JetBrains Mono",monospace;cursor:text;scrollbar-color:#444 transparent}
+.tab .run{width:6px;height:6px;border-radius:3px;background:var(--green);flex:none}
+.tab .x{width:24px;height:24px;display:grid;place-items:center;border-radius:4px;color:var(--o2);flex:none}
+.tab .x:hover{background:var(--press);color:var(--text)}
+.ico{width:16px;height:16px;flex:none;display:block}
+.new{display:flex;height:24px;margin:0 0 4px 4px;border-radius:4px;flex:none}
+.new button{width:31px;height:24px;display:grid;place-items:center;border-radius:4px;color:var(--sub1)}
+.new button:hover{background:var(--hover);color:var(--text)}
+.new button:active{background:var(--press)}
+.drag{flex:1;align-self:stretch}
+.caps{display:flex;align-self:stretch;z-index:1}
+.caps button{width:46px;height:40px;display:grid;place-items:center;color:var(--text)}
+.caps button:hover{background:var(--hover)}
+.caps .close:hover{background:#c42b1c;color:#fff}
+.caps svg{shape-rendering:crispEdges}
+
+/* terminal body: 14/20 Cascadia, blocks padded 12px 16px */
+.term{position:relative;overflow-y:auto;font:400 14px/var(--row) var(--mono);font-feature-settings:"calt" 1;cursor:text;scrollbar-width:thin;scrollbar-color:var(--s1) transparent;padding-bottom:8px}
 .term pre{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
-.pl{display:flex;align-items:center;flex-wrap:wrap;margin-top:6px}
-.pl .rp{margin-left:auto;color:var(--dim);padding-left:12px;white-space:nowrap}
-.seg{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 14px 0 10px;color:#fff;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%);margin-right:-6px}
-.seg+.seg{padding-left:14px;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%,8px 50%)}
-.s1{background:var(--seg1)}.s2{background:var(--seg2);color:var(--blue)}.s3{background:var(--seg3)}.s3.dirty{background:#b58900;color:#111}
-.chev{color:var(--green);font-weight:700}.chev.err{color:var(--red)}
-.cmd{color:var(--green)}.bad{color:var(--red)}.arg{color:var(--fg)}.str{color:var(--yellow)}.flag{color:var(--cyan)}
-.ghost{color:#5c6370}
-.cur{background:var(--fg);color:var(--term);animation:blink 1.06s steps(1) infinite}
-.term:not(.focus) .cur{background:transparent;outline:1px solid var(--fg);color:inherit;animation:none}
-@keyframes blink{50%{background:transparent;color:inherit}}
-@media (prefers-reduced-motion:reduce){.cur{animation:none}}
-.d{color:var(--blue);font-weight:700}.x{color:var(--green);font-weight:700}.m{color:var(--dim)}.r{color:var(--red)}.y{color:var(--yellow)}.g{color:var(--green)}.c{color:var(--cyan)}.p{color:var(--magenta)}.b{color:var(--blue)}.w{color:#fff;font-weight:700}
-.comp{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 16px;margin:2px 0}
-.comp .sel{background:#3e4451}
-#kb{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px}
-.task{height:48px;margin:10px calc(-1*max(4vw,16px)) 0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 12px env(safe-area-inset-bottom,0px);background:#1c1c1ccc;backdrop-filter:blur(30px);border-top:1px solid #ffffff14;color:#fff;font-size:12px}
+.motd{padding:12px 16px;color:var(--o1)}
+.motd b{color:var(--sub1);font-weight:600}
+.blk{position:relative;padding:12px 16px;border-top:1px solid var(--line);animation:enter .15s ease-out}
+.motd+.blk,#out:empty+.blk{border-top-color:transparent}
+.blk:hover{background:rgba(255,255,255,.015)}
+.blk.err{box-shadow:inset 2px 0 0 var(--red)}
+.blk .out{margin-top:4px;color:var(--text)}
+.blk.live{animation:none}
+.blk.live:hover{background:none}
+@keyframes enter{from{opacity:0;transform:translateY(-4px)}}
+.acts{position:absolute;top:8px;right:16px;display:flex;gap:4px;padding:2px;border-radius:6px;background:var(--mantle);box-shadow:0 0 0 1px var(--stroke2),0 4px 12px rgba(0,0,0,.3);opacity:0;transition:opacity .15s;font:500 12px/16px var(--ui)}
+.blk:hover .acts{opacity:1}
+.blk:not(.live) .rp{transition:opacity .15s}
+.blk:not(.live):hover .rp{opacity:0}
+.acts button{height:24px;padding:0 8px;border-radius:4px;color:var(--sub1);display:flex;align-items:center;gap:4px}
+.acts button:hover{background:var(--hover);color:var(--text)}
+
+/* prompt: one 20px row, rounded powerline */
+.pl{display:flex;align-items:center;gap:8px;height:var(--row)}
+.segs{display:inline-flex;height:var(--row);border-radius:10px;overflow:hidden;flex:none;font-size:13px;font-weight:600}
+.seg{position:relative;display:inline-flex;align-items:center;gap:6px;padding:0 10px 0 16px;margin-left:-8px;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%)}
+.seg:first-child{margin-left:0;padding-left:10px}
+.seg:last-child{clip-path:none;padding-right:10px}
+.seg.os{background:var(--s1);color:var(--blue);z-index:3}
+.seg.dir{background:var(--blue);color:var(--crust);z-index:2}
+.seg.dir i{font-style:normal;opacity:.72;font-weight:400}
+.seg.git{background:var(--green);color:var(--crust);z-index:1}
+.seg.git.dirty{background:var(--peach)}
+.rp{margin-left:auto;display:flex;gap:12px;color:var(--o1);white-space:nowrap;font-size:13px}
+.rp .ok{color:var(--green)}.rp .ko{color:var(--red)}
+.line{display:block;margin-top:4px}
+.chev{color:var(--mauve);font-weight:700}.chev.err{color:var(--red)}
+.cmd{color:var(--green)}.bad{color:var(--red);text-decoration:underline wavy rgba(243,139,168,.5) 1px;text-underline-offset:4px}.flag{color:var(--sky)}.str{color:var(--yellow)}.path{color:var(--text);text-decoration:underline 1px var(--o0);text-underline-offset:4px}
+.ghost{color:var(--s2)}
+.cur{box-shadow:inset 2px 0 0 var(--rose)}
+.cur.end{display:inline-block;width:2px;height:var(--row);vertical-align:top;background:var(--rose);box-shadow:none}
+.term.focus .cur{animation:blink 1s step-end infinite}
+.term:not(.focus) .cur.end{background:var(--o0)}
+@keyframes blink{50%{box-shadow:none;background:transparent}}
+.comp{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));margin-top:4px}
+.comp span{padding:0 8px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.comp .sel{background:var(--s0);color:var(--text)}
+
+/* output colours */
+.d{color:var(--blue);font-weight:600}.x{color:var(--green);font-weight:600}.m{color:var(--o1)}.r{color:var(--red)}.y{color:var(--yellow)}.g{color:var(--green)}.c{color:var(--teal)}.p{color:var(--mauve)}.b{color:var(--blue)}.pe{color:var(--peach)}.w{color:var(--text);font-weight:700}
+.ff{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.logo{display:grid;grid-template-columns:repeat(2,64px);gap:4px;padding:4px 0}
+.logo i{height:64px;border-radius:4px}
+.sw{display:flex;gap:4px;margin-top:4px}.sw i{width:24px;height:12px;border-radius:2px}
+
+/* status bar: 24px, 12/16 */
+.status{display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--mantle);border-top:1px solid var(--line);color:var(--o2);font:400 12px/16px var(--ui);white-space:nowrap;overflow:hidden}
+.status span,.status button{display:flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:4px}
+.status button:hover{background:var(--hover);color:var(--text)}
+.status .sp{flex:1;padding:0}
+.status .dot{width:6px;height:6px;border-radius:3px;background:var(--green);padding:0}
+.status kbd{font:500 11px/16px var(--ui);padding:0 4px;border-radius:4px;background:var(--s0);color:var(--sub1)}
+
+/* command palette */
+.pal{position:absolute;inset:40px 0 0;display:flex;justify-content:center;align-items:flex-start;padding:8px 16px;background:rgba(17,17,27,.4);z-index:5}
+.pal[hidden]{display:none}
+.box{width:min(560px,100%);border-radius:8px;background:rgba(24,24,37,.96);backdrop-filter:blur(30px);box-shadow:0 0 0 1px var(--stroke2),0 16px 48px rgba(0,0,0,.45);overflow:hidden;font:400 14px/20px var(--ui);animation:enter .15s ease-out}
+.box input{width:100%;height:48px;padding:0 16px;background:transparent;border:0;border-bottom:1px solid var(--stroke);color:var(--text);font:inherit;font-size:16px;outline:0}
+.box input::placeholder{color:var(--o0)}
+.box ul{list-style:none;margin:0;padding:4px;max-height:336px;overflow-y:auto}
+.box li{display:flex;align-items:center;gap:12px;height:36px;padding:0 12px;border-radius:4px;color:var(--sub1);position:relative}
+.box li.on{background:var(--hover);color:var(--text)}
+.box li.on::before{content:"";position:absolute;left:0;top:10px;width:3px;height:16px;border-radius:2px;background:var(--blue)}
+.box li .k{margin-left:auto;display:flex;gap:4px}
+.box li kbd{font:500 11px/16px var(--ui);padding:0 6px;border-radius:4px;background:var(--s0);color:var(--sub0);box-shadow:inset 0 -1px 0 var(--s1)}
+.box li code{font:13px/20px var(--mono);color:var(--green)}
+.box .grp{padding:8px 12px 4px;color:var(--o1);font-size:12px;line-height:16px}
+.box .none{padding:12px;color:var(--o1)}
+
+/* taskbar: 48px, 40px targets, 24px glyphs */
+.task{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 12px env(safe-area-inset-bottom,0px);background:rgba(28,28,40,.85);backdrop-filter:blur(30px) saturate(1.4);border-top:1px solid var(--stroke);color:#fff}
 .apps{grid-column:2;display:flex;gap:4px}
 .apps span{position:relative;width:40px;height:40px;display:grid;place-items:center;border-radius:4px}
-.apps span:hover,.apps .on{background:#ffffff14}
-.apps .on::after{content:"";position:absolute;bottom:2px;width:16px;height:3px;border-radius:2px;background:var(--accent)}
-.tray{grid-column:3;justify-self:end;text-align:right;line-height:1.3;white-space:nowrap}
-.hint{grid-column:1;color:#cfd8e3;display:flex;gap:6px;align-items:center;overflow:hidden;white-space:nowrap}
-.hint button{font:12px "Cascadia Code",Consolas,monospace;color:#fff;background:#ffffff14;border:1px solid #ffffff22;border-radius:4px;padding:3px 7px;cursor:pointer}
-.hint button:hover{background:#ffffff26}
-@media(max-width:720px){.hint{display:none}.task{grid-template-columns:auto 1fr auto}.apps{grid-column:1}.tab{flex-basis:150px}.term{font-size:13px}}
-@media(max-width:480px){.stage{padding:0}.win{width:100%;height:100%;border-radius:0;border:0}.task{margin:0}.caps button{width:38px}.drop{display:none}.pl .rp{display:none}}
+.apps span:hover,.apps .on{background:rgba(255,255,255,.06)}
+.apps .on::after{content:"";position:absolute;bottom:2px;left:12px;width:16px;height:3px;border-radius:2px;background:var(--sapph)}
+.tray{grid-column:3;justify-self:end;display:flex;align-items:center;gap:12px;text-align:right;line-height:16px;white-space:nowrap}
+#kb{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;resize:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:720px){.tab{flex-basis:180px}.hide-m{display:none!important}}
+@media(max-width:520px){.area{padding:0}.win{width:100%;height:100%;border-radius:0;box-shadow:none}.caps button{width:40px}.term{font-size:13px}.rp .t{display:none}.tray .ic{display:none}.tab{min-width:72px}.seg.git .br{display:none}}
 </style>
 </head>
 <body>
 <div class="desk"></div>
 <div class="stage">
-  <section class="win" id="win" aria-label="Fenêtre Terminal">
-    <div class="bar">
-      <div class="tabs" id="tabs"></div>
-      <button class="plus" id="newtab" title="Nouvel onglet (Ctrl+Maj+T)">+</button>
-      <button class="drop" title="Profils">&#8964;</button>
-      <div class="caps">
-        <button title="Réduire"><svg width="10" height="10"><path d="M0 5h10" stroke="#fff"/></svg></button>
-        <button title="Agrandir" id="maxbtn"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" rx="1" fill="none" stroke="#fff"/></svg></button>
-        <button class="close" title="Fermer" id="closebtn"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="#fff"/></svg></button>
+  <div class="area">
+    <section class="win" id="win" aria-label="Terminal">
+      <div class="bar">
+        <div class="tabs" id="tabs" role="tablist"></div>
+        <div class="new">
+          <button id="newtab" title="Nouvel onglet (Ctrl+Maj+T)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
+          <button id="palbtn" title="Palette de commandes (Ctrl+Maj+P)"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="drag" id="drag"></div>
+        <div class="caps">
+          <button title="Réduire"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></button>
+          <button title="Agrandir" id="maxbtn"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" style="shape-rendering:geometricPrecision"/></svg></button>
+          <button class="close" title="Fermer" id="closebtn"><svg width="10" height="10" style="shape-rendering:geometricPrecision"><path d="M.5.5l9 9M9.5.5l-9 9" stroke="currentColor"/></svg></button>
+        </div>
       </div>
-    </div>
-    <div class="term" id="term" tabindex="-1">
-      <div id="out"></div>
-      <div id="live"></div>
-      <textarea id="kb" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Saisie du terminal"></textarea>
-    </div>
-  </section>
+      <div class="term" id="term">
+        <div id="out"></div>
+        <div id="live" class="blk live"></div>
+        <textarea id="kb" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Saisie du terminal"></textarea>
+      </div>
+      <footer class="status" id="status"></footer>
+      <div class="pal" id="pal" hidden>
+        <div class="box" role="dialog" aria-label="Palette de commandes">
+          <input id="palq" placeholder="Rechercher une action ou une commande…" autocomplete="off" spellcheck="false">
+          <ul id="pall"></ul>
+        </div>
+      </div>
+    </section>
+  </div>
   <footer class="task">
-    <div class="hint">Essayez&nbsp;: <button>fastfetch</button><button>ls -la</button><button>git log</button><button>cd ~/Desktop</button><button>help</button></div>
     <div class="apps">
-      <span title="Démarrer"><svg width="20" height="20" viewBox="0 0 20 20"><g fill="#4cc2ff"><rect width="9.3" height="9.3"/><rect x="10.7" width="9.3" height="9.3"/><rect y="10.7" width="9.3" height="9.3"/><rect x="10.7" y="10.7" width="9.3" height="9.3"/></g></svg></span>
-      <span title="Explorateur"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M2 5a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v1H2z" fill="#e8a33a"/><rect x="2" y="7" width="18" height="12" rx="2" fill="#ffc83d"/></svg></span>
-      <span class="on" title="Terminal"><svg width="22" height="22" viewBox="0 0 22 22"><rect x="1" y="3" width="20" height="16" rx="3" fill="#2b2b2b" stroke="#6b6b6b"/><path d="M5 8l3 3-3 3" stroke="#fff" stroke-width="1.6" fill="none"/><path d="M10 14h6" stroke="#60cdff" stroke-width="1.6"/></svg></span>
-      <span title="Code"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M14 1l5 2.5v13L14 19 5 11l-3 2.5-1-.8V7.3l1-.8L5 9l9-8zm0 5l-5 4 5 4z" fill="#23a9f2"/></svg></span>
+      <span title="Démarrer"><svg width="24" height="24" viewBox="0 0 24 24"><defs><linearGradient id="wl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fd3ff"/><stop offset="1" stop-color="#1f8fff"/></linearGradient></defs><g fill="url(#wl)"><rect x="1" y="1" width="10.5" height="10.5" rx="1"/><rect x="12.5" y="1" width="10.5" height="10.5" rx="1"/><rect x="1" y="12.5" width="10.5" height="10.5" rx="1"/><rect x="12.5" y="12.5" width="10.5" height="10.5" rx="1"/></g></svg></span>
+      <span title="Explorateur"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h5.2l2 2H20a2 2 0 0 1 2 2v1H2z" fill="#e6a020"/><rect x="2" y="8" width="20" height="12" rx="2" fill="#ffc83d"/><rect x="2" y="8" width="20" height="1" fill="#ffe08a"/></svg></span>
+      <span class="on" title="Terminal"><svg width="24" height="24" viewBox="0 0 24 24"><rect x="1.5" y="3.5" width="21" height="17" rx="3.5" fill="#1e1e2e" stroke="#585b70"/><path d="M6 9l3 3-3 3" stroke="#cba6f7" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 15h6" stroke="#cdd6f4" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+      <span title="Code"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M17 2l5 2.4v15.2L17 22 6.8 12.8 3.4 15.4 2 14.6V9.4l1.4-.8 3.4 2.6zm0 5.6L11.3 12l5.7 4.4z" fill="#2aa4f4"/></svg></span>
     </div>
-    <div class="tray" id="clock"></div>
+    <div class="tray">
+      <svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round"><path d="M2 6.5a9 9 0 0 1 12 0M4.2 8.8a6 6 0 0 1 7.6 0M6.4 11a3 3 0 0 1 3.2 0"/><circle cx="8" cy="13.2" r=".6" fill="#fff"/></svg>
+      <svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"><path d="M2 6h3l4-3v10l-4-3H2z"/><path d="M11.5 5.5a3.5 3.5 0 0 1 0 5" stroke-linecap="round"/></svg>
+      <div id="clock"></div>
+    </div>
   </footer>
 </div>
 <script>
 {
 const $=s=>document.querySelector(s);
-const term=$('#term'),out=$('#out'),live=$('#live'),kb=$('#kb'),tabsEl=$('#tabs');
+const term=$('#term'),out=$('#out'),live=$('#live'),kb=$('#kb'),tabsEl=$('#tabs'),statusEl=$('#status'),pal=$('#pal'),palq=$('#palq'),pall=$('#pall');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const WINLOGO='<svg class="ico" viewBox="0 0 16 16"><g fill="currentColor"><rect width="7.4" height="7.4"/><rect x="8.6" width="7.4" height="7.4"/><rect y="8.6" width="7.4" height="7.4"/><rect x="8.6" y="8.6" width="7.4" height="7.4"/></g></svg>';
-const TABICO='<svg class="ico" viewBox="0 0 16 16"><rect x=".5" y="1.5" width="15" height="13" rx="2" fill="#1b1b1b" stroke="#777"/><path d="M3.5 5.5l2.5 2.5-2.5 2.5" stroke="#98c379" stroke-width="1.4" fill="none"/><path d="M7.5 10.5h4" stroke="#ddd" stroke-width="1.4"/></svg>';
+const WIN='<svg width="12" height="12" viewBox="0 0 12 12"><g fill="currentColor"><rect width="5.5" height="5.5" rx=".5"/><rect x="6.5" width="5.5" height="5.5" rx=".5"/><rect y="6.5" width="5.5" height="5.5" rx=".5"/><rect x="6.5" y="6.5" width="5.5" height="5.5" rx=".5"/></g></svg>';
+const BR='<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="3" cy="2.5" r="1.3"/><circle cx="3" cy="9.5" r="1.3"/><circle cx="9" cy="4" r="1.3"/><path d="M3 3.8v4.4M9 5.3c0 2-3 1.6-5.4 3.2"/></svg>';
+const TABICO='<svg class="ico" viewBox="0 0 16 16"><rect x="1" y="2" width="14" height="12" rx="3" fill="#313244"/><path d="M4.5 6l2 2-2 2" stroke="#cba6f7" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10h3.5" stroke="#cdd6f4" stroke-width="1.3" stroke-linecap="round"/></svg>';
+const COPY='<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><path d="M8.5 2V1.5h0A1 1 0 0 0 7.5.5H2A1.5 1.5 0 0 0 .5 2v5.5a1 1 0 0 0 1 1H2"/></svg>';
+const RERUN='<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="M10.5 6A4.5 4.5 0 1 1 9 2.6"/><path d="M9.5.8v2.4H7.1"/></svg>';
 
-// Virtual filesystem: home = C:\Users\user
-const F=(c)=>({f:c}), D=(o)=>({d:o});
+// virtual filesystem; ~ = C:\Users\user
+const F=c=>({f:c}),D=o=>({d:o});
 const fs=D({
-  '.zshrc':F('export ZSH="$HOME/.oh-my-zsh"\nZSH_THEME="powerlevel10k/powerlevel10k"\nplugins=(git zsh-autosuggestions zsh-syntax-highlighting z)\nsource $ZSH/oh-my-zsh.sh\n\n# Windows interop\nalias explorer="explorer.exe"\nalias open="start"\nexport PATH="$PATH:/c/Windows/System32"'),
+  '.zshrc':F('export ZSH="$HOME/.oh-my-zsh"\nZSH_THEME="powerlevel10k/powerlevel10k"\nplugins=(git zsh-autosuggestions zsh-syntax-highlighting z)\nsource $ZSH/oh-my-zsh.sh\n\n# interop Windows\nalias explorer="explorer.exe"\nalias open="start"\nexport PATH="$PATH:/c/Windows/System32"'),
   '.gitconfig':F('[user]\n\tname = user\n[core]\n\tautocrlf = input\n\teditor = code --wait'),
-  'Desktop':D({'todo.txt':F('- finir la maquette termindows\n- tester zsh-autosuggestions\n- configurer powerlevel10k'),'Terminal.lnk':F('[raccourci binaire]')}),
-  'Documents':D({'notes.md':F('# Notes\n\nzsh tourne nativement sur Windows, sans WSL.\nLes chemins C:\\ sont montés sous /c/.'),'factures':D({'2026-11.pdf':F('%PDF-1.7 …')})}),
-  'Downloads':D({'Git-2.47.0-64-bit.exe':F('MZ…'),'wallpaper.jpg':F('ÿØÿà…')}),
-  'projects':D({'termindows':D({'README.md':F('# termindows\n\nUn terminal zsh pour Windows.\n\n- prompt powerlevel10k\n- autosuggestions + coloration syntaxique\n- complétion Tab avec menu\n- interop avec les .exe Windows'),'Cargo.toml':F('[package]\nname = "termindows"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nconpty = "0.6"\ncrossterm = "0.28"'),'src':D({'main.rs':F('fn main() {\n    let pty = conpty::spawn("zsh.exe -l").unwrap();\n    termindows::run(pty);\n}'),'shell.rs':F('// pont ConPTY <-> zsh')}),'.gitignore':F('/target')}),'dotfiles':D({'install.ps1':F('winget install zsh\nchsh -s zsh')})})
+  'Desktop':D({'todo.txt':F('- finir la maquette termindows\n- tester zsh-autosuggestions\n- configurer powerlevel10k'),'Terminal.lnk':F('[raccourci]')}),
+  'Documents':D({'notes.md':F('# Notes\n\nzsh tourne nativement sur Windows, sans WSL.\nLes lecteurs sont montés sous /c/, /d/…'),'factures':D({'2026-11.pdf':F('%PDF-1.7')})}),
+  'Downloads':D({'Git-2.47.0-64-bit.exe':F('MZ'),'wallpaper.jpg':F('JFIF')}),
+  'projects':D({
+    'termindows':D({'README.md':F('# termindows\n\nUn terminal zsh pour Windows.\n\n- prompt powerline arrondi\n- blocs de commandes\n- autosuggestions + coloration syntaxique\n- complétion Tab avec menu\n- palette de commandes'),'Cargo.toml':F('[package]\nname = "termindows"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nconpty = "0.6"\ncrossterm = "0.28"'),'src':D({'main.rs':F('fn main() {\n    let pty = conpty::spawn("zsh.exe -l").unwrap();\n    termindows::run(pty);\n}'),'shell.rs':F('// pont ConPTY <-> zsh')}),'.gitignore':F('/target')}),
+    'dotfiles':D({'install.ps1':F('winget install zsh\nchsh -s zsh')})})
 });
-const HOME=['~'];
 const node=p=>{let n=fs;for(const k of p.slice(1)){if(!n.d||!n.d[k])return null;n=n.d[k]}return n};
 function resolve(cwd,arg){
-  let parts=arg.startsWith('~')?['~']:arg.startsWith('/')?['~']:[...cwd];
-  let rest=arg.replace(/^~\/?/,'').replace(/^\/c\/Users\/user\/?/i,'').replace(/^\//,'');
+  let parts=/^(~|\/)/.test(arg)?['~']:[...cwd];
+  let rest=arg.replace(/^\/c\/Users\/user\/?/i,'').replace(/^~\/?/,'').replace(/^\//,'');
   if(/^[a-z]:\\/i.test(arg)){parts=['~'];rest=arg.replace(/^c:\\Users\\user\\?/i,'').replace(/\\/g,'/')}
   for(const k of rest.split('/').filter(Boolean)){if(k==='.')continue;if(k==='..'){if(parts.length>1)parts.pop();continue}parts.push(k)}
   return parts;
 }
 const show=p=>p.length===1?'~':'~/'+p.slice(1).join('/');
 const winPath=p=>'C:\\Users\\user'+(p.length>1?'\\'+p.slice(1).join('\\'):'');
-const inRepo=cwd=>cwd[1]==='projects'&&cwd[2]==='termindows';
+const inRepo=p=>p[1]==='projects'&&p[2]==='termindows';
 
-const BUILTIN=['ls','cd','pwd','cat','echo','clear','help','history','whoami','uname','date','git','fastfetch','neofetch','mkdir','touch','rm','tree','explorer.exe','code','winget','exit','which','z','ll','la','open','cmd.exe','powershell.exe','notepad.exe','alias','vim'];
-const HIST0=['cd ~/projects/termindows','git status','cargo build --release','code .','fastfetch','ls -la','git log'];
+const CMDS=['alias','cargo','cat','cd','clear','cmd.exe','code','date','echo','exit','explorer.exe','fastfetch','git','help','history','la','ll','ls','mkdir','neofetch','notepad.exe','open','powershell.exe','pwd','rm','touch','tree','uname','vim','which','whoami','winget','z'];
+const HIST0=['cd ~/projects/termindows','git status','cargo build --release','code .','fastfetch','ls -la','git log','tree'];
 
 let sessions=[],cur=0,sid=0;
-function newSession(){
-  const s={id:++sid,cwd:['~','projects','termindows'],hist:[...HIST0],hi:-1,buf:'',pos:0,last:0,lines:[],comp:null,untracked:[]};
-  sessions.push(s);return s;
-}
 const S=()=>sessions[cur];
+function newSession(cwd){const s={id:++sid,cwd:cwd||['~','projects','termindows'],hist:[...HIST0],hi:-1,buf:'',pos:0,last:0,dur:0,blocks:[],comp:null,untracked:[],motd:''};sessions.push(s);return s}
+const hhmm=d=>d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 
-function rprompt(){const d=new Date();return d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
-function prompt(s,body){
-  const repo=inRepo(s.cwd);const dirty=s.untracked.length;
-  return `<div class="pl"><span class="seg s1">${WINLOGO}</span><span class="seg s2">${esc(show(s.cwd))}</span>${repo?`<span class="seg s3${dirty?' dirty':''}">⎇ main${dirty?' ?'+dirty:''}</span>`:''}<span class="rp">${s.last?`<span class="r">✘ ${s.last} </span>`:'<span class="g">✔ </span>'}${rprompt()}</span></div><pre><span class="chev${s.last?' err':''}">❯</span> ${body}</pre>`;
+function promptHTML(s,body,meta){
+  const repo=inRepo(s.cwd),dirty=s.untracked.length;
+  const parts=show(s.cwd).split('/');const leaf=parts.pop();const dir='<span>'+(parts.length?`<i>${esc(parts.join('/'))}/</i>`:'')+esc(leaf)+'</span>';
+  const m=meta||{code:s.last,dur:s.dur,t:new Date()};
+  return `<div class="pl"><span class="segs"><span class="seg os">${WIN}</span><span class="seg dir">${dir}</span>${repo?`<span class="seg git${dirty?' dirty':''}">${BR}<span class="br">main</span>${dirty?` ?${dirty}`:''}</span>`:''}</span><span class="rp">${m.code?`<span class="ko">✘ ${m.code}</span>`:'<span class="ok">✔</span>'}${m.dur?`<span>${m.dur} ms</span>`:''}<span class="t">${hhmm(m.t)}</span></span></div><pre class="line"><span class="chev${m.code?' err':''}">❯</span> ${body}</pre>`;
 }
 function hl(t){
-  const m=t.match(/^(\s*)(\S*)(.*)$/s);if(!m)return esc(t);
-  const [,a,c,r]=m;const ok=BUILTIN.includes(c)||c==='cargo';
-  const rest=esc(r).replace(/(\s)(--?[\w-]+)/g,'$1<span class="flag">$2</span>').replace(/(&quot;[^&]*&quot;|&#39;[^&]*&#39;)/g,'<span class="str">$1</span>');
+  const m=t.match(/^(\s*)(\S*)([\s\S]*)$/);if(!m)return esc(t);
+  const [,a,c,r]=m;const ok=CMDS.includes(c);
+  const rest=esc(r).replace(/(^|\s)(--?[\w-]+)/g,'$1<span class="flag">$2</span>').replace(/(&quot;.*?&quot;|&#39;.*?&#39;)/g,'<span class="str">$1</span>').replace(/(^|\s)((?:~|\.{1,2})?\/[\w.\-/]*)/g,'$1<span class="path">$2</span>');
   return esc(a)+(c?`<span class="${ok?'cmd':'bad'}">${esc(c)}</span>`:'')+rest;
 }
 function suggestion(s){if(!s.buf||s.pos!==s.buf.length)return '';const h=[...s.hist].reverse().find(x=>x.startsWith(s.buf)&&x!==s.buf);return h?h.slice(s.buf.length):''}
 function renderLive(){
-  const s=S();const b=s.buf,p=s.pos;const g=suggestion(s);
-  const before=b.slice(0,p),at=b[p]||'',after=b.slice(p+1);
-  // highlight whole line, then splice cursor by plain-text approach
-  let html;
-  if(at){html=hl(before)+`<span class="cur">${esc(at)}</span>`+esc(after)}
-  else{html=hl(before)+(g?`<span class="cur">${esc(g[0])}</span><span class="ghost">${esc(g.slice(1))}</span>`:'<span class="cur"> </span>')}
-  if(g&&!at)html=hl(before)+`<span class="cur ghost">${esc(g[0])}</span><span class="ghost">${esc(g.slice(1))}</span>`;
+  const s=S(),b=s.buf,p=s.pos,g=suggestion(s);
+  let html=hl(b.slice(0,p));
+  if(p<b.length)html+=`<span class="cur">${esc(b[p])}</span>${esc(b.slice(p+1))}`;
+  else html+=`<span class="cur end"></span>${g?`<span class="ghost">${esc(g)}</span>`:''}`;
   let comp='';
-  if(s.comp)comp=`<div class="comp">${s.comp.items.map((x,i)=>`<span class="${i===s.comp.i?'sel':''}${x.endsWith('/')?' d':''}">${esc(x)}</span>`).join('')}</div>`;
-  live.innerHTML=prompt(s,html)+comp;
+  if(s.comp)comp=`<div class="comp">${s.comp.full.map((x,i)=>`<span class="${i===s.comp.i?'sel ':''}${x.endsWith('/')?'d':''}">${esc(x.replace(/^.*\/(?=.)/,''))}</span>`).join('')}</div>`;
+  live.innerHTML=promptHTML(s,html,{code:s.last,dur:0,t:new Date()})+comp;
+  renderStatus();
   term.scrollTop=term.scrollHeight;
 }
-function print(html){S().lines.push(html);out.insertAdjacentHTML('beforeend',html)}
-function renderAll(){out.innerHTML=S().lines.join('');renderLive();renderTabs()}
+function blockHTML(b){return `<div class="blk${b.code?' err':''}" data-c="${esc(b.cmd)}">${b.prompt}${b.out?`<pre class="out">${b.out}</pre>`:''}<div class="acts"><button data-a="copy">${COPY}Copier</button><button data-a="rerun">${RERUN}Relancer</button></div></div>`}
+function renderAll(){const s=S();out.innerHTML=s.motd+s.blocks.map(blockHTML).join('');renderLive();renderTabs()}
 
+function fmtName(k,c){if(!c||c.d)return `<span class="d">${esc(k)}</span>`;if(/\.(exe|ps1|lnk)$/.test(k))return `<span class="x">${esc(k)}</span>`;if(/\.(jpg|png)$/.test(k))return `<span class="p">${esc(k)}</span>`;if(/\.pdf$/.test(k))return `<span class="pe">${esc(k)}</span>`;if(/\.(md|toml)$/.test(k))return `<span class="y">${esc(k)}</span>`;return esc(k)}
 function lsFmt(n,all,long){
-  let names=Object.keys(n.d).sort((a,b)=>a.replace('.','').localeCompare(b.replace('.','')));
+  let names=Object.keys(n.d).sort((a,b)=>a.replace(/^\./,'').localeCompare(b.replace(/^\./,'')));
   if(!all)names=names.filter(k=>!k.startsWith('.'));
-  if(long){
-    const rows=(all?['.','..']:[]).concat(names).map(k=>{const c=n.d[k];const dir=!c||c.d;const sz=c&&c.f?c.f.length*37:4096;
-      return `<span class="${dir?'b':'m'}">${dir?'d':'-'}rwxr-xr-x</span> <span class="y">user</span> <span class="m">${String(sz).padStart(6)}</span> <span class="m">1 déc. 14:0${k.length%10}</span> ${fmtName(k,c)}`});
-    return `<span class="m">total ${names.length*8}</span>\n`+rows.join('\n');
-  }
-  return names.map(k=>fmtName(k,n.d[k])).join('  ');
+  if(!long)return names.map(k=>fmtName(k,n.d[k])).join('  ');
+  const rows=(all?['.','..']:[]).concat(names).map(k=>{const c=n.d[k];const dir=!c||c.d;const sz=c&&c.f?c.f.length*37:4096;
+    return `<span class="${dir?'b':'m'}">${dir?'d':'-'}rwxr-xr-x</span>  <span class="y">user</span>  <span class="g">${(sz/1024).toFixed(1).padStart(4)}k</span>  <span class="m">1 déc. 14:0${k.length%10}</span>  ${fmtName(k,c)}`});
+  return `<span class="m">total ${names.length*8}</span>\n`+rows.join('\n');
 }
-function fmtName(k,c){if(!c||c.d)return `<span class="d">${esc(k)}</span>`;if(/\.(exe|ps1|lnk)$/.test(k))return `<span class="x">${esc(k)}</span>`;if(/\.(jpg|png)$/.test(k))return `<span class="p">${esc(k)}</span>`;if(/\.(pdf)$/.test(k))return `<span class="r">${esc(k)}</span>`;return esc(k)}
-function tree(n,pre=''){const ks=Object.keys(n.d).filter(k=>!k.startsWith('.'));return ks.map((k,i)=>{const last=i===ks.length-1;const c=n.d[k];return pre+(last?'└── ':'├── ')+fmtName(k,c)+(c.d?'\n'+tree(c,pre+(last?'    ':'│   ')):'')}).join('\n').replace(/\n+$/,'')}
-
+function tree(n,pre=''){const ks=Object.keys(n.d).filter(k=>!k.startsWith('.'));return ks.map((k,i)=>{const last=i===ks.length-1,c=n.d[k];return `<span class="m">${pre}${last?'└── ':'├── '}</span>`+fmtName(k,c)+(c.d&&Object.keys(c.d).length?'\n'+tree(c,pre+(last?'    ':'│   ')):'')}).join('\n')}
 function fastfetch(){
-  const L=['<span style="color:#f25022">████████</span> <span style="color:#7fba00">████████</span>','<span style="color:#f25022">████████</span> <span style="color:#7fba00">████████</span>','<span style="color:#f25022">████████</span> <span style="color:#7fba00">████████</span>','<span style="color:#f25022">████████</span> <span style="color:#7fba00">████████</span>','',' <span style="color:#00a4ef">████████</span> <span style="color:#ffb900">████████</span>'.slice(1),'<span style="color:#00a4ef">████████</span> <span style="color:#ffb900">████████</span>','<span style="color:#00a4ef">████████</span> <span style="color:#ffb900">████████</span>','<span style="color:#00a4ef">████████</span> <span style="color:#ffb900">████████</span>',''];
-  const I=['<span class="b w">user</span>@<span class="b w">DESKTOP-TERMINDOWS</span>','<span class="m">─────────────────────────</span>','<span class="b">OS</span>: Windows 11 Pro 24H2 x86_64','<span class="b">Kernel</span>: WIN32_NT 10.0.26100.2454','<span class="b">Shell</span>: zsh 5.9 (oh-my-zsh)','<span class="b">Terminal</span>: Windows Terminal 1.22','<span class="b">Font</span>: Cascadia Code 15pt','<span class="b">CPU</span>: AMD Ryzen 7 7840U (16) @ 5.1 GHz','<span class="b">Memory</span>: 11.4 GiB / 31.3 GiB (36%)','<span style="color:#e06c75">███</span><span style="color:#98c379">███</span><span style="color:#e5c07b">███</span><span style="color:#61afef">███</span><span style="color:#c678dd">███</span><span style="color:#56b6c2">███</span>'];
-  if(term.clientWidth<640)return L.slice(0,9).join('\n')+'\n\n'+I.join('\n');
-  return L.map((l,i)=>(l||' '.repeat(17))+'   '+(I[i]||'')).join('\n');
+  const info=[['OS','Windows 11 Pro 24H2 x86_64'],['Kernel','WIN32_NT 10.0.26100.2454'],['Shell','zsh 5.9 (oh-my-zsh)'],['Terminal','Windows Terminal 1.22'],['Font','Cascadia Code 14px'],['Theme','Catppuccin Mocha'],['CPU','AMD Ryzen 7 7840U (16) @ 5.1 GHz'],['Memory','11.4 GiB / 31.3 GiB (36%)']];
+  return `<span class="ff"><span class="logo"><i style="background:#f38ba8"></i><i style="background:#a6e3a1"></i><i style="background:#89b4fa"></i><i style="background:#f9e2af"></i></span><span><span class="b w">user</span><span class="m">@</span><span class="b w">DESKTOP-TERMINDOWS</span>\n<span class="m">${'─'.repeat(26)}</span>\n${info.map(([k,v])=>`<span class="b">${k}</span><span class="m">:</span> ${v}`).join('\n')}\n<span class="sw">${['f38ba8','fab387','f9e2af','a6e3a1','94e2d5','89b4fa','cba6f7','f5c2e7'].map(c=>`<i style="background:#${c}"></i>`).join('')}</span></span></span>`;
 }
 
+let sink=[];
 function run(s,line){
   const t=line.trim();if(!t)return 0;
   const argv=t.match(/"[^"]*"|'[^']*'|\S+/g).map(a=>a.replace(/^["']|["']$/g,''));
   let [c,...a]=argv;
-  if(c==='ll'){c='ls';a=['-l',...a]}if(c==='la'){c='ls';a=['-la',...a]}if(c==='z'){c='cd';a=a.length?[{'term':'~/projects/termindows','doc':'~/Documents','dot':'~/projects/dotfiles'}[a[0].slice(0,4)]||a[0]]:a}
-  const o=h=>print(`<pre>${h}</pre>`);
+  if(c==='ll'){c='ls';a=['-l',...a]}if(c==='la'){c='ls';a=['-la',...a]}
+  if(c==='z'){c='cd';const z={ter:'~/projects/termindows',doc:'~/Documents',dot:'~/projects/dotfiles',dow:'~/Downloads',des:'~/Desktop'};a=a.length?[z[a[0].slice(0,3)]||a[0]]:a}
+  const o=h=>sink.push(h);
   const err=m=>{o(`<span class="r">${esc(m)}</span>`);return 1};
   switch(c){
-    case 'help':o(`<span class="w">termindows</span> — zsh 5.9 pour Windows (maquette)\n\n  <span class="g">ls</span> [-la]  <span class="g">cd</span> dir  <span class="g">cat</span> fichier  <span class="g">tree</span>  <span class="g">pwd</span>  <span class="g">mkdir</span>  <span class="g">touch</span>  <span class="g">rm</span>\n  <span class="g">git</span> status|log|branch|add|commit   <span class="g">fastfetch</span>   <span class="g">history</span>   <span class="g">which</span>\n  <span class="g">explorer.exe</span> .  <span class="g">code</span> .  <span class="g">winget</span> search x   <span class="g">clear</span>   <span class="g">exit</span>\n\n<span class="m">Tab : complétion · → : accepter la suggestion · ↑↓ : historique · Ctrl+L : effacer · Ctrl+C : annuler</span>`);return 0;
-    case 'clear':s.lines=[];out.innerHTML='';return 0;
+    case 'help':o(`<span class="w">termindows</span> <span class="m">· zsh 5.9 pour Windows · maquette</span>\n\n<span class="m">fichiers </span> <span class="g">ls</span> -la  <span class="g">cd</span>  <span class="g">cat</span>  <span class="g">tree</span>  <span class="g">pwd</span>  <span class="g">mkdir</span>  <span class="g">touch</span>  <span class="g">rm</span>\n<span class="m">git      </span> <span class="g">git</span> status · log · branch · add · commit -m · push\n<span class="m">windows  </span> <span class="g">explorer.exe</span> .  <span class="g">code</span> .  <span class="g">winget</span> search  <span class="g">cmd.exe</span>\n<span class="m">divers   </span> <span class="g">fastfetch</span>  <span class="g">history</span>  <span class="g">which</span>  <span class="g">z</span> doc  <span class="g">clear</span>  <span class="g">exit</span>\n\n<span class="m">Tab complétion · → accepter la suggestion · ↑↓ historique · Ctrl+L effacer · Ctrl+Maj+P palette</span>`);return 0;
+    case 'clear':s.blocks=[];s.motd='';return 0;
     case 'pwd':o(esc('/c/Users/user'+show(s.cwd).slice(1)));return 0;
     case 'whoami':o('desktop-termindows\\user');return 0;
     case 'uname':o(a.includes('-a')?'MSYS_NT-10.0-26100 DESKTOP-TERMINDOWS 3.5.4 x86_64 Msys':'MSYS_NT-10.0-26100');return 0;
     case 'date':o(esc(new Date().toLocaleString('fr-FR',{dateStyle:'full',timeStyle:'medium'})));return 0;
     case 'echo':o(esc(a.join(' ').replace(/\$HOME/g,'/c/Users/user').replace(/\$SHELL/g,'/usr/bin/zsh').replace(/\$USER/g,'user')));return 0;
-    case 'alias':o("explorer='explorer.exe'\nll='ls -l'\nla='ls -la'\nopen='start'\ng='git'");return 0;
-    case 'which':{if(!a[0])return 1;const w=a[0];o(BUILTIN.includes(w)?(w.endsWith('.exe')?'/c/Windows/'+w:['ls','cat','mkdir','touch','rm','tree','date','uname','whoami','vim'].includes(w)?'/usr/bin/'+w:w==='git'?'/c/Program Files/Git/cmd/git':w==='code'?'/c/Users/user/AppData/Local/Programs/Microsoft VS Code/bin/code':`${w}: shell built-in command`):`<span class="r">${esc(w)} not found</span>`);return BUILTIN.includes(w)?0:1}
-    case 'history':o(s.hist.map((h,i)=>`<span class="m">${String(i+1).padStart(4)}</span>  ${esc(h)}`).join('\n'));return 0;
+    case 'alias':o("<span class=\"b\">explorer</span>='explorer.exe'\n<span class=\"b\">g</span>='git'\n<span class=\"b\">la</span>='ls -la'\n<span class=\"b\">ll</span>='ls -l'\n<span class=\"b\">open</span>='start'");return 0;
+    case 'which':{const w=a[0];if(!w)return 1;if(!CMDS.includes(w))return err(`${w} not found`);o(esc(w.endsWith('.exe')?'/c/Windows/System32/'+w:['ls','cat','mkdir','touch','rm','tree','date','uname','whoami','vim','pwd'].includes(w)?'/usr/bin/'+w:w==='git'?'/c/Program Files/Git/cmd/git':w==='code'?'/c/Users/user/AppData/Local/Programs/Microsoft VS Code/bin/code':w==='cargo'?'/c/Users/user/.cargo/bin/cargo':`${w}: shell built-in command`));return 0}
+    case 'history':o(s.hist.map((h,i)=>`<span class="m">${String(i+1).padStart(4)}</span>  ${hl(h)}`).join('\n'));return 0;
     case 'fastfetch':case 'neofetch':o(fastfetch());return 0;
-    case 'cd':{const p=resolve(s.cwd,a[0]||'~');const n=node(p);if(!n)return err(`cd: no such file or directory: ${a[0]}`);if(!n.d)return err(`cd: not a directory: ${a[0]}`);s.cwd=p;return 0}
-    case 'ls':{const fl=a.filter(x=>x.startsWith('-')).join('');const tg=a.find(x=>!x.startsWith('-'));const p=tg?resolve(s.cwd,tg):s.cwd;const n=node(p);if(!n)return err(`ls: cannot access '${tg}': No such file or directory`);if(n.f){o(fmtName(p.at(-1),n));return 0}const r=lsFmt(n,fl.includes('a'),fl.includes('l'));if(r)o(r);return 0}
-    case 'tree':{const n=node(a[0]?resolve(s.cwd,a[0]):s.cwd);if(!n||!n.d)return err('tree: invalid directory');o('<span class="d">.</span>\n'+tree(n));return 0}
+    case 'cd':{const p=resolve(s.cwd,a[0]||'~'),n=node(p);if(!n)return err(`cd: no such file or directory: ${a[0]}`);if(!n.d)return err(`cd: not a directory: ${a[0]}`);s.cwd=p;return 0}
+    case 'ls':{const fl=a.filter(x=>x.startsWith('-')).join(''),tg=a.find(x=>!x.startsWith('-'));const p=tg?resolve(s.cwd,tg):s.cwd,n=node(p);if(!n)return err(`ls: cannot access '${tg}': No such file or directory`);if(n.f){o(fmtName(p.at(-1),n));return 0}const r=lsFmt(n,fl.includes('a'),fl.includes('l'));if(r)o(r);return 0}
+    case 'tree':{const p=a[0]?resolve(s.cwd,a[0]):s.cwd,n=node(p);if(!n||!n.d)return err('tree: invalid directory');let dn=0,fn=0;(function w(x){for(const k in x.d){if(k.startsWith('.'))continue;x.d[k].d?(dn++,w(x.d[k])):fn++}})(n);o('<span class="d">.</span>\n'+tree(n)+`\n\n<span class="m">${dn} directories, ${fn} files</span>`);return 0}
     case 'cat':{if(!a[0])return 1;const n=node(resolve(s.cwd,a[0]));if(!n)return err(`cat: ${a[0]}: No such file or directory`);if(n.d)return err(`cat: ${a[0]}: Is a directory`);o(esc(n.f));return 0}
-    case 'vim':o('<span class="m">(vim s’ouvrirait ici en plein écran — :q pour quitter)</span>');return 0;
-    case 'mkdir':case 'touch':{if(!a[0])return err(`${c}: missing operand`);const p=resolve(s.cwd,a.at(-1));const par=node(p.slice(0,-1));if(!par||!par.d)return err(`${c}: cannot create '${a.at(-1)}': No such file or directory`);if(!par.d[p.at(-1)]){par.d[p.at(-1)]=c==='mkdir'?D({}):F('');if(inRepo(p))s.untracked.push(p.slice(3).join('/')+(c==='mkdir'?'/':''))}return 0}
-    case 'rm':{const tg=a.find(x=>!x.startsWith('-'));if(!tg)return err('rm: missing operand');const p=resolve(s.cwd,tg);const par=node(p.slice(0,-1));if(!par||!par.d||!par.d[p.at(-1)])return err(`rm: cannot remove '${tg}': No such file or directory`);if(par.d[p.at(-1)].d&&!/r/.test(a.join('')))return err(`rm: cannot remove '${tg}': Is a directory`);delete par.d[p.at(-1)];s.untracked=s.untracked.filter(u=>u.replace(/\/$/,'')!==p.slice(3).join('/'));return 0}
+    case 'vim':o('<span class="m">vim s’ouvrirait ici en plein écran · :q pour quitter</span>');return 0;
+    case 'mkdir':case 'touch':{if(!a[0])return err(`${c}: missing operand`);const p=resolve(s.cwd,a.at(-1)),par=node(p.slice(0,-1));if(!par||!par.d)return err(`${c}: cannot create '${a.at(-1)}': No such file or directory`);if(!par.d[p.at(-1)]){par.d[p.at(-1)]=c==='mkdir'?D({}):F('');if(inRepo(p))s.untracked.push(p.slice(3).join('/')+(c==='mkdir'?'/':''))}return 0}
+    case 'rm':{const tg=a.find(x=>!x.startsWith('-'));if(!tg)return err('rm: missing operand');const p=resolve(s.cwd,tg),par=node(p.slice(0,-1));if(!par||!par.d||!par.d[p.at(-1)])return err(`rm: cannot remove '${tg}': No such file or directory`);if(par.d[p.at(-1)].d&&!/r/.test(a.join('')))return err(`rm: cannot remove '${tg}': Is a directory`);delete par.d[p.at(-1)];s.untracked=s.untracked.filter(u=>u.replace(/\/$/,'')!==p.slice(3).join('/'));return 0}
     case 'git':{
       if(!inRepo(s.cwd))return err('fatal: not a git repository (or any of the parent directories): .git');
       const sub=a[0];
-      if(sub==='status'){o(`On branch <span class="g">main</span>\nYour branch is up to date with '<span class="r">origin/main</span>'.\n\n`+(s.untracked.length?`Untracked files:\n  (use "git add &lt;file&gt;..." to include in what will be committed)\n${s.untracked.map(u=>`\t<span class="r">${esc(u)}</span>`).join('\n')}\n\nnothing added to commit but untracked files present`:'nothing to commit, working tree clean'));return 0}
-      if(sub==='log'){o([['a1f3c9e','HEAD -> main, origin/main','feat: autosuggestions depuis l’historique','il y a 2 heures'],['7be20d4','','feat: prompt powerlevel10k avec segments','il y a 5 heures'],['3c88e1b','','fix: chemins C:\\ ↔ /c/ dans cd','hier'],['9ef4b87','','Initial commit','il y a 3 jours']].map(([h,r,m,d])=>`<span class="y">${h}</span>${r?` <span class="y">(</span><span class="c w">${esc(r)}</span><span class="y">)</span>`:''} ${esc(m)} <span class="g">(${d})</span>`).join('\n'));return 0}
+      if(sub==='status'){o(`On branch <span class="g">main</span>\nYour branch is up to date with '<span class="r">origin/main</span>'.\n\n`+(s.untracked.length?`Untracked files:\n  <span class="m">(use "git add &lt;file&gt;..." to include in what will be committed)</span>\n${s.untracked.map(u=>`        <span class="r">${esc(u)}</span>`).join('\n')}\n\nnothing added to commit but untracked files present`:'nothing to commit, working tree clean'));return 0}
+      if(sub==='log'){o([['a1f3c9e','HEAD -> main, origin/main','feat: blocs de commandes façon Warp','il y a 2 heures'],['7be20d4','','feat: prompt powerline arrondi','il y a 5 heures'],['3c88e1b','','fix: chemins C:\\ ↔ /c/ dans cd','hier'],['9ef4b87','','Initial commit','il y a 3 jours']].map(([h,r,m,d])=>`<span class="y">${h}</span>${r?` <span class="y">(</span><span class="c w">${esc(r)}</span><span class="y">)</span>`:''} ${esc(m)} <span class="m">· ${d}</span>`).join('\n'));return 0}
       if(sub==='branch'){o('* <span class="g">main</span>\n  feat/conpty\n  fix/unicode-width');return 0}
-      if(sub==='add'){s.staged=[...s.untracked];o('');return 0}
-      if(sub==='commit'){if(!s.untracked.length){o('On branch main\nnothing to commit, working tree clean');return 1}const n=s.untracked.length;s.untracked=[];o(`[main 4d2e7aa] ${esc((a.join(' ').match(/-m\s+(.*)/)||[,'wip'])[1])}\n ${n} file${n>1?'s':''} changed, 0 insertions(+), 0 deletions(-)`);return 0}
+      if(sub==='add')return 0;
+      if(sub==='commit'){if(!s.untracked.length){o('On branch main\nnothing to commit, working tree clean');return 1}const n=s.untracked.length;s.untracked=[];o(`[main <span class="y">4d2e7aa</span>] ${esc((t.match(/-m\s+["']?(.*?)["']?$/)||[,'wip'])[1])}\n ${n} file${n>1?'s':''} changed, 0 insertions(+), 0 deletions(-)`);return 0}
       if(sub==='push'){o('Enumerating objects: 5, done.\nWriting objects: 100% (3/3), 312 bytes | 312.00 KiB/s, done.\nTo github.com:user/termindows.git\n   a1f3c9e..4d2e7aa  main -> main');return 0}
       return err(`git: '${sub||''}' is not a git command. See 'git --help'.`);
     }
     case 'cargo':o(`   <span class="g w">Compiling</span> termindows v0.1.0 (${esc(winPath(s.cwd))})\n    <span class="g w">Finished</span> \`release\` profile [optimized] target(s) in 4.21s`);return 0;
-    case 'explorer.exe':case 'open':o(`<span class="m">→ Explorateur de fichiers ouvert sur</span> ${esc(winPath(a[0]?resolve(s.cwd,a[0]):s.cwd))}`);return 0;
-    case 'code':o(`<span class="m">→ Visual Studio Code ouvert dans</span> ${esc(winPath(s.cwd))}`);return 0;
-    case 'notepad.exe':o('<span class="m">→ Bloc-notes lancé</span>');return 0;
-    case 'cmd.exe':o('Microsoft Windows [version 10.0.26100.2454]\n(c) Microsoft Corporation. Tous droits réservés.\n\n<span class="m">(retour à zsh)</span>');return 0;
-    case 'powershell.exe':o('<span class="m">→ Nouvel onglet PowerShell (maquette)</span>');return 0;
-    case 'winget':{if(a[0]!=='search'||!a[1])return err('usage: winget search <query>');o(`Name                 Id                       Version  Source\n<span class="m">────────────────────────────────────────────────────────────</span>\n${esc(a[1])}                  ${esc(a[1])}.${esc(a[1])}               5.9      winget\nOh My Posh           JanDeDobbeleer.OhMyPosh  24.11.4  winget`);return 0}
-    case 'exit':closeTab(cur);return 0;
+    case 'explorer.exe':case 'open':o(`<span class="m">↗ Explorateur de fichiers ·</span> ${esc(winPath(a[0]?resolve(s.cwd,a[0]):s.cwd))}`);return 0;
+    case 'code':o(`<span class="m">↗ Visual Studio Code ·</span> ${esc(winPath(s.cwd))}`);return 0;
+    case 'notepad.exe':o('<span class="m">↗ Bloc-notes</span>');return 0;
+    case 'cmd.exe':o('Microsoft Windows [version 10.0.26100.2454]\n(c) Microsoft Corporation. Tous droits réservés.\n\n<span class="m">retour à zsh</span>');return 0;
+    case 'powershell.exe':o('<span class="m">↗ PowerShell s’ouvrirait dans un nouvel onglet</span>');return 0;
+    case 'winget':{if(a[0]!=='search'||!a[1])return err('usage: winget search <query>');const q=a[1];o(`<span class="w">Name                 Id                          Version  Source</span>\n<span class="m">${'─'.repeat(64)}</span>\n${esc(q.padEnd(21))}${esc((q+'.'+q).padEnd(28))}5.9      winget\nOh My Posh           JanDeDobbeleer.OhMyPosh     24.11.4  winget`);return 0}
+    case 'exit':closeTab(cur);return -1;
     default:return err(`zsh: command not found: ${c}`);
   }
 }
 
+function insertAt(s,t){s.buf=s.buf.slice(0,s.pos)+t+s.buf.slice(s.pos);s.pos+=t.length}
 function complete(s){
-  const b=s.buf.slice(0,s.pos);const words=b.split(/\s+/);const w=words.at(-1);
+  const b=s.buf.slice(0,s.pos),words=b.split(/\s+/),w=words.at(-1);
   let items;
-  if(words.length===1){items=BUILTIN.filter(x=>x.startsWith(w)).sort()}
-  else if(words[0]==='git'&&words.length===2){items=['add','branch','commit','log','push','status'].filter(x=>x.startsWith(w))}
-  else{const dir=w.includes('/')?w.slice(0,w.lastIndexOf('/')+1):'';const base=w.slice(dir.length);const n=node(dir?resolve(s.cwd,dir):s.cwd);if(!n||!n.d)return;
+  if(words.length===1)items=CMDS.filter(x=>x.startsWith(w));
+  else if(words[0]==='git'&&words.length===2)items=['add','branch','commit','log','push','status'].filter(x=>x.startsWith(w));
+  else{const dir=w.includes('/')?w.slice(0,w.lastIndexOf('/')+1):'',base=w.slice(dir.length),n=node(dir?resolve(s.cwd,dir):s.cwd);if(!n||!n.d)return;
     items=Object.keys(n.d).filter(k=>k.startsWith(base)&&(base.startsWith('.')||!k.startsWith('.'))).sort().map(k=>dir+k+(n.d[k].d?'/':''));
     if(words[0]==='cd')items=items.filter(x=>x.endsWith('/'))}
   if(!items.length)return;
-  if(items.length===1){insertAt(s,items[0].slice(w.length)+(items[0].endsWith('/')?'':' '));s.comp=null;return}
+  if(items.length===1){insertAt(s,items[0].slice(w.length)+(items[0].endsWith('/')?'':' '));return}
   let pre=items[0];for(const x of items)while(!x.startsWith(pre))pre=pre.slice(0,-1);
   if(pre.length>w.length){insertAt(s,pre.slice(w.length));return}
-  if(s.comp){s.comp.i=(s.comp.i+1)%items.length;const sel=items[s.comp.i];s.buf=s.comp.base+sel+s.buf.slice(s.pos);s.pos=(s.comp.base+sel).length;return}
-  s.comp={items:items.map(x=>x.replace(/^.*\/(?=.)/,'')),i:-1,base:b.slice(0,b.length-w.length)};
-  s.comp.full=items;
+  s.comp={full:items,i:-1,base:b.slice(0,b.length-w.length),tail:s.buf.slice(s.pos)};
 }
-function insertAt(s,t){s.buf=s.buf.slice(0,s.pos)+t+s.buf.slice(s.pos);s.pos+=t.length}
 
-function submit(){
-  const s=S();s.comp=null;const line=s.buf;
-  print(prompt(s,hl(line)));
+function submit(line){
+  const s=S();s.comp=null;
+  if(line===undefined)line=s.buf;
+  const snap={...s,cwd:[...s.cwd],untracked:[...s.untracked]};
   if(line.trim()&&s.hist.at(-1)!==line)s.hist.push(line);
-  s.buf='';s.pos=0;s.hi=-1;
-  s.last=run(s,line);
-  if(sessions.includes(s)){renderLive();renderTabs()}
+  s.buf='';s.pos=0;s.hi=-1;sink=[];
+  const t0=performance.now();
+  const code=run(s,line);
+  if(code===-1)return;
+  const lt=line.trim();
+  const dur=Math.max(1,Math.round(performance.now()-t0+(lt.startsWith('cargo')?4210:lt.startsWith('git push')?612:lt.startsWith('winget')?1380:3)));
+  if(!/^clear\b/.test(lt))s.blocks.push({cmd:line,code,prompt:promptHTML(snap,hl(line),{code,dur:lt?dur:0,t:new Date()}),out:sink.join('\n')});
+  if(lt){s.last=code;s.dur=dur}
+  renderAll();
 }
+
 kb.addEventListener('keydown',e=>{
-  const s=S();
-  if(e.key==='Tab'){e.preventDefault();if(s.comp&&s.comp.full){s.comp.i=(s.comp.i+1)%s.comp.full.length;const sel=s.comp.full[s.comp.i];const tail=s.buf.slice(s.pos);s.buf=s.comp.base+sel;s.pos=s.buf.length;s.buf+=tail}else complete(s);renderLive();return}
-  if(s.comp&&e.key!=='Shift'){s.comp=null}
-  if(e.key==='Enter'){e.preventDefault();submit();return}
-  if(e.ctrlKey&&e.key.toLowerCase()==='l'){e.preventDefault();s.lines=[];out.innerHTML='';renderLive();return}
-  if(e.ctrlKey&&e.key.toLowerCase()==='c'&&!getSelection().toString()){e.preventDefault();print(prompt(s,hl(s.buf)+'<span class="m">^C</span>'));s.buf='';s.pos=0;s.last=130;renderLive();return}
-  if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const up=e.key==='ArrowUp';if(s.hi===-1){if(!up)return;s.draft=s.buf;s.hi=s.hist.length}s.hi+=up?-1:1;if(s.hi<0)s.hi=0;if(s.hi>=s.hist.length){s.hi=-1;s.buf=s.draft||''}else s.buf=s.hist[s.hi];s.pos=s.buf.length;renderLive();return}
-  if(e.key==='ArrowRight'&&s.pos===s.buf.length){const g=suggestion(s);if(g){e.preventDefault();s.buf+=g;s.pos=s.buf.length;renderLive();return}}
-  if(e.key==='ArrowRight'){e.preventDefault();s.pos=Math.min(s.buf.length,s.pos+1);renderLive();return}
-  if(e.key==='ArrowLeft'){e.preventDefault();s.pos=Math.max(0,s.pos-1);renderLive();return}
-  if(e.key==='Home'||(e.ctrlKey&&e.key==='a')){e.preventDefault();s.pos=0;renderLive();return}
-  if(e.key==='End'||(e.ctrlKey&&e.key==='e')){e.preventDefault();s.pos=s.buf.length;renderLive();return}
-  if(e.key==='Backspace'){e.preventDefault();if(s.pos>0){s.buf=s.buf.slice(0,s.pos-1)+s.buf.slice(s.pos);s.pos--}renderLive();return}
-  if(e.key==='Delete'){e.preventDefault();s.buf=s.buf.slice(0,s.pos)+s.buf.slice(s.pos+1);renderLive();return}
+  const s=S(),k=e.key;
+  if(e.ctrlKey&&e.shiftKey)return;
+  if(k==='Tab'){e.preventDefault();if(s.comp){s.comp.i=(s.comp.i+1)%s.comp.full.length;s.buf=s.comp.base+s.comp.full[s.comp.i];s.pos=s.buf.length;s.buf+=s.comp.tail}else complete(s);renderLive();return}
+  if(s.comp&&k!=='Shift'){s.comp=null;if(k==='Escape'){renderLive();return}}
+  if(k==='Enter'){e.preventDefault();submit();return}
+  if(e.ctrlKey&&k.toLowerCase()==='l'){e.preventDefault();s.blocks=[];s.motd='';renderAll();return}
+  if(e.ctrlKey&&k.toLowerCase()==='c'&&!getSelection().toString()){e.preventDefault();s.blocks.push({cmd:s.buf,code:130,prompt:promptHTML(s,hl(s.buf)+'<span class="m">^C</span>',{code:130,dur:0,t:new Date()}),out:''});s.buf='';s.pos=0;s.last=130;renderAll();return}
+  if(k==='ArrowUp'||k==='ArrowDown'){e.preventDefault();const up=k==='ArrowUp';if(s.hi===-1){if(!up)return;s.draft=s.buf;s.hi=s.hist.length}s.hi+=up?-1:1;if(s.hi<0)s.hi=0;if(s.hi>=s.hist.length){s.hi=-1;s.buf=s.draft||''}else s.buf=s.hist[s.hi];s.pos=s.buf.length;renderLive();return}
+  if(k==='ArrowRight'&&s.pos===s.buf.length){const g=suggestion(s);if(g){e.preventDefault();s.buf+=g;s.pos=s.buf.length;renderLive()}return}
+  const moves={ArrowRight:()=>Math.min(s.buf.length,s.pos+1),ArrowLeft:()=>Math.max(0,s.pos-1),Home:()=>0,End:()=>s.buf.length};
+  if(moves[k]){e.preventDefault();s.pos=moves[k]();renderLive();return}
+  if(e.ctrlKey&&(k==='a'||k==='e')){e.preventDefault();s.pos=k==='a'?0:s.buf.length;renderLive();return}
+  if(k==='Backspace'){e.preventDefault();if(s.pos>0){s.buf=s.buf.slice(0,s.pos-1)+s.buf.slice(s.pos);s.pos--}renderLive();return}
+  if(k==='Delete'){e.preventDefault();s.buf=s.buf.slice(0,s.pos)+s.buf.slice(s.pos+1);renderLive();return}
 });
-kb.addEventListener('input',()=>{const v=kb.value;kb.value='';if(!v)return;const s=S();const t=v.replace(/\r?\n/g,'');insertAt(s,t);s.comp=null;renderLive();if(/\n/.test(v))submit()});
-term.addEventListener('mouseup',()=>{if(!getSelection().toString())kb.focus({preventScroll:true})});
+kb.addEventListener('input',()=>{const v=kb.value;kb.value='';if(!v)return;const s=S();insertAt(s,v.replace(/\r?\n/g,''));s.comp=null;if(/\n/.test(v))submit();else renderLive()});
+const focusKb=()=>kb.focus({preventScroll:true});
+term.addEventListener('mouseup',e=>{if(!e.target.closest('.acts')&&!getSelection().toString())focusKb()});
 kb.addEventListener('focus',()=>term.classList.add('focus'));
 kb.addEventListener('blur',()=>term.classList.remove('focus'));
+out.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;const cmd=b.closest('.blk').dataset.c;
+  if(b.dataset.a==='rerun'){submit(cmd);focusKb();return}
+  const t=b.innerHTML;const done=()=>{b.innerHTML='✓ Copié';setTimeout(()=>b.innerHTML=t,1200)};
+  try{navigator.clipboard.writeText(cmd).then(done,done)}catch(_){done()}
+});
 
 function renderTabs(){
-  tabsEl.innerHTML=sessions.map((s,i)=>`<div class="tab${i===cur?' on':''}" data-i="${i}" role="tab" aria-selected="${i===cur}">${TABICO}<span class="t">zsh — ${esc(show(s.cwd))}</span><span class="x" data-x="${i}" title="Fermer l’onglet">✕</span></div>`).join('');
+  tabsEl.innerHTML=sessions.map((s,i)=>`<div class="tab${i===cur?' on':''}" data-i="${i}" role="tab" aria-selected="${i===cur}"><span class="sep"></span>${TABICO}<span class="t">${esc(show(s.cwd))}</span>${i!==cur&&s.blocks.length?'<span class="run" title="Activité"></span>':''}<button class="x" data-x="${i}" title="Fermer l’onglet (Ctrl+Maj+W)"><svg width="10" height="10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></button></div>`).join('');
 }
-tabsEl.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x){closeTab(+x.dataset.x);return}const t=e.target.closest('.tab');if(t){cur=+t.dataset.i;renderAll();kb.focus({preventScroll:true})}});
-function closeTab(i){sessions.splice(i,1);if(!sessions.length){newSession();cur=0;greet(S())}else if(cur>=sessions.length)cur=sessions.length-1;else if(i<cur)cur--;renderAll()}
-function greet(s){s.lines.push(`<pre class="m">Last login: ${esc(new Date(Date.now()-864e5).toLocaleString('fr-FR'))} on conpty0\nzsh 5.9 (x86_64-pc-msys) · oh-my-zsh · powerlevel10k</pre>`)}
-$('#newtab').onclick=()=>{const s=newSession();s.cwd=['~'];greet(s);cur=sessions.length-1;renderAll();kb.focus({preventScroll:true})};
-$('#maxbtn').onclick=()=>$('#win').classList.toggle('max');
+let cwCache=0;
+function charW(){if(cwCache)return cwCache;const sp=document.createElement('span');sp.style.cssText='position:absolute;visibility:hidden;white-space:pre';sp.textContent='0'.repeat(100);term.appendChild(sp);cwCache=sp.getBoundingClientRect().width/100||8.4;sp.remove();return cwCache}
+function renderStatus(){
+  const s=S();if(!s)return;const cols=Math.floor((term.clientWidth-32)/charW()),rows=Math.floor((term.clientHeight-8)/20);
+  const u=s.untracked.length;
+  statusEl.innerHTML=`<span><i class="dot"></i>zsh 5.9</span>${inRepo(s.cwd)?`<span>${BR} main${u?` · ${u} non suivi${u>1?'s':''}`:''}</span>`:''}<span class="hide-m">${esc(winPath(s.cwd))}</span><span class="sp"></span><span class="hide-m">UTF-8</span><span class="hide-m">LF</span><span class="hide-m">${cols}×${rows}</span><button id="palopen">Palette <kbd>Ctrl+Maj+P</kbd></button>`;
+}
+const ro=new ResizeObserver(()=>{cwCache=0;renderStatus()});ro.observe(term);
+statusEl.addEventListener('click',e=>{if(e.target.closest('#palopen'))openPal()});
+
+tabsEl.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x){closeTab(+x.dataset.x);return}const t=e.target.closest('.tab');if(t){cur=+t.dataset.i;renderAll();focusKb()}});
+tabsEl.addEventListener('auxclick',e=>{const t=e.target.closest('.tab');if(t&&e.button===1)closeTab(+t.dataset.i)});
+function motd(){return `<div class="motd">Last login: ${esc(new Date(Date.now()-864e5).toLocaleString('fr-FR'))} on conpty0<br><b>zsh 5.9</b> · oh-my-zsh · powerlevel10k · <b>help</b> pour commencer, <b>Ctrl+Maj+P</b> pour la palette</div>`}
+function closeTab(i){sessions.splice(i,1);if(!sessions.length){const s=newSession(['~']);s.motd=motd();cur=0}else if(cur>=sessions.length)cur=sessions.length-1;else if(i<cur)cur--;renderAll();focusKb()}
+function addTab(){const s=newSession(['~']);s.motd=motd();cur=sessions.length-1;renderAll();focusKb()}
+$('#newtab').onclick=addTab;
+$('#palbtn').onclick=()=>openPal();
+const toggleMax=()=>{$('#win').classList.toggle('max')};
+$('#maxbtn').onclick=toggleMax;$('#drag').ondblclick=toggleMax;
 $('#closebtn').onclick=()=>closeTab(cur);
-$('.bar').addEventListener('dblclick',e=>{if(!e.target.closest('button,.tab'))$('#win').classList.toggle('max')});
-document.querySelectorAll('.hint button').forEach(b=>b.onclick=()=>{const s=S();s.buf=b.textContent;s.pos=s.buf.length;submit();kb.focus({preventScroll:true})});
-addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='t'){e.preventDefault();$('#newtab').click()}});
+
+// command palette
+const ACTIONS=[
+  {g:'Actions',l:'Nouvel onglet',k:['Ctrl','Maj','T'],f:addTab},
+  {g:'Actions',l:'Fermer l’onglet',k:['Ctrl','Maj','W'],f:()=>closeTab(cur)},
+  {g:'Actions',l:'Onglet suivant',k:['Ctrl','Tab'],f:()=>{cur=(cur+1)%sessions.length;renderAll()}},
+  {g:'Actions',l:'Effacer le terminal',k:['Ctrl','L'],f:()=>{S().blocks=[];S().motd='';renderAll()}},
+  {g:'Actions',l:'Agrandir la fenêtre',k:['F11'],f:toggleMax},
+  ...['fastfetch','git status','git log','ls -la','tree','cd ~/Documents','cat README.md','winget search zsh','help'].map(c=>({g:'Exécuter',l:c,cmd:1,f:()=>submit(c)}))
+];
+let palSel=0,palItems=[];
+const fuzzy=(q,s)=>{let i=0;for(const c of s)if(c===q[i])i++;return i===q.length};
+function openPal(){pal.hidden=false;palq.value='';palSel=0;renderPal();palq.focus()}
+function closePal(){pal.hidden=true;focusKb()}
+function renderPal(){
+  const q=palq.value.toLowerCase().trim();
+  palItems=ACTIONS.filter(a=>!q||a.l.toLowerCase().includes(q));if(!palItems.length)palItems=ACTIONS.filter(a=>fuzzy(q,a.l.toLowerCase()));
+  if(!palItems.length){pall.innerHTML=`<li class="none">Aucune action · Entrée exécute « ${esc(palq.value)} »</li>`;return}
+  let g='';pall.innerHTML=palItems.map((a,i)=>{const h=a.g!==g?`<div class="grp">${(g=a.g)}</div>`:'';return h+`<li class="${i===palSel?'on':''}" data-i="${i}">${a.cmd?`<code>${esc(a.l)}</code>`:esc(a.l)}${a.k?`<span class="k">${a.k.map(x=>`<kbd>${x}</kbd>`).join('')}</span>`:''}</li>`}).join('');
+  pall.querySelector('.on')?.scrollIntoView({block:'nearest'});
+}
+palq.addEventListener('input',()=>{palSel=0;renderPal()});
+palq.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();closePal()}
+  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(palItems.length){palSel=(palSel+(e.key==='ArrowDown'?1:-1)+palItems.length)%palItems.length;renderPal()}}
+  else if(e.key==='Enter'){e.preventDefault();const a=palItems[palSel],v=palq.value;closePal();if(a)a.f();else if(v.trim())submit(v)}
+});
+pall.addEventListener('click',e=>{const li=e.target.closest('li[data-i]');if(li){const a=palItems[+li.dataset.i];closePal();a.f()}});
+pal.addEventListener('mousedown',e=>{if(e.target===pal)closePal()});
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(e.ctrlKey&&e.shiftKey&&k==='p'){e.preventDefault();pal.hidden?openPal():closePal()}
+  else if(e.ctrlKey&&e.shiftKey&&k==='t'){e.preventDefault();addTab()}
+  else if(e.ctrlKey&&e.shiftKey&&k==='w'){e.preventDefault();closeTab(cur)}
+  else if(e.key==='F11'){e.preventDefault();toggleMax()}
+});
 
 function tick(){const d=new Date();$('#clock').innerHTML=`${d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}<br>${d.toLocaleDateString('fr-FR')}`}
 tick();setInterval(tick,15000);
 
-// Opening state: a session already in use
-const s0=newSession();greet(s0);
-for(const l of ['fastfetch','git status']){print(prompt(s0,hl(l)));s0.last=run(s0,l)}
+// opening state: a session already in use
+const s0=newSession();s0.motd=motd();cur=0;
+for(const l of ['fastfetch','git status'])submit(l);
 s0.buf='ls';s0.pos=2;
-const s1=newSession();s1.cwd=['~','Documents'];greet(s1);
-cur=0;renderAll();
-kb.focus({preventScroll:true});
+const s1=newSession(['~','Documents']);s1.motd=motd();s1.blocks.push({cmd:'cat notes.md',code:0,prompt:promptHTML(s1,hl('cat notes.md'),{code:0,dur:2,t:new Date()}),out:esc(fs.d.Documents.d['notes.md'].f)});
+cur=0;renderAll();focusKb();
 }
 </script>
 </body>
