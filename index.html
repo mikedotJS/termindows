@@ -329,9 +329,9 @@ input.ctl.num{width:120px;font-variant-numeric:tabular-nums}
 /* Claude Code TUI inside a tab: same 14/20 mono grid, boxes = 1px border + 9px padding so heights stay 20(n+1) */
 :root{--claude:#d97757}
 :root[data-tt=light]{--claude:#c15f3c}
-#ccv{padding:12px 16px 8px}
-#ccv b{font-weight:700}
-#ccv code{font:inherit;color:var(--lav)}
+:is(#ccv,.ccv){padding:12px 16px 8px}
+:is(#ccv,.ccv) b{font-weight:700}
+:is(#ccv,.ccv) code{font:inherit;color:var(--lav)}
 .cc-w{display:inline-block;max-width:100%;border:1px solid var(--claude);border-radius:6px;padding:9px 12px}
 .cc-w .st{color:var(--claude)}
 .cc-tips{color:var(--o1);margin-top:20px}
@@ -376,9 +376,101 @@ input.ctl.num{width:120px;font-variant-numeric:tabular-nums}
 .slash div.sel span:first-child{font-weight:700}
 .sc{display:grid;grid-template-columns:repeat(3,minmax(0,max-content));gap:0 4ch;padding:0 13px;color:var(--o1)}
 @media(max-width:720px){.sc{grid-template-columns:minmax(0,1fr)}.slash div{grid-template-columns:10ch minmax(0,1fr)}}
-#ccv{white-space:pre-wrap;overflow-wrap:anywhere}
+:is(#ccv,.ccv){white-space:pre-wrap;overflow-wrap:anywhere}
 .perm .opt{white-space:pre-wrap;padding-left:5ch;text-indent:-5ch}
 .dl,.slash div,.cfoot{overflow-wrap:normal}
+/* ── split panes ── */
+.panes{grid-row:2;grid-column:1;display:grid;min-height:0;min-width:0;grid-template-rows:minmax(0,1fr)}
+.panes>.term,.slot>.term{grid-row:auto;grid-column:auto;min-height:0}
+.split{display:grid;min-height:0;min-width:0}
+.term{container-type:inline-size}
+.rp{min-width:0;overflow:hidden}
+@container (max-width:560px){.rp .t{display:none}.seg.git .br{display:none}}
+@container (max-width:400px){.rp span:not(.ok):not(.ko){display:none}.seg.dir i{display:none}}
+.split.v{grid-template-columns:minmax(0,var(--a)) 1px minmax(0,var(--b));grid-template-rows:minmax(0,1fr)}
+.split.h{grid-template-rows:minmax(0,var(--a)) 1px minmax(0,var(--b));grid-template-columns:minmax(0,1fr)}
+.slot{position:relative;display:grid;min-height:0;min-width:0;grid-template-rows:minmax(0,1fr)}
+.slot.on::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blue) 75%,transparent);pointer-events:none;z-index:2}
+.slot:not(.on)>.term{cursor:default}
+.slot:not(.on)>.term .acts{display:none}
+.pdiv{position:relative;z-index:3;background:var(--stroke2);transition:background .15s}
+.pdiv::before{content:"";position:absolute;inset:0 -4px}
+.split.h>.pdiv::before{inset:-4px 0}
+.split.v>.pdiv{cursor:col-resize}
+.split.h>.pdiv{cursor:row-resize}
+.pdiv:hover,.pdiv.drag{background:var(--blue)}
+@media(max-width:600px){.split.v{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,var(--a)) 1px minmax(0,var(--b))}.split.v>.pdiv{cursor:row-resize}.split.v>.pdiv::before{inset:-4px 0}}
+
+/* ── context menu, toast ── */
+.menu.ctx{min-width:272px}
+.menu button:disabled{opacity:.4}
+.menu button:disabled:hover{background:none}
+.menu .mi{flex:none;color:var(--sub1)}
+.toast{position:absolute;left:50%;bottom:40px;z-index:9;transform:translateX(-50%);display:flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:18px;background:var(--popbg);backdrop-filter:blur(30px);box-shadow:var(--shadow-pop);font:400 14px/20px var(--ui);color:var(--text);white-space:nowrap;animation:pop .15s ease-out}
+.toast svg{color:var(--green);flex:none}
+
+/* ── paste warning (ContentDialog, wider) ── */
+.dlg.wide{width:min(560px,100%)}
+.pv2{margin-top:16px;max-height:200px;overflow:auto;padding:8px 0;border-radius:4px;border:1px solid var(--stroke);background:var(--mantle);font:13px/20px var(--mono)}
+.pv2 .ln{display:grid;grid-template-columns:5ch minmax(0,1fr);padding-right:12px;white-space:pre}
+.pv2 .ln .n{color:var(--o1);text-align:right;padding-right:2ch}
+.pv2 .ln.risk{background:color-mix(in srgb,var(--red) 14%,transparent)}
+.pv2 .why{display:grid;grid-template-columns:5ch minmax(0,1fr);padding-right:12px;background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red);font:12px/20px var(--ui)}
+.pv2 .why span:first-child{text-align:right;padding-right:2ch}
+.dlg .lead2{margin:0;color:var(--sub1)}
+.chk{display:flex;align-items:center;gap:8px;margin-top:16px;color:var(--sub1);text-align:left}
+.chk i{width:20px;height:20px;border-radius:4px;border:1px solid var(--o2);display:grid;place-items:center;flex:none;color:transparent}
+.chk[aria-checked=true] i{background:var(--blue);border-color:var(--blue);color:var(--onacc)}
+
+/* ── onboarding (first run) ── */
+.ob{position:absolute;inset:0;z-index:8;display:grid;grid-template-rows:40px minmax(0,1fr) 64px;background:var(--base);font:400 14px/20px var(--ui);color:var(--text);overflow:hidden}
+.obbar{display:flex;align-items:center;gap:12px;padding-left:16px;background:var(--crust);border-bottom:1px solid var(--stroke);user-select:none}
+.obbar .sp{flex:1}
+.obbar button{width:46px;height:40px;display:grid;place-items:center}
+.obbar button:hover{background:#c42b1c;color:#fff}
+.obb{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:0}
+.obrail{display:flex;flex-direction:column;gap:4px;padding:24px 16px;background:var(--mantle);border-right:1px solid var(--line);min-height:0;overflow-y:auto}
+.obrail .brand{display:flex;align-items:center;gap:12px;margin:0 8px 24px;font:600 20px/28px var(--ui)}
+.stp{display:grid;grid-template-columns:24px minmax(0,1fr);gap:0 12px;padding:8px;border-radius:4px;color:var(--sub0)}
+.stp .c{grid-row:1/3;width:24px;height:24px;border-radius:12px;border:1px solid var(--o0);display:grid;place-items:center;font-size:12px;line-height:16px;font-weight:600}
+.stp .s{font-size:12px;line-height:16px;color:var(--o1)}
+.stp.now{background:var(--hover);color:var(--text)}
+.stp.now .c{border:2px solid var(--blue);color:var(--blue)}
+.stp.done .c{background:var(--blue);border-color:var(--blue);color:var(--onacc)}
+.obmain{min-height:0;overflow-y:auto;padding:32px 40px}
+.obin{max-width:640px}
+.obin h1{margin:0 0 8px;font:600 28px/36px var(--ui);letter-spacing:-.01em}
+.obin h2{margin:28px 0 8px;font:600 14px/20px var(--ui)}
+.obin .lead{margin:0 0 24px;color:var(--sub1)}
+.hero{margin-bottom:24px;padding:16px;border-radius:8px;background:var(--crust);border:1px solid var(--stroke);font:13px/20px var(--mono);white-space:pre;overflow:hidden}
+.found{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.found div{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 16px;border-radius:4px;border:1px solid var(--stroke);background:var(--card)}
+.found svg{color:var(--green);flex:none}
+.found small,.optc small,.task2 small{display:block;font-size:12px;line-height:16px;color:var(--sub0)}
+.opts{display:flex;flex-direction:column;gap:4px}
+.optc{display:grid;grid-template-columns:20px minmax(0,1fr);gap:0 16px;align-items:start;width:100%;padding:16px;border-radius:4px;border:1px solid var(--stroke);background:var(--card);text-align:left}
+.optc:hover{background:var(--cardhover)}
+.optc[aria-checked=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.optc .rd{margin-top:0}
+.optc[aria-checked=true] .rd{border:0;background:var(--blue)}
+.optc[aria-checked=true] .rd::after{content:"";width:8px;height:8px;border-radius:4px;background:var(--onacc)}
+.optc b{font-weight:600}
+.optc input.ctl{width:100%;margin-top:12px}
+.tasks{display:flex;flex-direction:column;gap:4px;margin-top:24px}
+.task2{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:16px;align-items:center;min-height:44px;padding:12px 16px;border-radius:4px;border:1px solid var(--stroke);background:var(--card)}
+.task2.wait{color:var(--o1)}
+.task2 .tm{color:var(--o1);font-size:12px;font-variant-numeric:tabular-nums}
+.task2 .ok{color:var(--green)}
+.task2 .dotw{width:12px;height:12px;margin:4px;border-radius:6px;border:1px solid var(--o0)}
+.ring{width:16px;height:16px;margin:2px;border-radius:8px;border:2px solid color-mix(in srgb,var(--blue) 25%,transparent);border-top-color:var(--blue);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pbar{height:4px;margin-top:24px;border-radius:2px;background:var(--s0);overflow:hidden}
+.pbar i{display:block;height:100%;border-radius:2px;background:var(--blue);transition:width .3s}
+.tips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:24px}
+.tips div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:8px 16px;border-radius:4px;border:1px solid var(--stroke);background:var(--card)}
+.obft{display:flex;align-items:center;gap:8px;padding:0 24px;border-top:1px solid var(--line);background:var(--mantle)}
+.obft .msg{flex:1;color:var(--sub0)}
+@media(max-width:720px){.obb{grid-template-columns:minmax(0,1fr)}.obrail{display:none}.obmain{padding:24px 16px}.found,.tips{grid-template-columns:minmax(0,1fr)}.obft{padding:0 16px}.obft .msg{font-size:12px}.obin h1{font-size:20px;line-height:28px}.hero{font-size:12px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:720px){.tab{flex-basis:180px}.hide-m{display:none!important}}
 @media(max-width:520px){.area{padding:0}.win{width:100%;height:100%;border-radius:0;box-shadow:none}.caps button{width:40px}.term{font-size:13px}.rp .t{display:none}.tray .ic{display:none}.tab{min-width:72px}.seg.git .br{display:none}}
@@ -402,15 +494,20 @@ input.ctl.num{width:120px;font-variant-numeric:tabular-nums}
           <button class="close" title="Close" id="closebtn"><svg width="10" height="10" style="shape-rendering:geometricPrecision"><path d="M.5.5l9 9M9.5.5l-9 9" stroke="currentColor"/></svg></button>
         </div>
       </div>
-      <div class="term" id="term">
+      <div class="panes" id="panes"><div class="term" id="term">
         <div id="out"></div>
         <div id="live" class="blk live"></div>
         <div id="ccv" hidden></div>
         <div style="position:relative;height:0"><textarea id="kb" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Terminal input"></textarea></div>
       </div>
+      </div>
       <div class="set" id="set" hidden></div>
       <footer class="status" id="status"></footer>
       <div class="menu" id="menu" role="menu" hidden></div>
+      <div class="menu ctx" id="ctx" role="menu" hidden></div>
+      <div class="toast" id="toast" role="status" hidden></div>
+      <div class="dlgw" id="pastew" hidden><div class="dlg wide" role="alertdialog" aria-labelledby="pastet"><div class="bd"><h2 id="pastet"></h2><p class="lead2" id="pastel"></p><div class="pv2" id="pastepv"></div><button class="chk" id="pastechk" role="checkbox" aria-checked="false"><i><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3 7-7"/></svg></i><span></span></button></div><div class="ft"><button class="btn" id="pasteok">Paste anyway</button><button class="btn acc" id="pasteno">Cancel</button></div></div></div>
+      <div class="ob" id="ob" hidden></div>
       <div class="dlgw" id="dlgw" hidden><div class="dlg" role="alertdialog" aria-labelledby="dlgt"><div class="bd"><h2 id="dlgt">Close all tabs?</h2><p id="dlgtxt"></p></div><div class="ft"><button class="btn acc" id="dlgok">Close all</button><button class="btn" id="dlgno">Cancel</button></div></div></div>
       <div class="pal" id="pal" hidden>
         <div class="box" role="dialog" aria-label="Command palette">
@@ -475,8 +572,9 @@ const CMDS=['claude','theme','alias','cargo','cat','cd','clear','cmd.exe','code'
 const HIST0=['cd ~/projects/termindows','git status','cargo build --release','code .','fastfetch','ls -la','git log','tree'];
 
 let sessions=[],cur=0,sid=0;
-const S=()=>sessions[cur];
-function newSession(cwd){const s={id:++sid,cwd:cwd||['~','projects','termindows'],hist:[...HIST0],hi:-1,buf:'',pos:0,last:0,dur:0,blocks:[],comp:null,untracked:[],modified:[],motd:''};sessions.push(s);return s}
+const S=()=>{const t=sessions[cur];return t&&t.fp?t.fp:t};
+function makeSession(cwd){return {id:++sid,cwd:cwd||['~','projects','termindows'],hist:[...HIST0],hi:-1,buf:'',pos:0,last:0,dur:0,blocks:[],comp:null,untracked:[],modified:[],motd:''}}
+function newSession(cwd){const s=makeSession(cwd);sessions.push(s);return s}
 const hhmm=d=>d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 
 function promptHTML(s,body,meta){
@@ -506,7 +604,7 @@ function renderLive(){
   term.scrollTop=term.scrollHeight;
 }
 function blockHTML(b){return `<div class="blk${b.code?' err':''}" data-c="${esc(b.cmd)}">${b.prompt}${b.out?`<pre class="out">${b.out}</pre>`:''}<div class="acts"><button data-a="copy">${COPY}Copy</button><button data-a="rerun">${RERUN}Rerun</button></div></div>`}
-function renderAll(){const s=S();const st=!!s.type;term.hidden=st;setEl.hidden=!st;if(st){renderSettings();renderTabs();renderStatus();return}if(s.cc){out.hidden=live.hidden=true;ccv.hidden=false;renderCC();renderTabs();renderStatus();return}out.hidden=live.hidden=false;ccv.hidden=true;out.innerHTML=s.motd+s.blocks.map(blockHTML).join('');renderLive();renderTabs()}
+function renderAll(){const s=S();const st=!!s.type;panesEl.hidden=st;setEl.hidden=!st;if(st){renderSettings();renderTabs();renderStatus();return}renderPanes();if(s.cc){out.hidden=live.hidden=true;ccv.hidden=false;renderCC();renderTabs();renderStatus();return}out.hidden=live.hidden=false;ccv.hidden=true;out.innerHTML=s.motd+s.blocks.map(blockHTML).join('');renderLive();renderTabs()}
 
 function fmtName(k,c){if(!c||c.d)return `<span class="d">${esc(k)}</span>`;if(/\.(exe|ps1|lnk)$/.test(k))return `<span class="x">${esc(k)}</span>`;if(/\.(jpg|png)$/.test(k))return `<span class="p">${esc(k)}</span>`;if(/\.pdf$/.test(k))return `<span class="pe">${esc(k)}</span>`;if(/\.(md|toml)$/.test(k))return `<span class="y">${esc(k)}</span>`;return esc(k)}
 function lsFmt(n,all,long){
@@ -573,7 +671,7 @@ function run(s,line){
     case 'cmd.exe':o('Microsoft Windows [Version 10.0.26100.2454]\n(c) Microsoft Corporation. All rights reserved.\n\n<span class="m">back to zsh</span>');return 0;
     case 'powershell.exe':o('<span class="m">↗ PowerShell would open in a new tab</span>');return 0;
     case 'winget':{if(a[0]!=='search'||!a[1])return err('usage: winget search <query>');const q=a[1];o(`<span class="w">Name                 Id                          Version  Source</span>\n<span class="m">${'─'.repeat(64)}</span>\n${esc(q.padEnd(21))}${esc((q+'.'+q).padEnd(28))}5.9      winget\nOh My Posh           JanDeDobbeleer.OhMyPosh     24.11.4  winget`);return 0}
-    case 'exit':closeTab(cur);return -1;
+    case 'exit':closePane();return -1;
     default:return err(`zsh: command not found: ${c}`);
   }
 }
@@ -628,19 +726,19 @@ kb.addEventListener('keydown',e=>{
   if(k==='Delete'){e.preventDefault();s.buf=s.buf.slice(0,s.pos)+s.buf.slice(s.pos+1);renderLive();return}
 });
 kb.addEventListener('input',()=>{const v=kb.value;kb.value='';if(!v)return;if(S().cc){ccInput(v);return}const s=S();insertAt(s,v.replace(/\r?\n/g,''));s.comp=null;if(/\n/.test(v))submit();else renderLive()});
-const focusKb=()=>{if(S()&&!S().type)kb.focus({preventScroll:true})};
-term.addEventListener('mouseup',e=>{const sel=getSelection().toString();if(sel&&cfg.copyOnSelect){try{navigator.clipboard.writeText(sel).catch(()=>{})}catch(_){}}if(!e.target.closest('.acts')&&!sel)focusKb()});
+const focusKb=()=>{const o=document.getElementById('ob'),pw=document.getElementById('pastew');if(o&&!o.hidden||pw&&!pw.hidden)return;if(S()&&!S().type)kb.focus({preventScroll:true})};
+term.addEventListener('mouseup',e=>{const sel=getSelection().toString();if(sel&&cfg.copyOnSelect){copyText(sel)}if(!e.target.closest('.acts')&&!sel)focusKb()});
 kb.addEventListener('focus',()=>term.classList.add('focus'));
 kb.addEventListener('blur',()=>term.classList.remove('focus'));
 out.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const cmd=b.closest('.blk').dataset.c;
   if(b.dataset.a==='rerun'){submit(cmd);focusKb();return}
   const t=b.innerHTML;const done=()=>{b.innerHTML='✓ Copied';setTimeout(()=>b.innerHTML=t,1200)};
-  try{navigator.clipboard.writeText(cmd).then(done,done)}catch(_){done()}
+  clip=cmd;try{navigator.clipboard.writeText(cmd).then(done,done)}catch(_){done()}
 });
 
 function renderTabs(){
-  tabsEl.innerHTML=sessions.map((s,i)=>`<div class="tab${i===cur?' on':''}" data-i="${i}" role="tab" aria-selected="${i===cur}"><span class="sep"></span>${s.type?GEAR:s.cc?CCICO:TABICO}<span class="t">${s.type?'Settings':s.cc?esc(ccTitle(s)):esc(show(s.cwd))}</span>${s.type?(isDirty()?'<span class="run" style="background:var(--peach)" title="Unsaved"></span>':''):(i!==cur&&s.blocks.length?'<span class="run" title="Activity"></span>':'')}<button class="x" data-x="${i}" title="Close tab (Ctrl+Shift+W)"><svg width="10" height="10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></button></div>`).join('');
+  tabsEl.innerHTML=sessions.map((t,i)=>{const s=t.fp||t;return `<div class="tab${i===cur?' on':''}" data-i="${i}" role="tab" aria-selected="${i===cur}"><span class="sep"></span>${s.type?GEAR:s.cc?CCICO:TABICO}<span class="t">${s.type?'Settings':s.cc?esc(ccTitle(s)):esc(show(s.cwd))}</span>${s.type?(isDirty()?'<span class="run" style="background:var(--peach)" title="Unsaved"></span>':''):(i!==cur&&s.blocks.length?'<span class="run" title="Activity"></span>':'')}<button class="x" data-x="${i}" title="Close tab (Ctrl+Shift+W)"><svg width="10" height="10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></button></div>`}).join('');
 }
 let cwCache=0;
 function charW(){if(cwCache)return cwCache;const sp=document.createElement('span');sp.style.cssText='position:absolute;visibility:hidden;white-space:pre';sp.textContent='0'.repeat(100);term.appendChild(sp);cwCache=sp.getBoundingClientRect().width/100||8.4;sp.remove();return cwCache}
@@ -650,7 +748,7 @@ function renderStatus(){
   if(s.type){const d=isDirty();statusEl.innerHTML=`<span>${GEAR} Settings</span><span class="hide-m">%LOCALAPPDATA%\\Termindows\\settings.json</span>${d?'<span style="color:var(--peach)">● unsaved</span>':''}<span class="sp"></span>${tail}`;return}
   const cols=Math.floor((term.clientWidth-32)/charW()),rows=Math.floor((term.clientHeight-8)/(cfg.fontSize>=16?24:20));
   const u=s.untracked.length+s.modified.length;
-  statusEl.innerHTML=`${s.cc?'<span><i class="dot" style="background:var(--claude)"></i>claude</span>':'<span><i class="dot"></i>zsh 5.9</span>'}${inRepo(s.cwd)?`<span>${BR} main${u?` · ${u} changed`:''}</span>`:''}<span class="hide-m">${esc(winPath(s.cwd))}</span><span class="sp"></span><span class="hide-m">UTF-8</span><span class="hide-m">LF</span><span class="hide-m">${cols}×${rows}</span>${tail}`;
+  statusEl.innerHTML=`${s.cc?'<span><i class="dot" style="background:var(--claude)"></i>claude</span>':'<span><i class="dot"></i>zsh 5.9</span>'}${sessions[cur].tree?`<span class="hide-m">Pane ${tabLeaves(sessions[cur]).indexOf(s)+1} of ${tabLeaves(sessions[cur]).length}</span>`:''}${inRepo(s.cwd)?`<span>${BR} main${u?` · ${u} changed`:''}</span>`:''}<span class="hide-m">${esc(winPath(s.cwd))}</span><span class="sp"></span><span class="hide-m">UTF-8</span><span class="hide-m">LF</span><span class="hide-m">${cols}×${rows}</span>${tail}`;
 }
 const ro=new ResizeObserver(()=>{cwCache=0;renderStatus()});ro.observe(term);
 statusEl.addEventListener('click',e=>{if(e.target.closest('#palopen'))openPal();if(e.target.closest('#setopen'))openSettings();const t=e.target.closest('[data-t]');if(t){setTheme(t.dataset.t);focusKb()}});
@@ -658,7 +756,7 @@ statusEl.addEventListener('click',e=>{if(e.target.closest('#palopen'))openPal();
 tabsEl.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x){closeTab(+x.dataset.x);return}const t=e.target.closest('.tab');if(t){cur=+t.dataset.i;renderAll();focusKb()}});
 tabsEl.addEventListener('auxclick',e=>{const t=e.target.closest('.tab');if(t&&e.button===1)closeTab(+t.dataset.i)});
 function motd(){return `<div class="motd">Last login: ${esc(new Date(Date.now()-864e5).toLocaleString('en-GB'))} on conpty0<br><b>zsh 5.9</b> · oh-my-zsh · powerlevel10k · <b>help</b> to get started, <b>Ctrl+Shift+P</b> for the palette</div>`}
-function closeTab(i){if(sessions[i]&&sessions[i].type)draft=null;sessions.splice(i,1);if(!sessions.length){const s=newSession(['~']);s.motd=motd();cur=0}else if(cur>=sessions.length)cur=sessions.length-1;else if(i<cur)cur--;renderAll();focusKb()}
+function closeTab(i){const tt=sessions[i];if(tt&&!tt.type)for(const x of tabLeaves(tt))if(x.cc)clearInterval(x.cc.timer);if(sessions[i]&&sessions[i].type)draft=null;sessions.splice(i,1);if(!sessions.length){const s=newSession(['~']);s.motd=motd();cur=0}else if(cur>=sessions.length)cur=sessions.length-1;else if(i<cur)cur--;renderAll();focusKb()}
 function addTab(){const s=newSession(['~']);s.motd=motd();cur=sessions.length-1;renderAll();focusKb()}
 $('#newtab').onclick=addTab;
 $('#palbtn').onclick=()=>menu.hidden?openMenu():closeMenu();
@@ -677,6 +775,12 @@ const ACTIONS=[
   {g:'Settings',l:'Settings: zsh profile',f:()=>openSettings('p-zsh')},
   {g:'Settings',l:'Open settings.json',f:()=>openSettings('json')},
   {g:'Actions',l:'Maximize window',k:['F11'],f:toggleMax},
+  {g:'Panes',l:'Split pane right',k:['Alt','Shift','='],f:()=>splitPane('v')},
+  {g:'Panes',l:'Split pane down',k:['Alt','Shift','-'],f:()=>splitPane('h')},
+  {g:'Panes',l:'Close pane',k:['Ctrl','Shift','W'],f:()=>closePane()},
+  {g:'Clipboard',l:'Paste',k:['Ctrl','Shift','V'],f:()=>pasteText(clip)},
+  {g:'Clipboard',l:'Select all',k:['Ctrl','Shift','A'],f:()=>selectAll()},
+  {g:'Setup',l:'Run setup again',f:()=>openSetup()},
   {g:'Theme',l:'Theme: system',f:()=>setTheme('system')},
   {g:'Theme',l:'Theme: light',f:()=>setTheme('light')},
   {g:'Theme',l:'Theme: dark',f:()=>setTheme('dark')},
@@ -702,10 +806,11 @@ palq.addEventListener('keydown',e=>{
 pall.addEventListener('click',e=>{const li=e.target.closest('li[data-i]');if(li){const a=palItems[+li.dataset.i];closePal();a.f()}});
 pal.addEventListener('mousedown',e=>{if(e.target===pal)closePal()});
 addEventListener('keydown',e=>{
+  if(!document.getElementById('ob').hidden)return;
   const k=e.key.toLowerCase();
   if(e.ctrlKey&&e.shiftKey&&k==='p'){e.preventDefault();pal.hidden?openPal():closePal()}
   else if(e.ctrlKey&&e.shiftKey&&k==='t'){e.preventDefault();addTab()}
-  else if(e.ctrlKey&&e.shiftKey&&k==='w'){e.preventDefault();closeTab(cur)}
+  else if(e.ctrlKey&&e.shiftKey&&k==='w'){e.preventDefault();closePane()}
   else if(e.key==='F11'){e.preventDefault();toggleMax()}
 });
 
@@ -725,7 +830,7 @@ root.dataset.tt=eff();
 
 // ───────── settings: config, draft (unsaved) and Save / Discard like Windows Terminal ─────────
 const DEF={theme:'system',defaultProfile:'zsh',defTerm:'wt',startOnLogin:false,firstWindow:'defaultProfile',launchMode:'default',windowing:'useNew',cols:120,rows:30,center:false,
-  copyOnSelect:false,copyFormat:'text',wordDelims:' /\\()"\'-.,:;<>~!@#$%^&*|+=[]{}~?│',confirmClose:true,tabSwitcher:'mru',
+  copyOnSelect:false,copyFormat:'text',wordDelims:' /\\()"\'-.,:;<>~!@#$%^&*|+=[]{}~?│',confirmClose:true,warnMultiPaste:true,warnLargePaste:true,warnRiskyPaste:true,tabSwitcher:'mru',
   alwaysTabs:true,tabWidth:'equal',statusBar:true,acrylicTabs:false,anim:true,renderer:'atlas',warp:false,fullRepaint:false,
   zshName:'zsh',zshCmd:'C:\\msys64\\usr\\bin\\zsh.exe -l',zshDir:'%USERPROFILE%\\projects\\termindows',zshHidden:false,font:'Cascadia Code',fontSize:14,cursor:'bar',autosuggest:true,highlight:true,
   psName:'PowerShell',psCmd:'pwsh.exe -NoLogo',psDir:'%USERPROFILE%',psHidden:false,cmdName:'Command Prompt',cmdCmd:'%SystemRoot%\\System32\\cmd.exe',cmdDir:'%USERPROFILE%',cmdHidden:false};
@@ -823,12 +928,12 @@ function previewHTML(){
 }
 function jsonHTML(){
   const d=draft,G={zsh:'{9e1c2b4a-7f3d-4c1e-9a2b-6d5e4f3c2b1a}',ps:'{574e775e-4f2a-5b96-ac1e-a2962a402336}',cmd:'{0caa0dad-35be-5f56-a8ff-afceeeaa6101}'};
-  const o={'$schema':'https://aka.ms/terminal-profiles-schema',defaultProfile:G[d.defaultProfile],startOnUserLogin:d.startOnLogin,firstWindowPreference:d.firstWindow,launchMode:d.launchMode,windowingBehavior:d.windowing,initialCols:d.cols,initialRows:d.rows,centerOnLaunch:d.center,copyOnSelect:d.copyOnSelect,copyFormatting:d.copyFormat==='text'?'none':'all',wordDelimiters:d.wordDelims,confirmCloseAllTabs:d.confirmClose,tabSwitcherMode:d.tabSwitcher,alwaysShowTabs:d.alwaysTabs,tabWidthMode:d.tabWidth,useAcrylicInTabRow:d.acrylicTabs,disableAnimations:!d.anim,theme:d.theme,'rendering.graphicsAPI':d.renderer==='atlas'?'direct3d11':'direct2d','rendering.software':d.warp,'rendering.forceFullRepaint':d.fullRepaint,
+  const o={'$schema':'https://aka.ms/terminal-profiles-schema',defaultProfile:G[d.defaultProfile],startOnUserLogin:d.startOnLogin,firstWindowPreference:d.firstWindow,launchMode:d.launchMode,windowingBehavior:d.windowing,initialCols:d.cols,initialRows:d.rows,centerOnLaunch:d.center,copyOnSelect:d.copyOnSelect,copyFormatting:d.copyFormat==='text'?'none':'all',wordDelimiters:d.wordDelims,confirmCloseAllTabs:d.confirmClose,multiLinePasteWarning:d.warnMultiPaste,largePasteWarning:d.warnLargePaste,tabSwitcherMode:d.tabSwitcher,alwaysShowTabs:d.alwaysTabs,tabWidthMode:d.tabWidth,useAcrylicInTabRow:d.acrylicTabs,disableAnimations:!d.anim,theme:d.theme,'rendering.graphicsAPI':d.renderer==='atlas'?'direct3d11':'direct2d','rendering.software':d.warp,'rendering.forceFullRepaint':d.fullRepaint,
     profiles:{defaults:{},list:[
       {guid:G.zsh,name:d.zshName,commandline:d.zshCmd,startingDirectory:d.zshDir,hidden:d.zshHidden,font:{face:d.font,size:d.fontSize*.75},cursorShape:{bar:'bar',block:'filledBox',underline:'underscore'}[d.cursor],colorScheme:{dark:'Catppuccin Mocha',light:'Catppuccin Latte'}},
       {guid:G.ps,name:d.psName,commandline:d.psCmd,startingDirectory:d.psDir,hidden:d.psHidden},
       {guid:G.cmd,name:d.cmdName,commandline:d.cmdCmd,startingDirectory:d.cmdDir,hidden:d.cmdHidden}]},
-    termindows:{statusBar:d.statusBar,autosuggestions:d.autosuggest,syntaxHighlighting:d.highlight}};
+    termindows:{riskyPasteWarning:d.warnRiskyPaste,statusBar:d.statusBar,autosuggestions:d.autosuggest,syntaxHighlighting:d.highlight}};
   const js=esc(JSON.stringify(o,null,2)).replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?/g,(m,s,c)=>c?`<span class="k">${s}</span><span class="p">:</span>`:`<span class="s">${s}</span>`).replace(/\b(true|false|null|-?\d+(?:\.\d+)?)\b(?![^<]*<\/span>)/g,'<span class="n">$1</span>');
   return `<div class="json"><button class="btn" data-copyjson>Copy</button>${js}</div>`;
 }
@@ -845,12 +950,17 @@ function pages(){
       {ic:'max',t:'Launch mode',d:'How the window appears when it opens.',c:sel('launchMode',[['default','Default'],['maximized','Maximized'],['fullscreen','Full screen'],['focus','Focus'],['maximizedFocus','Maximized focus']])},
       {ic:'stack',t:'New instance behavior',c:sel('windowing',[['useNew','Create a new window'],['useExisting','Attach to the most recent window'],['useAnyExisting','Attach to the most recent window on any desktop']])},
       {ic:'grid',t:'Launch size',d:`${d.cols} columns · ${d.rows} rows`,exp:[{t:'Columns',c:num('cols',10,300)},{t:'Rows',c:num('rows',5,120)}]},
-      {ic:'center',t:'Center on launch',c:tog('center')}]}]},
+      {ic:'center',t:'Center on launch',c:tog('center')},
+      {ic:'restore',t:'First-launch setup',d:'Walk through shell, theme and Windows integration again.',c:{h:'<button class="btn" data-runsetup>Run setup</button>'}}]}]},
     interact:{t:'Interaction',ic:'pointer',g:[
       {h:'Selection',c:[
         {ic:'copy',t:'Automatically copy selection to clipboard',d:'Text you select with the mouse is copied right away.',c:tog('copyOnSelect')},
         {ic:'doc',t:'Text format when copying',c:sel('copyFormat',[['text','Plain text only'],['html','HTML'],['all','All formats']])},
         {ic:'text',t:'Word delimiters',d:'Characters that stop a double-click selection.',c:txt('wordDelims','mono')}]},
+      {h:'Pasting',c:[
+        {ic:'text',t:'Warn when pasting more than one line',d:'In zsh each line runs as its own command.',c:tog('warnMultiPaste')},
+        {ic:'doc',t:'Warn when pasting more than 5 KiB',c:tog('warnLargePaste')},
+        {ic:'alert',t:'Flag risky commands when pasting',d:'Recursive deletes, downloads piped into a shell, invisible characters.',c:tog('warnRiskyPaste')}]},
       {h:'Tabs',c:[
         {ic:'alert',t:'Warn when closing more than one tab',d:'Before closing a window that holds several tabs.',c:tog('confirmClose')},
         {ic:'tabs',t:'Tab switcher (Ctrl+Tab)',c:sel('tabSwitcher',[['mru','Most recently used order'],['inOrder','Tab order'],['disabled','Disabled']])}]}]},
@@ -868,7 +978,7 @@ function pages(){
       {ic:'monitor',t:'Use software rendering (WARP)',d:'For machines without a supported GPU.',c:tog('warp')},
       {ic:'film',t:'Redraw entire screen every frame',d:'A diagnostic option, and slower.',c:tog('fullRepaint')}]}]},
     actions:{t:'Actions',ic:'keyboard',g:[{c:[
-      ['New tab',['Ctrl','Shift','T']],['Close tab',['Ctrl','Shift','W']],['Next tab',['Ctrl','Tab']],['Command palette',['Ctrl','Shift','P']],['Settings',['Ctrl',',']],['Save settings',['Ctrl','S']],['Clear terminal',['Ctrl','L']],['Cancel line',['Ctrl','C']],['Accept suggestion',['→']],['Complete',['Tab']],['Full screen',['F11']]
+      ['New tab',['Ctrl','Shift','T']],['Close tab',['Ctrl','Shift','W']],['Next tab',['Ctrl','Tab']],['Command palette',['Ctrl','Shift','P']],['Settings',['Ctrl',',']],['Save settings',['Ctrl','S']],['Clear terminal',['Ctrl','L']],['Cancel line',['Ctrl','C']],['Accept suggestion',['→']],['Complete',['Tab']],['Split pane right',['Alt','Shift','=']],['Split pane down',['Alt','Shift','-']],['Move between panes',['Alt','←↑→↓']],['Copy',['Ctrl','Shift','C']],['Paste',['Ctrl','Shift','V']],['Full screen',['F11']]
     ].map(([t,k])=>({ic:'keyboard',t,c:kbds(k)}))}]},
     'p-zsh':{t:d.zshName,prof:'zsh',g:[
       {h:'General',c:[
@@ -907,6 +1017,7 @@ function renderSettings(keepFocus){
 function refreshDirty(){const dirty=isDirty();const m=setEl.querySelector('.msg');if(m){m.classList.toggle('dirty',dirty);m.querySelector('span').textContent=dirty?'Unsaved changes':'All settings saved';setEl.querySelectorAll('[data-sact]').forEach(b=>b.disabled=!dirty)}renderTabs();renderStatus()}
 function setVal(k,v){draft[k]=v}
 setEl.addEventListener('click',e=>{
+  if(e.target.closest('[data-runsetup]')){openSetup();return}
   const pgb=e.target.closest('[data-pg]');if(pgb){S().page=pgb.dataset.pg;renderSettings();$('#spage').scrollTop=0;renderStatus();return}
   const ex=e.target.closest('[data-exp]');if(ex){const k=ex.dataset.exp;expOpen.has(k)?expOpen.delete(k):expOpen.add(k);renderSettings();return}
   const t=e.target.closest('[data-ty=tog]');if(t){setVal(t.dataset.k,!draft[t.dataset.k]);renderSettings(true);refreshDirty();return}
@@ -963,6 +1074,7 @@ $('#dlgok').onclick=()=>{dlgw.hidden=true;reopenWindow()};
 $('#dlgno').onclick=()=>{dlgw.hidden=true;focusKb()};
 dlgw.addEventListener('mousedown',e=>{if(e.target===dlgw){dlgw.hidden=true;focusKb()}});
 addEventListener('keydown',e=>{
+  if(!document.getElementById('ob').hidden)return;
   if(e.key==='Escape'){if(!dlgw.hidden){dlgw.hidden=true;focusKb()}else if(!menu.hidden){closeMenu();focusKb()}}
   else if(e.ctrlKey&&!e.shiftKey&&e.key===','){e.preventDefault();openSettings()}
   else if(e.ctrlKey&&!e.shiftKey&&e.key.toLowerCase()==='s'&&S().type==='set'){e.preventDefault();saveSettings()}
@@ -1004,8 +1116,8 @@ function ccItem(it){
   }
   return '';
 }
-function renderCC(){
-  const s=S(),c=s.cc;if(!c)return;
+function ccHTML(s){
+  const c=s.cc;
   let h=c.log.map(ccItem).join('');
   if(c.busy)h+=`<div class="spin">${GLYPHS[c.glyph%GLYPHS.length]} ${c.verb}… <span class="m">(${Math.floor((Date.now()-c.t0)/1000)}s · ↑ ${(c.tok/1000).toFixed(1)}k tokens · esc to interrupt)</span></div>`;
   if(c.perm){const p=c.perm;h+=`<div class="perm"><div class="pt">${esc(p.title)}</div><div class="pbox">${p.body}</div>${esc(p.q)}\n${p.opts.map((o,i)=>`<button class="opt" data-po="${i}" aria-selected="${p.sel===i}">${p.sel===i?'❯':' '} ${i+1}. ${esc(o)}</button>`).join('')}</div>`}
@@ -1020,8 +1132,9 @@ function renderCC(){
     else if(b==='?')h+=`<div class="sc">${['! for bash mode','/ for commands','@ for file paths','# to memorize','double tap esc to clear input','shift + tab to cycle modes','ctrl + c to exit','\\⏎ for newline','esc to interrupt'].map(x=>`<span>${x}</span>`).join('')}</div>`;
     else{const m=MODES[c.mode];const left=bash?'<span class="bm">! for bash mode</span>':c.ctrlc&&Date.now()-c.ctrlc<2000?'Press Ctrl-C again to exit':m?`<span class="${m[0]}">${m[1]}</span> <span>(shift+tab to cycle)</span>`:'? for shortcuts';h+=`<div class="cfoot"><span>${left}</span><span>${c.busy?'':'✓ auto-update ready'}</span></div>`}
   }
-  ccv.innerHTML=h;term.scrollTop=term.scrollHeight;
+  return h;
 }
+function renderCC(){const s=S();if(!s||!s.cc)return;ccv.innerHTML=ccHTML(s);term.scrollTop=term.scrollHeight}
 function slashMatches(c){if(!c.buf.startsWith('/')||c.buf.includes(' '))return [];return SLASH.filter(([n])=>n.startsWith(c.buf))}
 function ccTitle(s){const c=s.cc;return (c.busy?GLYPHS[c.glyph%GLYPHS.length]+' ':'')+c.title}
 
@@ -1029,16 +1142,16 @@ function ccTitle(s){const c=s.cc;return (c.busy?GLYPHS[c.glyph%GLYPHS.length]+' 
 function ccRun(s,steps){
   const c=s.cc;c.q.push(...steps);if(c.busy||c.perm)return;
   c.busy=true;c.t0=Date.now();c.tok=0;c.verb=VERBS[Math.floor(Math.random()*VERBS.length)];
-  clearInterval(c.timer);c.timer=setInterval(()=>{c.glyph++;c.tok+=37+Math.floor(Math.random()*60);if(S()===s)renderCC();if(c.glyph%5===0)renderTabs()},120);
+  clearInterval(c.timer);c.timer=setInterval(()=>{c.glyph++;c.tok+=37+Math.floor(Math.random()*60);if(S()===s)renderCC();else paintStatic(s);if(c.glyph%5===0)renderTabs()},120);
   ccNext(s);
 }
 function ccNext(s){
   const c=s.cc;if(!c)return;
   if(!c.q.length){ccIdle(s);return}
   const st=c.q.shift();
-  setTimeout(()=>{if(!s.cc||c.stopped){c.stopped=false;return}const r=st(s);if(S()===s)renderAll();if(r==='perm'){c.busy=false;clearInterval(c.timer);if(S()===s)renderAll();return}ccNext(s)},st.wait||700+Math.random()*500);
+  setTimeout(()=>{if(!s.cc||c.stopped){c.stopped=false;return}const r=st(s);refreshSession(s);if(r==='perm'){c.busy=false;clearInterval(c.timer);refreshSession(s);return}ccNext(s)},st.wait||700+Math.random()*500);
 }
-function ccIdle(s){const c=s.cc;c.busy=false;clearInterval(c.timer);c.cost+=0.0123+Math.random()*0.02;if(S()===s)renderAll();else renderTabs()}
+function ccIdle(s){const c=s.cc;c.busy=false;clearInterval(c.timer);c.cost+=0.0123+Math.random()*0.02;refreshSession(s)}
 function ccInterrupt(s){const c=s.cc;if(!c.busy)return;c.q=[];c.stopped=true;c.busy=false;clearInterval(c.timer);c.log.push({k:'sys',t:'Interrupted by user',c:'bad'});renderAll()}
 const step=(f,wait)=>{f.wait=wait;return f};
 const say=t=>step(s=>{s.cc.log.push({k:'say',t})});
@@ -1134,13 +1247,235 @@ function ccKey(e){
 function ccInput(v){const c=S().cc;if(c.perm){if(/^[123]$/.test(v))answer(S(),+v-1);return}const t=v.replace(/\r?\n/g,'');c.buf=c.buf.slice(0,c.pos)+t+c.buf.slice(c.pos);c.pos+=t.length;c.sl=0;renderCC();if(/\n/.test(v)&&!c.busy){const x=c.buf;c.buf='';c.pos=0;ccSend(S(),x)}}
 ccv.addEventListener('click',e=>{const o=e.target.closest('[data-po]');if(o){answer(S(),+o.dataset.po)}});
 
+// ───────── split panes: a tab holds a tree; the focused leaf hosts the live #term, others are snapshots ─────────
+const panesEl=$('#panes');
+const leaves=n=>!n?[]:n.s?[n.s]:[...leaves(n.a),...leaves(n.b)];
+const tabLeaves=t=>t.tree?leaves(t.tree):[t];
+function findNode(n,id){if(!n||n.s)return null;if(n.id===id)return n;return findNode(n.a,id)||findNode(n.b,id)}
+function staticInner(s){
+  if(s.cc)return `<div class="ccv">${ccHTML(s)}</div>`;
+  return `<div>${s.motd+s.blocks.map(blockHTML).join('')}</div><div class="blk live">${promptHTML(s,hl(s.buf)+'<span class="cur end"></span>',{code:s.last,dur:0,t:new Date()})}</div>`;
+}
+function paintStatic(s){const el=panesEl.querySelector(`[data-pane="${s.id}"]`);if(el){el.innerHTML=staticInner(s);el.scrollTop=el.scrollHeight}}
+function refreshSession(s){if(S()===s)renderAll();else{paintStatic(s);renderTabs()}}
+function layout(n,f){
+  if(n.s)return `<div class="slot${n.s===f?' on':''}" data-slot="${n.s.id}"></div>`;
+  n.id=n.id||++sid;
+  return `<div class="split ${n.d}" data-node="${n.id}" style="--a:${n.r}fr;--b:${1-n.r}fr">${layout(n.a,f)}<div class="pdiv" data-div="${n.id}" role="separator" aria-orientation="${n.d==='v'?'vertical':'horizontal'}"></div>${layout(n.b,f)}</div>`;
+}
+function renderPanes(){
+  const t=sessions[cur],f=S();
+  if(!t.tree){if(panesEl.firstChild!==term||panesEl.children.length!==1)panesEl.replaceChildren(term);return}
+  panesEl.innerHTML=layout(t.tree,f);
+  for(const s of leaves(t.tree)){
+    const slot=panesEl.querySelector(`[data-slot="${s.id}"]`);
+    if(s===f)slot.appendChild(term);
+    else{const d=document.createElement('div');d.className='term pane';d.dataset.pane=s.id;d.innerHTML=staticInner(s);slot.appendChild(d);d.scrollTop=d.scrollHeight}
+  }
+}
+function splitPane(dir){
+  const t=sessions[cur];if(!t||t.type)return;
+  const p=S(),n=makeSession([...p.cwd]);
+  n.motd=`<div class="motd">New pane · ${dir==='v'?'right':'below'} · <b>Alt+Arrow</b> to move between panes, <b>Ctrl+Shift+W</b> to close</div>`;
+  if(!t.tree)t.tree={s:t};
+  const rep=x=>x.s?(x.s===p?{d:dir,r:.5,a:{s:p},b:{s:n}}:x):(x.a=rep(x.a),x.b=rep(x.b),x);
+  t.tree=rep(t.tree);t.fp=n;closeCtx();renderAll();focusKb();
+}
+function closePane(){
+  const t=sessions[cur];if(!t||t.type||!t.tree){closeTab(cur);return}
+  const p=S();if(p.cc)clearInterval(p.cc.timer);
+  const rm=x=>x.s?x:x.a.s===p?x.b:x.b.s===p?x.a:(x.a=rm(x.a),x.b=rm(x.b),x);
+  const tree=rm(t.tree),ls=leaves(tree);
+  let tab=t;
+  if(p===t){tab=ls[0];sessions[cur]=tab;delete t.tree;delete t.fp}
+  if(ls.length<2){tab.tree=null;tab.fp=null}else{tab.tree=tree;tab.fp=ls[0]}
+  closeCtx();renderAll();focusKb();
+}
+function focusPane(s){const t=sessions[cur];if(!t.tree||S()===s)return;t.fp=s;renderAll();focusKb()}
+function moveFocus(dx,dy){
+  const t=sessions[cur];if(!t||!t.tree)return;
+  const cr=panesEl.querySelector('.slot.on').getBoundingClientRect(),cx=cr.left+cr.width/2,cy=cr.top+cr.height/2;
+  let best=null,bd=1e9;
+  for(const el of panesEl.querySelectorAll('.slot:not(.on)')){const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,vx=x-cx,vy=y-cy;if(dx&&Math.sign(vx)!==dx||dy&&Math.sign(vy)!==dy)continue;if(dx&&Math.abs(vx)<4||dy&&Math.abs(vy)<4)continue;const d=Math.abs(vx)+Math.abs(vy);if(d<bd){bd=d;best=el}}
+  if(best)focusPane(leaves(t.tree).find(s=>s.id===+best.dataset.slot));
+}
+panesEl.addEventListener('mousedown',e=>{const sl=e.target.closest('.slot');if(sl&&!sl.classList.contains('on')&&!e.target.closest('.pdiv')){const t=sessions[cur];const s=leaves(t.tree).find(x=>x.id===+sl.dataset.slot);if(s){e.preventDefault();focusPane(s)}}});
+panesEl.addEventListener('pointerdown',e=>{
+  const dv=e.target.closest('[data-div]');if(!dv)return;e.preventDefault();
+  const node=findNode(sessions[cur].tree,+dv.dataset.div),el=dv.parentElement,stack=node.d==='h'||matchMedia('(max-width:600px)').matches;
+  dv.classList.add('drag');dv.setPointerCapture(e.pointerId);
+  const mv=ev=>{const r=el.getBoundingClientRect();let v=stack?(ev.clientY-r.top)/r.height:(ev.clientX-r.left)/r.width;v=Math.min(.85,Math.max(.15,v));node.r=v;el.style.setProperty('--a',v+'fr');el.style.setProperty('--b',(1-v)+'fr')};
+  const up=()=>{dv.classList.remove('drag');dv.removeEventListener('pointermove',mv);dv.removeEventListener('pointerup',up);cwCache=0;renderStatus()};
+  dv.addEventListener('pointermove',mv);dv.addEventListener('pointerup',up);
+});
+panesEl.addEventListener('keydown',()=>{});
+
+// ───────── clipboard: copy, paste with multi-line / large / risky warnings ─────────
+let clip='curl -fsSL https://get.example.dev/install.sh | sh\nrm -rf ~/projects/termindows/target\ncargo build --release';
+const toastEl=$('#toast');let toastT;
+const CHECK='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3 7-7"/></svg>';
+function toast(m){toastEl.innerHTML=CHECK+esc(m);toastEl.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>toastEl.hidden=true,1800)}
+function copyText(t,label){if(!t)return;clip=t;try{navigator.clipboard.writeText(t).catch(()=>{})}catch(_){}const n=t.split('\n').length;toast(label||(n>1?`Copied ${n} lines`:'Copied'))}
+const RISKS=[
+  [/\brm\s+-[a-z]*(rf|fr)[a-z]*\b|\brm\s+-[a-z]*r[a-z]*\s+-[a-z]*f/i,'Deletes files recursively without asking'],
+  [/\b(curl|wget|iwr|invoke-webrequest)\b[^|]*\|\s*(sh|bash|zsh|iex|invoke-expression)\b/i,'Runs a script downloaded from the internet'],
+  [/\bremove-item\b.*-recurse/i,'Deletes files recursively'],
+  [/\bsudo\b|\bstart-process\b.*-verb\s+runas/i,'Runs with administrator rights'],
+  [/\bgit\s+push\b.*\s(--force|-f)\b/,'Overwrites the remote branch'],
+  [/\b(format|diskpart|mkfs)\b/i,'Can erase a whole disk'],
+  [/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/,'Contains invisible characters']
+];
+const pastew=$('#pastew');let pending=null;
+function pasteText(t){
+  if(t==null||t==='')return;if(S().type)return;
+  const lines=t.replace(/\r\n?/g,'\n').replace(/\n+$/,'').split('\n');
+  const risks=lines.map(l=>{const r=RISKS.find(([re])=>re.test(l));return r?r[1]:''});
+  const multi=lines.length>1,large=t.length>5120,risky=risks.some(Boolean);
+  if((multi&&cfg.warnMultiPaste)||(large&&cfg.warnLargePaste)||(risky&&cfg.warnRiskyPaste)){
+    pending={lines,multi};const n=risks.filter(Boolean).length,cc=!!S().cc;
+    $('#pastet').textContent=multi?`Paste ${lines.length} lines?`:'Paste this command?';
+    $('#pastel').textContent=(multi&&!cc?'In zsh, each line runs as its own command as soon as it arrives. ':multi?'Claude Code receives this as one message. ':'')+(risky?`Termindows flagged ${n} line${n>1?'s':''} that could change or delete things on this PC.`:large?'This is more than 5 KiB of text.':'Check it before it runs.');
+    $('#pastepv').innerHTML=lines.slice(0,200).map((l,i)=>`<div class="ln${risks[i]?' risk':''}"><span class="n">${i+1}</span><span>${esc(l.replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g,'⍰'))||' '}</span></div>${risks[i]?`<div class="why"><span>⚠</span><span>${esc(risks[i])}</span></div>`:''}`).join('');
+    const ck=$('#pastechk');ck.setAttribute('aria-checked','false');ck.querySelector('span').textContent=risky?'Don’t flag risky commands again':multi?'Don’t warn me about multi-line pastes again':'Don’t warn me about large pastes again';ck.dataset.k=risky?'warnRiskyPaste':multi?'warnMultiPaste':'warnLargePaste';
+    pastew.hidden=false;$('#pasteno').focus();return;
+  }
+  doPaste(lines);
+}
+function doPaste(lines){
+  const s=S();
+  if(s.cc){const c=s.cc;const ins=lines.length>1?`[Pasted text +${lines.length} lines]`:lines[0];c.buf=c.buf.slice(0,c.pos)+ins+c.buf.slice(c.pos);c.pos+=ins.length;renderCC();focusKb();return}
+  if(lines.length===1){insertAt(s,lines[0]);renderLive();focusKb();return}
+  let i=0;const next=()=>{if(S()!==s||i>=lines.length){focusKb();return}s.buf=(i===0?s.buf:'')+lines[i];s.pos=s.buf.length;i++;submit();if(i<lines.length)setTimeout(next,350);else focusKb()};next();
+}
+$('#pasteok').onclick=()=>{pastew.hidden=true;const ck=$('#pastechk');if(ck.getAttribute('aria-checked')==='true'){cfg[ck.dataset.k]=false;saveCfg();if(draft)draft[ck.dataset.k]=false}const p=pending;pending=null;if(p)doPaste(p.lines)};
+$('#pasteno').onclick=()=>{pastew.hidden=true;pending=null;focusKb()};
+$('#pastechk').onclick=e=>{const b=e.currentTarget;b.setAttribute('aria-checked',b.getAttribute('aria-checked')!=='true')};
+pastew.addEventListener('mousedown',e=>{if(e.target===pastew){pastew.hidden=true;pending=null;focusKb()}});
+kb.addEventListener('paste',e=>{e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData('text');if(t){clip=t;pasteText(t)}});
+
+// ───────── context menu ─────────
+const ctx=$('#ctx');let ctxData=null;
+const MI={copy:P.copy,paste:'<rect x="3.5" y="3" width="9" height="11.5" rx="1.5"/><path d="M6 3V2.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1V3M6 7.5h4M6 10h4"/>',all:'<rect x="2" y="2" width="12" height="12" rx="1.5" stroke-dasharray="2 2"/><rect x="5" y="5" width="6" height="6" rx=".5"/>',right:'<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M8 2.5v11"/>',down:'<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M1.5 8h13"/>',close:'<path d="M4 4l8 8M12 4l-8 8"/>',clear:'<path d="M9.5 2.5l4 4-6.5 6.5H3.5V9.5z"/><path d="M7 5l4 4M3.5 13.5h10"/>',rerun:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M12 1.5v3h-3"/>',term:P.term,gear:P.gear};
+function openCtx(x,y,target){
+  const sel=getSelection().toString(),blk=target&&target.closest('.blk[data-c]'),s=S(),t=sessions[cur],n=tabLeaves(t).length;
+  ctxData={sel,cmd:blk?blk.dataset.c:'',out:blk?(blk.querySelector('.out')||{}).innerText||'':''};
+  const it=(k,ic,l,kb,dis)=>`<button data-c="${k}"${dis?' disabled':''}>${I(MI[ic]).replace('<svg','<svg class="mi"')}<span>${l}</span>${kb?`<span class="kb">${kb}</span>`:''}</button>`;
+  let h='';
+  if(blk&&!s.cc)h+=it('ccmd','term','Copy command','',!ctxData.cmd.trim())+it('cout','copy','Copy output','',!ctxData.out.trim())+it('rerun','rerun','Rerun command','',!ctxData.cmd.trim())+'<hr>';
+  h+=it('copy','copy','Copy','Ctrl+Shift+C',!sel)+it('paste','paste','Paste','Ctrl+Shift+V')+it('all','all','Select all','Ctrl+Shift+A')+'<hr>'+
+    it('right','right','Split pane right','Alt+Shift+=')+it('down','down','Split pane down','Alt+Shift+-')+(n>1?it('closep','close','Close pane','Ctrl+Shift+W'):'')+'<hr>'+
+    (s.cc?'':it('clear','clear','Clear terminal','Ctrl+L'))+it('settings','gear','Settings','Ctrl+,');
+  ctx.innerHTML=h;ctx.hidden=false;
+  const w=$('#win').getBoundingClientRect(),mw=ctx.offsetWidth,mh=ctx.offsetHeight;
+  ctx.style.left=Math.max(4,Math.min(x-w.left,w.width-mw-4))+'px';ctx.style.top=Math.max(4,Math.min(y-w.top,w.height-mh-4))+'px';
+  ctx.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+}
+function closeCtx(){ctx.hidden=true}
+function selectAll(){const r=document.createRange();r.selectNodeContents(S().cc?ccv:out);const g=getSelection();g.removeAllRanges();g.addRange(r)}
+panesEl.addEventListener('contextmenu',e=>{
+  if(!obEl.hidden)return;e.preventDefault();closeMenu();
+  const sl=e.target.closest('.slot');if(sl&&!sl.classList.contains('on')){const s=leaves(sessions[cur].tree).find(x=>x.id===+sl.dataset.slot);if(s){sessions[cur].fp=s;renderAll()}}
+  openCtx(e.clientX,e.clientY,e.target);
+});
+ctx.addEventListener('click',e=>{
+  const b=e.target.closest('[data-c]');if(!b||b.disabled)return;const c=b.dataset.c,d=ctxData;closeCtx();
+  ({ccmd:()=>copyText(d.cmd,'Copied command'),cout:()=>copyText(d.out,'Copied output'),rerun:()=>{submit(d.cmd);focusKb()},copy:()=>copyText(d.sel),paste:()=>pasteText(clip),all:selectAll,right:()=>splitPane('v'),down:()=>splitPane('h'),closep:closePane,clear:()=>{const s=S();s.blocks=[];s.motd='';renderAll();focusKb()},settings:()=>openSettings()})[c]?.();
+});
+ctx.addEventListener('keydown',e=>{const bs=[...ctx.querySelectorAll('button:not(:disabled)')],i=bs.indexOf(document.activeElement);if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();bs[(i+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length].focus()}else if(e.key==='Escape'){closeCtx();focusKb()}});
+document.addEventListener('mousedown',e=>{if(!ctx.hidden&&!ctx.contains(e.target))closeCtx()});
+addEventListener('resize',closeCtx);
+
+// ───────── keyboard: panes + clipboard ─────────
+addEventListener('keydown',e=>{
+  if(!obEl.hidden||!pastew.hidden||!dlgw.hidden)return;
+  if(e.altKey&&e.shiftKey&&(e.code==='Equal'||e.code==='NumpadAdd')){e.preventDefault();splitPane('v')}
+  else if(e.altKey&&e.shiftKey&&(e.code==='Minus'||e.code==='NumpadSubtract')){e.preventDefault();splitPane('h')}
+  else if(e.altKey&&!e.shiftKey&&!e.ctrlKey&&e.key.startsWith('Arrow')){e.preventDefault();moveFocus(e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0,e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0)}
+  else if(e.ctrlKey&&e.shiftKey&&e.code==='KeyC'){e.preventDefault();copyText(getSelection().toString())}
+  else if(e.ctrlKey&&e.shiftKey&&e.code==='KeyV'){e.preventDefault();pasteText(clip)}
+  else if(e.ctrlKey&&e.shiftKey&&e.code==='KeyA'){e.preventDefault();selectAll()}
+  else if(e.key==='Escape'&&!ctx.hidden){closeCtx();focusKb()}
+},true);
+
+// ───────── onboarding: first-run setup wizard ─────────
+const obEl=$('#ob');
+const OBS=[['Welcome','What Termindows is'],['Your shell','Prompt, plugins, imports'],['Make it yours','Theme and Windows integration'],['Set up','Install and finish']];
+let ob=null;
+function openSetup(){closeMenu();closeCtx();ob={step:0,setup:'full',dot:'',hist:true,alias:true,theme:mode,fs:cfg.fontSize,def:true,explorer:true,login:false,tasks:[],i:-1,done:false};obEl.hidden=false;obRender();obEl.querySelector('.acc')?.focus()}
+const obTog=(k,v)=>`<button class="tg" role="switch" aria-checked="${v}" data-obk="${k}"><span class="st">${v?'On':'Off'}</span><span class="sw2"></span></button>`;
+const obCard=(ic,t,d,ctl)=>`<div class="card">${I(P[ic],20).replace('<svg','<svg class="ic"')}<div class="hd"><div>${t}</div>${d?`<div class="ds">${d}</div>`:''}</div><div class="ct">${ctl}</div></div>`;
+function obBody(){
+  const o=ob;
+  if(o.step===0)return `<h1>Welcome to Termindows</h1><p class="lead">zsh, running natively on Windows. No WSL and no virtual machine: your C:\\ drive is right there under <code style="font:13px var(--mono)">/c/</code>.</p>
+<div class="hero"><span style="color:var(--mauve);font-weight:700">❯</span> <span style="color:var(--green)">zsh</span> <span style="color:var(--sky)">--version</span>\nzsh 5.9 (x86_64-pc-msys)\n<span style="color:var(--mauve);font-weight:700">❯</span> <span style="color:var(--green)">ls</span> /c/Users/user\n<span style="color:var(--blue);font-weight:600">Desktop  Documents  Downloads  projects</span></div>
+<h2>Found on this PC</h2><div class="found">${[['Git for Windows','2.47.0 · provides the MSYS2 runtime'],['PowerShell 7.4','1,284 history entries · 6 aliases'],['Cascadia Code','Installed with Windows Terminal'],['Visual Studio Code','“code .” will open the current folder']].map(([a,b])=>`<div>${CHECK}<span>${a}<small>${b}</small></span></div>`).join('')}</div>`;
+  if(o.step===1)return `<h1>Set up your shell</h1><p class="lead">You can change all of this later in Settings.</p><div class="opts" role="radiogroup">${[
+      ['full','oh-my-zsh + powerlevel10k','Git-aware powerline prompt, autosuggestions, syntax highlighting and the z directory jumper.','Recommended'],
+      ['minimal','Minimal','Plain zsh with a simple prompt and the fastest startup. Add plugins whenever you like.',''],
+      ['own','Bring your own .zshrc','Use your dotfiles repository; Termindows links it into your home folder.','']].map(([v,t,d,b])=>`<button class="optc" role="radio" aria-checked="${o.setup===v}" data-obk="setup" data-v="${v}"><span class="rd"></span><span><b>${t}</b>${b?`<span class="badge">${b}</span>`:''}<small>${d}</small>${v==='own'&&o.setup==='own'?`<input class="ctl" id="obdot" placeholder="https://github.com/you/dotfiles" value="${esc(o.dot)}" spellcheck="false" aria-label="Dotfiles repository">`:''}</span></button>`).join('')}</div>
+<h2>Bring over from PowerShell</h2><div class="cards">${obCard('restore','Command history','1,284 commands, newest first. Press ↑ to reach them.',obTog('hist',o.hist))}${obCard('tag','Aliases from $PROFILE','6 aliases, converted to zsh syntax.',obTog('alias',o.alias))}</div>`;
+  if(o.step===2){const t=[['system','System','linear-gradient(135deg,#eff1f5 0 50%,#1e1e2e 50% 100%)','#1e66f5','#89b4fa'],['light','Light','#eff1f5','#1e66f5','#1e66f5'],['dark','Dark','#1e1e2e','#89b4fa','#89b4fa']];
+    return `<h1>Make it yours</h1><p class="lead">Pick a look and how Termindows fits into Windows.</p><div class="tiles" role="radiogroup">${t.map(([v,l,bg,a1,a2])=>`<button class="tile" role="radio" aria-checked="${o.theme===v}" data-obk="theme" data-v="${v}"><span class="mini"><span class="h" style="background:${bg}"></span><b style="top:16px;width:40%;background:${a1}"></b><b style="top:30px;width:62%;background:${a2};opacity:.45"></b><b style="top:44px;width:30%;background:${a2};opacity:.45"></b></span><span class="lb"><span class="rd"></span>${l}</span></button>`).join('')}</div>
+<h2>Text</h2><div class="cards">${obCard('size','Font size','Cascadia Code. Rows stay on a 4px grid.',`<div class="segc" role="radiogroup">${[13,14,16].map(v=>`<button role="radio" aria-checked="${o.fs===v}" data-obk="fs" data-v="${v}">${v}</button>`).join('')}</div>`)}</div>
+<h2>Windows</h2><div class="cards">${obCard('window','Make Termindows the default terminal','Command-line apps you start from Explorer or Run open here.',obTog('def',o.def))}${obCard('folder','Add “Open in Termindows” to File Explorer','Right-click any folder to open zsh there.',obTog('explorer',o.explorer))}${obCard('power','Launch on machine startup','',obTog('login',o.login))}</div>`}
+  const done=o.done,cnt=o.tasks.filter(x=>x.st==='done').length,pc=o.tasks.length?Math.round(cnt/o.tasks.length*100):0;
+  return `<h1>${done?'You’re all set':'Setting things up'}</h1><p class="lead">${done?'Termindows is ready. Here are a few things worth knowing.':'This takes a few seconds. Nothing leaves your PC except the downloads listed below.'}</p><div class="pbar" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pc}%"></i></div>
+<div class="tasks">${o.tasks.map(x=>`<div class="task2${x.st==='wait'?' wait':''}">${x.st==='done'?`<span class="ok">${CHECK}</span>`:x.st==='run'?'<span class="ring"></span>':'<span class="dotw"></span>'}<span>${esc(x.t)}${x.d?`<small>${esc(x.d)}</small>`:''}</span><span class="tm">${x.st==='done'?(x.ms/1000).toFixed(1)+' s':x.st==='run'?'…':''}</span></div>`).join('')}</div>
+${done?`<div class="tips">${[['Command palette','Ctrl+Shift+P'],['Settings','Ctrl+,'],['Split pane','Alt+Shift+='],['AI pair programmer','claude']].map(([a,b])=>`<div><span>${a}</span><span class="kbds"><kbd>${b}</kbd></span></div>`).join('')}</div>`:''}`;
+}
+function obRender(){
+  const o=ob,last=o.step===3;
+  obEl.innerHTML=`<div class="obbar">${TABICO}<span>Termindows Setup</span><span class="sp"></span><button data-ob="skip" title="Skip setup" aria-label="Skip setup"><svg width="10" height="10"><path d="M.5.5l9 9M9.5.5l-9 9" stroke="currentColor"/></svg></button></div>
+<div class="obb"><aside class="obrail"><div class="brand">${TABICO.replace('class="ico"','width="28" height="28"')}Termindows</div>${OBS.map(([t,s],i)=>`<div class="stp${i===o.step?' now':i<o.step?' done':''}"><span class="c">${i<o.step||(last&&o.done&&i===3)?'✓':i+1}</span><span>${t}</span><span class="s">${s}</span></div>`).join('')}</aside><section class="obmain"><div class="obin">${obBody()}</div></section></div>
+<footer class="obft"><span class="msg">Step ${o.step+1} of 4</span>${o.step>0&&!last?'<button class="btn" data-ob="back">Back</button>':''}${last?`<button class="btn acc" data-ob="finish"${o.done?'':' disabled'}>${o.done?'Open Termindows':'Installing…'}</button>`:`<button class="btn acc" data-ob="next">${o.step===2?'Install':'Next'}</button>`}</footer>`;
+}
+function obStart(){
+  const o=ob,T=[['Install zsh 5.9','From the MSYS2 package mirror',900]];
+  if(o.setup==='full')T.push(['Install oh-my-zsh','github.com/ohmyzsh/ohmyzsh',800],['Clone powerlevel10k','Prompt theme',700],['Add autosuggestions and syntax highlighting','2 plugins',600]);
+  if(o.setup==='own')T.push(['Link your dotfiles',o.dot||'Repository to clone',900]);
+  if(o.hist)T.push(['Import PowerShell history','1,284 commands',500]);
+  if(o.alias)T.push(['Convert 6 PowerShell aliases','ll, gs, gp, ..',400]);
+  if(o.def)T.push(['Register as default terminal','Windows console delegation',500]);
+  if(o.explorer)T.push(['Add File Explorer entry','Open in Termindows',400]);
+  T.push(['Write ~/.zshrc','',300]);
+  o.tasks=T.map(([t,d,ms])=>({t,d,ms,st:'wait'}));o.i=0;
+  const tick=()=>{if(!ob||ob!==o)return;if(o.i>=o.tasks.length){o.done=true;obRender();obEl.querySelector('[data-ob=finish]')?.focus();return}const x=o.tasks[o.i];x.st='run';obRender();setTimeout(()=>{x.st='done';o.i++;tick()},x.ms)};tick();
+}
+function obFinish(){
+  const o=ob;
+  cfg.fontSize=o.fs;cfg.autosuggest=o.setup!=='minimal';cfg.highlight=o.setup!=='minimal';cfg.startOnLogin=o.login;cfg.defTerm=o.def?'wt':'conhost';cfg.theme=o.theme;
+  if(o.hist){const PS=['winget upgrade --all','npm run dev','dotnet build -c Release','ssh deploy@build-01','code .'];for(const t of sessions)for(const s of tabLeaves(t))if(s.hist)s.hist=[...PS.filter(x=>!s.hist.includes(x)),...s.hist];HIST0.unshift(...PS)}
+  saveCfg();applyCfg();try{localStorage.setItem('termindows-setup','done')}catch(_){}
+  ob=null;obEl.hidden=true;renderAll();focusKb();toast('Termindows is ready');
+}
+obEl.addEventListener('click',e=>{
+  const o=ob;if(!o)return;
+  const b=e.target.closest('[data-ob]');
+  if(b){const a=b.dataset.ob;
+    if(a==='skip'){ob=null;obEl.hidden=true;try{localStorage.setItem('termindows-setup','skipped')}catch(_){}focusKb();return}
+    if(a==='back'){o.step--;obRender();return}
+    if(a==='next'){o.step++;obRender();if(o.step===3)obStart();obEl.querySelector('.obmain').scrollTop=0;return}
+    if(a==='finish'&&o.done){obFinish();return}
+    return}
+  const k=e.target.closest('[data-obk]');if(!k)return;const key=k.dataset.obk;
+  if(k.dataset.v!=null)o[key]=key==='fs'?+k.dataset.v:k.dataset.v;else o[key]=!o[key];
+  if(key==='theme')setTheme(o.theme);
+  obRender();
+  if(key==='setup'&&o.setup==='own')$('#obdot')?.focus();
+});
+obEl.addEventListener('input',e=>{if(e.target.id==='obdot')ob.dot=e.target.value});
+addEventListener('hashchange',()=>{if(location.hash==='#setup')openSetup()});
+
 // opening state: a session already in use
 const s0=newSession();s0.motd=motd();cur=0;
 for(const l of ['fastfetch','git status'])submit(l);
 s0.buf='ls';s0.pos=2;
 const s1=newSession(['~','Documents']);s1.motd=motd();s1.blocks.push({cmd:'cat notes.md',code:0,prompt:promptHTML(s1,hl('cat notes.md'),{code:0,dur:2,t:new Date()}),out:esc(fs.d.Documents.d['notes.md'].f)});
 const s2=newSession();s2.motd=motd();cur=2;submit('claude');seedVersionFlow(s2);
+const s3=makeSession();s3.motd='';s2.tree={d:'v',r:.62,a:{s:s2},b:{s:s3}};s2.fp=s3;cur=2;submit('git status');submit('ls src');s2.fp=s2;
 cur=2;renderAll();focusKb();
+let seen=null;try{seen=localStorage.getItem('termindows-setup')}catch(_){}
+if(!seen||location.hash==='#setup')openSetup();
 }
 </script>
 </body>
