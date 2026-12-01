@@ -326,6 +326,59 @@ input.ctl.num{width:120px;font-variant-numeric:tabular-nums}
   .sch{grid-template-columns:minmax(0,1fr)}
 }
 
+/* Claude Code TUI inside a tab: same 14/20 mono grid, boxes = 1px border + 9px padding so heights stay 20(n+1) */
+:root{--claude:#d97757}
+:root[data-tt=light]{--claude:#c15f3c}
+#ccv{padding:12px 16px 8px}
+#ccv b{font-weight:700}
+#ccv code{font:inherit;color:var(--lav)}
+.cc-w{display:inline-block;max-width:100%;border:1px solid var(--claude);border-radius:6px;padding:9px 12px}
+.cc-w .st{color:var(--claude)}
+.cc-tips{color:var(--o1);margin-top:20px}
+.cu{margin-top:20px;color:var(--o1);white-space:pre-wrap}
+.ca{display:grid;grid-template-columns:2ch minmax(0,1fr);margin-top:20px}
+.ca>div{white-space:pre-wrap;overflow-wrap:anywhere}
+.ca .dt{color:var(--text)}
+.ca .dt.ok{color:var(--green)}
+.ca .dt.err{color:var(--red)}
+.ca .dt.run{color:var(--o1);animation:ccb 1s steps(1) infinite}
+@keyframes ccb{50%{opacity:0}}
+.cr{display:grid;grid-template-columns:5ch minmax(0,1fr);color:var(--o1)}
+.cr>div{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.cr .ok{color:var(--text)}
+.cr .bad{color:var(--red);text-decoration:none}
+.td{color:var(--text)}
+.td.done{color:var(--o1);text-decoration:line-through}
+.td.cur{font-weight:700}
+.df{margin-top:0}
+.dl{display:grid;grid-template-columns:4ch 2ch minmax(0,1fr);white-space:pre;color:var(--text)}
+.dl .n{color:var(--o1);text-align:right;padding-right:1ch}
+.dl.add{background:color-mix(in srgb,var(--green) 16%,transparent)}
+.dl.del{background:color-mix(in srgb,var(--red) 16%,transparent)}
+.dl.add .s{color:var(--green)}.dl.del .s{color:var(--red)}
+.spin{margin-top:20px;color:var(--claude)}
+.spin .m{color:var(--o1)}
+.perm{margin-top:20px;border:1px solid var(--lav);border-radius:6px;padding:9px 12px}
+.perm .pt{color:var(--lav);font-weight:700}
+.perm .pbox{margin:20px 0;border:1px solid var(--stroke2);border-radius:6px;padding:9px 12px;overflow-x:auto}
+.perm .opt{display:block;width:100%;text-align:left;font:inherit;color:var(--text);padding:0;border-radius:0;cursor:pointer}
+.perm .opt[aria-selected=true]{color:var(--lav)}
+.perm .opt:hover{color:var(--lav)}
+.cin{margin-top:20px;display:grid;grid-template-columns:2ch minmax(0,1fr);border:1px solid var(--o0);border-radius:6px;padding:9px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.cin .pc{color:var(--text)}
+.cin.bash{border-color:var(--pink)}.cin.bash .pc{color:var(--pink)}
+.cin .ph{color:var(--o0)}
+.cfoot{display:flex;justify-content:space-between;gap:16px;padding:0 13px;color:var(--o1);min-height:20px;white-space:nowrap;overflow:hidden}
+.cfoot .md1{color:var(--mauve)}.cfoot .md2{color:var(--teal)}.cfoot .bm{color:var(--pink)}
+.slash{padding:0 13px}
+.slash div{display:grid;grid-template-columns:12ch minmax(0,1fr);gap:2ch;color:var(--o1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slash div.sel{color:var(--lav)}
+.slash div.sel span:first-child{font-weight:700}
+.sc{display:grid;grid-template-columns:repeat(3,minmax(0,max-content));gap:0 4ch;padding:0 13px;color:var(--o1)}
+@media(max-width:720px){.sc{grid-template-columns:minmax(0,1fr)}.slash div{grid-template-columns:10ch minmax(0,1fr)}}
+#ccv{white-space:pre-wrap;overflow-wrap:anywhere}
+.perm .opt{white-space:pre-wrap;padding-left:5ch;text-indent:-5ch}
+.dl,.slash div,.cfoot{overflow-wrap:normal}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:720px){.tab{flex-basis:180px}.hide-m{display:none!important}}
 @media(max-width:520px){.area{padding:0}.win{width:100%;height:100%;border-radius:0;box-shadow:none}.caps button{width:40px}.term{font-size:13px}.rp .t{display:none}.tray .ic{display:none}.tab{min-width:72px}.seg.git .br{display:none}}
@@ -352,6 +405,7 @@ input.ctl.num{width:120px;font-variant-numeric:tabular-nums}
       <div class="term" id="term">
         <div id="out"></div>
         <div id="live" class="blk live"></div>
+        <div id="ccv" hidden></div>
         <div style="position:relative;height:0"><textarea id="kb" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Terminal input"></textarea></div>
       </div>
       <div class="set" id="set" hidden></div>
@@ -417,19 +471,19 @@ const show=p=>p.length===1?'~':'~/'+p.slice(1).join('/');
 const winPath=p=>'C:\\Users\\user'+(p.length>1?'\\'+p.slice(1).join('\\'):'');
 const inRepo=p=>p[1]==='projects'&&p[2]==='termindows';
 
-const CMDS=['theme','alias','cargo','cat','cd','clear','cmd.exe','code','date','echo','exit','explorer.exe','fastfetch','git','help','history','la','ll','ls','mkdir','neofetch','notepad.exe','open','powershell.exe','pwd','rm','touch','tree','uname','vim','which','whoami','winget','z'];
+const CMDS=['claude','theme','alias','cargo','cat','cd','clear','cmd.exe','code','date','echo','exit','explorer.exe','fastfetch','git','help','history','la','ll','ls','mkdir','neofetch','notepad.exe','open','powershell.exe','pwd','rm','touch','tree','uname','vim','which','whoami','winget','z'];
 const HIST0=['cd ~/projects/termindows','git status','cargo build --release','code .','fastfetch','ls -la','git log','tree'];
 
 let sessions=[],cur=0,sid=0;
 const S=()=>sessions[cur];
-function newSession(cwd){const s={id:++sid,cwd:cwd||['~','projects','termindows'],hist:[...HIST0],hi:-1,buf:'',pos:0,last:0,dur:0,blocks:[],comp:null,untracked:[],motd:''};sessions.push(s);return s}
+function newSession(cwd){const s={id:++sid,cwd:cwd||['~','projects','termindows'],hist:[...HIST0],hi:-1,buf:'',pos:0,last:0,dur:0,blocks:[],comp:null,untracked:[],modified:[],motd:''};sessions.push(s);return s}
 const hhmm=d=>d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 
 function promptHTML(s,body,meta){
-  const repo=inRepo(s.cwd),dirty=s.untracked.length;
+  const repo=inRepo(s.cwd),unt=s.untracked.length,mod=(s.modified||[]).length,dirty=unt+mod;
   const parts=show(s.cwd).split('/');const leaf=parts.pop();const dir='<span>'+(parts.length?`<i>${esc(parts.join('/'))}/</i>`:'')+esc(leaf)+'</span>';
   const m=meta||{code:s.last,dur:s.dur,t:new Date()};
-  return `<div class="pl"><span class="segs"><span class="seg os">${WIN}</span><span class="seg dir">${dir}</span>${repo?`<span class="seg git${dirty?' dirty':''}">${BR}<span class="br">main</span>${dirty?` ?${dirty}`:''}</span>`:''}</span><span class="rp">${m.code?`<span class="ko">✘ ${m.code}</span>`:'<span class="ok">✔</span>'}${m.dur?`<span>${m.dur} ms</span>`:''}<span class="t">${hhmm(m.t)}</span></span></div><pre class="line"><span class="chev${m.code?' err':''}">❯</span> ${body}</pre>`;
+  return `<div class="pl"><span class="segs"><span class="seg os">${WIN}</span><span class="seg dir">${dir}</span>${repo?`<span class="seg git${dirty?' dirty':''}">${BR}<span class="br">main</span>${mod?` !${mod}`:''}${unt?` ?${unt}`:''}</span>`:''}</span><span class="rp">${m.code?`<span class="ko">✘ ${m.code}</span>`:'<span class="ok">✔</span>'}${m.dur?`<span>${m.dur} ms</span>`:''}<span class="t">${hhmm(m.t)}</span></span></div><pre class="line"><span class="chev${m.code?' err':''}">❯</span> ${body}</pre>`;
 }
 function hl(t){
   if(typeof cfg!=='undefined'&&!cfg.highlight)return esc(t);
@@ -440,7 +494,7 @@ function hl(t){
 }
 function suggestion(s){if(!cfg.autosuggest)return '';if(!s.buf||s.pos!==s.buf.length)return '';const h=[...s.hist].reverse().find(x=>x.startsWith(s.buf)&&x!==s.buf);return h?h.slice(s.buf.length):''}
 function renderLive(){
-  if(S().type)return;
+  if(S().type)return;if(S().cc){renderCC();return}
   const s=S(),b=s.buf,p=s.pos,g=suggestion(s);
   let html=hl(b.slice(0,p));
   if(p<b.length)html+=`<span class="cur">${esc(b[p])}</span>${esc(b.slice(p+1))}`;
@@ -452,7 +506,7 @@ function renderLive(){
   term.scrollTop=term.scrollHeight;
 }
 function blockHTML(b){return `<div class="blk${b.code?' err':''}" data-c="${esc(b.cmd)}">${b.prompt}${b.out?`<pre class="out">${b.out}</pre>`:''}<div class="acts"><button data-a="copy">${COPY}Copy</button><button data-a="rerun">${RERUN}Rerun</button></div></div>`}
-function renderAll(){const s=S();const st=!!s.type;term.hidden=st;setEl.hidden=!st;if(st){renderSettings();renderTabs();renderStatus();return}out.innerHTML=s.motd+s.blocks.map(blockHTML).join('');renderLive();renderTabs()}
+function renderAll(){const s=S();const st=!!s.type;term.hidden=st;setEl.hidden=!st;if(st){renderSettings();renderTabs();renderStatus();return}if(s.cc){out.hidden=live.hidden=true;ccv.hidden=false;renderCC();renderTabs();renderStatus();return}out.hidden=live.hidden=false;ccv.hidden=true;out.innerHTML=s.motd+s.blocks.map(blockHTML).join('');renderLive();renderTabs()}
 
 function fmtName(k,c){if(!c||c.d)return `<span class="d">${esc(k)}</span>`;if(/\.(exe|ps1|lnk)$/.test(k))return `<span class="x">${esc(k)}</span>`;if(/\.(jpg|png)$/.test(k))return `<span class="p">${esc(k)}</span>`;if(/\.pdf$/.test(k))return `<span class="pe">${esc(k)}</span>`;if(/\.(md|toml)$/.test(k))return `<span class="y">${esc(k)}</span>`;return esc(k)}
 function lsFmt(n,all,long){
@@ -480,8 +534,10 @@ function run(s,line){
   const err=m=>{o(`<span class="r">${esc(m)}</span>`);return 1};
   switch(c){
     case 'help':o(`<span class="w">termindows</span> <span class="m">· zsh 5.9 for Windows · mock-up</span>\n\n<span class="m">files    </span> <span class="g">ls</span> -la  <span class="g">cd</span>  <span class="g">cat</span>  <span class="g">tree</span>  <span class="g">pwd</span>  <span class="g">mkdir</span>  <span class="g">touch</span>  <span class="g">rm</span>\n<span class="m">git      </span> <span class="g">git</span> status · log · branch · add · commit -m · push\n<span class="m">windows  </span> <span class="g">explorer.exe</span> .  <span class="g">code</span> .  <span class="g">winget</span> search  <span class="g">cmd.exe</span>\n<span class="m">theme    </span> <span class="g">theme</span> light · dark · system
+<span class="m">ai       </span> <span class="g">claude</span> [prompt]  opens Claude Code in this tab
 <span class="m">misc     </span> <span class="g">fastfetch</span>  <span class="g">history</span>  <span class="g">which</span>  <span class="g">z</span> doc  <span class="g">clear</span>  <span class="g">exit</span>\n\n<span class="m">Tab complete · → accept suggestion · ↑↓ history · Ctrl+L clear · Ctrl+Shift+P palette</span>`);return 0;
     case 'theme':{const m={light:'light',dark:'dark',system:'system',auto:'system'}[(a[0]||'').toLowerCase()];if(a[0]&&!m)return err(`theme: unknown value '${a[0]}' (use light, dark or system)`);if(m)setTheme(m);o(`Theme: <span class="w">${TLBL[mode]}</span> <span class="m">· Catppuccin ${eff()==='light'?'Latte':'Mocha'}</span>`);return 0}
+    case 'claude':s.cc=newCC(s);if(a[0])setTimeout(()=>s.cc&&ccSend(s,a.join(' ')),300);return 0;
     case 'clear':s.blocks=[];s.motd='';return 0;
     case 'pwd':o(esc('/c/Users/user'+show(s.cwd).slice(1)));return 0;
     case 'whoami':o('desktop-termindows\\user');return 0;
@@ -502,11 +558,11 @@ function run(s,line){
     case 'git':{
       if(!inRepo(s.cwd))return err('fatal: not a git repository (or any of the parent directories): .git');
       const sub=a[0];
-      if(sub==='status'){o(`On branch <span class="g">main</span>\nYour branch is up to date with '<span class="r">origin/main</span>'.\n\n`+(s.untracked.length?`Untracked files:\n  <span class="m">(use "git add &lt;file&gt;..." to include in what will be committed)</span>\n${s.untracked.map(u=>`        <span class="r">${esc(u)}</span>`).join('\n')}\n\nnothing added to commit but untracked files present`:'nothing to commit, working tree clean'));return 0}
+      if(sub==='status'){o(`On branch <span class="g">main</span>\nYour branch is up to date with '<span class="r">origin/main</span>'.\n\n`+(s.modified.length?`Changes not staged for commit:\n  <span class="m">(use "git add &lt;file&gt;..." to update what will be committed)</span>\n${s.modified.map(u=>`        <span class="r">modified:   ${esc(u)}</span>`).join('\n')}\n\n`:'')+(s.untracked.length?`Untracked files:\n  <span class="m">(use "git add &lt;file&gt;..." to include in what will be committed)</span>\n${s.untracked.map(u=>`        <span class="r">${esc(u)}</span>`).join('\n')}\n\nnothing added to commit but untracked files present`:s.modified.length?'no changes added to commit':'nothing to commit, working tree clean'));return 0}
       if(sub==='log'){o([['a1f3c9e','HEAD -> main, origin/main','feat: Warp-style command blocks','2 hours ago'],['7be20d4','','feat: rounded powerline prompt','5 hours ago'],['3c88e1b','','fix: C:\\ ↔ /c/ paths in cd','yesterday'],['9ef4b87','','Initial commit','3 days ago']].map(([h,r,m,d])=>`<span class="y">${h}</span>${r?` <span class="y">(</span><span class="c w">${esc(r)}</span><span class="y">)</span>`:''} ${esc(m)} <span class="m">· ${d}</span>`).join('\n'));return 0}
       if(sub==='branch'){o('* <span class="g">main</span>\n  feat/conpty\n  fix/unicode-width');return 0}
       if(sub==='add')return 0;
-      if(sub==='commit'){if(!s.untracked.length){o('On branch main\nnothing to commit, working tree clean');return 1}const n=s.untracked.length;s.untracked=[];o(`[main <span class="y">4d2e7aa</span>] ${esc((t.match(/-m\s+["']?(.*?)["']?$/)||[,'wip'])[1])}\n ${n} file${n>1?'s':''} changed, 0 insertions(+), 0 deletions(-)`);return 0}
+      if(sub==='commit'){if(!s.untracked.length&&!s.modified.length){o('On branch main\nnothing to commit, working tree clean');return 1}const n=s.untracked.length+s.modified.length;s.untracked=[];s.modified=[];o(`[main <span class="y">4d2e7aa</span>] ${esc((t.match(/-m\s+["']?(.*?)["']?$/)||[,'wip'])[1])}\n ${n} file${n>1?'s':''} changed, 0 insertions(+), 0 deletions(-)`);return 0}
       if(sub==='push'){o('Enumerating objects: 5, done.\nWriting objects: 100% (3/3), 312 bytes | 312.00 KiB/s, done.\nTo github.com:user/termindows.git\n   a1f3c9e..4d2e7aa  main -> main');return 0}
       return err(`git: '${sub||''}' is not a git command. See 'git --help'.`);
     }
@@ -542,7 +598,7 @@ function complete(s){
 function submit(line){
   const s=S();s.comp=null;
   if(line===undefined)line=s.buf;
-  const snap={...s,cwd:[...s.cwd],untracked:[...s.untracked]};
+  const snap={...s,cwd:[...s.cwd],untracked:[...s.untracked],modified:[...s.modified]};
   if(line.trim()&&s.hist.at(-1)!==line)s.hist.push(line);
   s.buf='';s.pos=0;s.hi=-1;sink=[];
   const t0=performance.now();
@@ -556,7 +612,7 @@ function submit(line){
 }
 
 kb.addEventListener('keydown',e=>{
-  const s=S(),k=e.key;if(s.type)return;
+  const s=S(),k=e.key;if(s.type)return;if(s.cc){ccKey(e);return}
   if(e.ctrlKey&&e.shiftKey)return;
   if(k==='Tab'){e.preventDefault();if(s.comp){s.comp.i=(s.comp.i+1)%s.comp.full.length;s.buf=s.comp.base+s.comp.full[s.comp.i];s.pos=s.buf.length;s.buf+=s.comp.tail}else complete(s);renderLive();return}
   if(s.comp&&k!=='Shift'){s.comp=null;if(k==='Escape'){renderLive();return}}
@@ -571,7 +627,7 @@ kb.addEventListener('keydown',e=>{
   if(k==='Backspace'){e.preventDefault();if(s.pos>0){s.buf=s.buf.slice(0,s.pos-1)+s.buf.slice(s.pos);s.pos--}renderLive();return}
   if(k==='Delete'){e.preventDefault();s.buf=s.buf.slice(0,s.pos)+s.buf.slice(s.pos+1);renderLive();return}
 });
-kb.addEventListener('input',()=>{const v=kb.value;kb.value='';if(!v)return;const s=S();insertAt(s,v.replace(/\r?\n/g,''));s.comp=null;if(/\n/.test(v))submit();else renderLive()});
+kb.addEventListener('input',()=>{const v=kb.value;kb.value='';if(!v)return;if(S().cc){ccInput(v);return}const s=S();insertAt(s,v.replace(/\r?\n/g,''));s.comp=null;if(/\n/.test(v))submit();else renderLive()});
 const focusKb=()=>{if(S()&&!S().type)kb.focus({preventScroll:true})};
 term.addEventListener('mouseup',e=>{const sel=getSelection().toString();if(sel&&cfg.copyOnSelect){try{navigator.clipboard.writeText(sel).catch(()=>{})}catch(_){}}if(!e.target.closest('.acts')&&!sel)focusKb()});
 kb.addEventListener('focus',()=>term.classList.add('focus'));
@@ -584,7 +640,7 @@ out.addEventListener('click',e=>{
 });
 
 function renderTabs(){
-  tabsEl.innerHTML=sessions.map((s,i)=>`<div class="tab${i===cur?' on':''}" data-i="${i}" role="tab" aria-selected="${i===cur}"><span class="sep"></span>${s.type?GEAR:TABICO}<span class="t">${s.type?'Settings':esc(show(s.cwd))}</span>${s.type?(isDirty()?'<span class="run" style="background:var(--peach)" title="Unsaved"></span>':''):(i!==cur&&s.blocks.length?'<span class="run" title="Activity"></span>':'')}<button class="x" data-x="${i}" title="Close tab (Ctrl+Shift+W)"><svg width="10" height="10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></button></div>`).join('');
+  tabsEl.innerHTML=sessions.map((s,i)=>`<div class="tab${i===cur?' on':''}" data-i="${i}" role="tab" aria-selected="${i===cur}"><span class="sep"></span>${s.type?GEAR:s.cc?CCICO:TABICO}<span class="t">${s.type?'Settings':s.cc?esc(ccTitle(s)):esc(show(s.cwd))}</span>${s.type?(isDirty()?'<span class="run" style="background:var(--peach)" title="Unsaved"></span>':''):(i!==cur&&s.blocks.length?'<span class="run" title="Activity"></span>':'')}<button class="x" data-x="${i}" title="Close tab (Ctrl+Shift+W)"><svg width="10" height="10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></button></div>`).join('');
 }
 let cwCache=0;
 function charW(){if(cwCache)return cwCache;const sp=document.createElement('span');sp.style.cssText='position:absolute;visibility:hidden;white-space:pre';sp.textContent='0'.repeat(100);term.appendChild(sp);cwCache=sp.getBoundingClientRect().width/100||8.4;sp.remove();return cwCache}
@@ -593,8 +649,8 @@ function renderStatus(){
   const tail=`<span class="tsw" role="radiogroup" aria-label="Theme">${['system','light','dark'].map(k=>`<button role="radio" aria-checked="${mode===k}" data-t="${k}" title="${TLBL[k]} theme">${TICO[k]}</button>`).join('')}</span><button id="setopen" title="Settings (Ctrl+,)" aria-label="Settings">${GEAR}</button><button id="palopen">Palette <kbd>Ctrl+Shift+P</kbd></button>`;
   if(s.type){const d=isDirty();statusEl.innerHTML=`<span>${GEAR} Settings</span><span class="hide-m">%LOCALAPPDATA%\\Termindows\\settings.json</span>${d?'<span style="color:var(--peach)">● unsaved</span>':''}<span class="sp"></span>${tail}`;return}
   const cols=Math.floor((term.clientWidth-32)/charW()),rows=Math.floor((term.clientHeight-8)/(cfg.fontSize>=16?24:20));
-  const u=s.untracked.length;
-  statusEl.innerHTML=`<span><i class="dot"></i>zsh 5.9</span>${inRepo(s.cwd)?`<span>${BR} main${u?` · ${u} untracked`:''}</span>`:''}<span class="hide-m">${esc(winPath(s.cwd))}</span><span class="sp"></span><span class="hide-m">UTF-8</span><span class="hide-m">LF</span><span class="hide-m">${cols}×${rows}</span>${tail}`;
+  const u=s.untracked.length+s.modified.length;
+  statusEl.innerHTML=`${s.cc?'<span><i class="dot" style="background:var(--claude)"></i>claude</span>':'<span><i class="dot"></i>zsh 5.9</span>'}${inRepo(s.cwd)?`<span>${BR} main${u?` · ${u} changed`:''}</span>`:''}<span class="hide-m">${esc(winPath(s.cwd))}</span><span class="sp"></span><span class="hide-m">UTF-8</span><span class="hide-m">LF</span><span class="hide-m">${cols}×${rows}</span>${tail}`;
 }
 const ro=new ResizeObserver(()=>{cwCache=0;renderStatus()});ro.observe(term);
 statusEl.addEventListener('click',e=>{if(e.target.closest('#palopen'))openPal();if(e.target.closest('#setopen'))openSettings();const t=e.target.closest('[data-t]');if(t){setTheme(t.dataset.t);focusKb()}});
@@ -624,7 +680,7 @@ const ACTIONS=[
   {g:'Theme',l:'Theme: system',f:()=>setTheme('system')},
   {g:'Theme',l:'Theme: light',f:()=>setTheme('light')},
   {g:'Theme',l:'Theme: dark',f:()=>setTheme('dark')},
-  ...['fastfetch','git status','git log','ls -la','tree','cd ~/Documents','cat README.md','winget search zsh','help'].map(c=>({g:'Run',l:c,cmd:1,f:()=>runCmd(c)}))
+  ...['claude','fastfetch','git status','git log','ls -la','tree','cd ~/Documents','cat README.md','winget search zsh','help'].map(c=>({g:'Run',l:c,cmd:1,f:()=>runCmd(c)}))
 ];
 let palSel=0,palItems=[];
 const fuzzy=(q,s)=>{let i=0;for(const c of s)if(c===q[i])i++;return i===q.length};
@@ -881,7 +937,7 @@ function runCmd(c){if(S().type){const i=sessions.findIndex(x=>!x.type);if(i<0){c
 const menu=$('#menu');
 function openMenu(){
   const items=PROFS.filter(([k])=>!cfg[k+'Hidden']).map(([k],i)=>`<button data-prof="${k}">${PROFICO[k]()}<span>${esc(cfg[k+'Name'])}</span><span class="kb">Ctrl+Shift+${i+1}</span></button>`).join('');
-  menu.innerHTML=items+`<hr><button data-m="settings">${GEAR}<span>Settings</span><span class="kb">Ctrl+,</span></button><button data-m="pal">${I(P.search)}<span>Command palette</span><span class="kb">Ctrl+Shift+P</span></button>`;
+  menu.innerHTML=items+`<button data-m="claude">${CCICO}<span>Claude Code</span><span class="kb">claude</span></button><hr><button data-m="settings">${GEAR}<span>Settings</span><span class="kb">Ctrl+,</span></button><button data-m="pal">${I(P.search)}<span>Command palette</span><span class="kb">Ctrl+Shift+P</span></button>`;
   const b=$('#palbtn').getBoundingClientRect(),w=$('#win').getBoundingClientRect();
   menu.style.left=Math.max(8,Math.min(b.left-w.left,w.width-288))+'px';menu.hidden=false;menu.querySelector('button')?.focus();
 }
@@ -891,7 +947,7 @@ function openProfile(k){
   s.motd=k==='zsh'?motd():`<div class="motd"><b>${esc(cfg[k+'Name'])}</b> · ${esc(cfg[k+'Cmd'])}<br>Mock-up: only zsh is simulated, so this tab runs zsh.</div>`;
   cur=sessions.length-1;closeMenu();renderAll();focusKb();
 }
-menu.addEventListener('click',e=>{const p=e.target.closest('[data-prof]');if(p){openProfile(p.dataset.prof);return}const m=e.target.closest('[data-m]');if(!m)return;closeMenu();m.dataset.m==='settings'?openSettings():openPal()});
+menu.addEventListener('click',e=>{const p=e.target.closest('[data-prof]');if(p){openProfile(p.dataset.prof);return}const m=e.target.closest('[data-m]');if(!m)return;closeMenu();m.dataset.m==='settings'?openSettings():m.dataset.m==='claude'?(()=>{const n=newSession();n.motd=motd();cur=sessions.length-1;submit('claude');focusKb()})():openPal()});
 menu.addEventListener('keydown',e=>{const bs=[...menu.querySelectorAll('button')],i=bs.indexOf(document.activeElement);if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();bs[(i+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length].focus()}});
 document.addEventListener('mousedown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!e.target.closest('#palbtn'))closeMenu()});
 
@@ -914,12 +970,177 @@ addEventListener('keydown',e=>{
 });
 applyCfg();
 
+// ───────── Claude Code running inside a tab (scripted mock-up of the TUI) ─────────
+const ccv=$('#ccv');
+const CCICO='<svg class="ico" viewBox="0 0 16 16"><path d="M8 1.8v12.4M1.8 8h12.4M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8" style="stroke:var(--claude)" stroke-width="1.7" stroke-linecap="round"/></svg>';
+const GLYPHS=['·','✢','✳','✶','✻','✽','✻','✶','✳','✢'];
+const VERBS=['Pondering','Clauding','Noodling','Percolating','Reticulating','Spelunking','Simmering','Musing'];
+const MODES=[null,['md1','⏵⏵ accept edits on'],['md2','⏸ plan mode on']];
+const SLASH=[['/clear','Clear conversation history and free up context'],['/compact','Clear history but keep a summary in context'],['/cost','Show the total cost and duration of this session'],['/exit','Exit Claude Code and return to zsh'],['/help','Show help and available commands'],['/init','Create a CLAUDE.md file with codebase documentation'],['/status','Show the working directory and permission mode']];
+const SRC=()=>fs.d.projects.d.termindows.d.src.d;
+const MAIN_OLD='fn main() {\n    let pty = conpty::spawn("zsh.exe -l").unwrap();\n    termindows::run(pty);\n}';
+const MAIN_NEW='fn main() {\n    if std::env::args().any(|a| a == "--version") {\n        println!("termindows {}", env!("CARGO_PKG_VERSION"));\n        return;\n    }\n    let pty = conpty::spawn("zsh.exe -l").unwrap();\n    termindows::run(pty);\n}';
+const md=t=>esc(t).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+function newCC(s){return {log:[{k:'welcome',cwd:winPath(s.cwd)}],buf:'',pos:0,busy:false,verb:'',t0:0,tok:0,q:[],perm:null,mode:0,title:'Claude Code',sl:0,glyph:0,timer:null,ctrlc:0,cost:0,started:Date.now()}}
+function diffHTML(oldT,newT,start=1){
+  // simple prefix/suffix diff: enough for one contiguous hunk
+  const a=oldT.split('\n'),b=newT.split('\n');let p=0;while(p<a.length&&p<b.length&&a[p]===b[p])p++;let q=0;while(q<a.length-p&&q<b.length-p&&a[a.length-1-q]===b[b.length-1-q])q++;
+  const rows=[],ctx=2,from=Math.max(0,p-ctx);
+  for(let i=from;i<p;i++)rows.push(['',start+i,a[i]]);
+  for(let i=p;i<a.length-q;i++)rows.push(['del',start+i,a[i]]);
+  for(let i=p;i<b.length-q;i++)rows.push(['add',start+i,b[i]]);
+  for(let i=b.length-q;i<Math.min(b.length,b.length-q+ctx);i++)rows.push(['',start+i,b[i]]);
+  const adds=b.length-q-p,dels=a.length-q-p;
+  return {adds,dels,html:`<div class="df">${rows.map(([c,n,t])=>`<div class="dl ${c}"><span class="n">${n}</span><span class="s">${c==='add'?'+':c==='del'?'-':' '}</span><span>${esc(t)}</span></div>`).join('')}</div>`};
+}
+function ccItem(it){
+  switch(it.k){
+    case 'welcome':return `<div class="cc-w"><span class="st">✻</span> Welcome to <b>Claude Code</b>!\n\n  <span class="m">/help for help, /status for your current setup</span>\n\n  <span class="m">cwd: ${esc(it.cwd)}</span></div><div class="cc-tips">Tips for getting started:\n\n 1. Ask Claude to create a new app or clone a repository\n 2. Use Claude to help with file analysis, editing, bash commands and git\n 3. Be as specific as you would with another engineer for the best results</div>`;
+    case 'user':return `<div class="cu">&gt; ${esc(it.t)}</div>`;
+    case 'say':return `<div class="ca"><span class="dt">⏺</span><div>${md(it.t)}</div></div>`;
+    case 'sys':return `<div class="cr"><span>  ⎿  </span><div class="${it.c||''}">${it.h||esc(it.t)}</div></div>`;
+    case 'tool':return `<div class="ca"><span class="dt ${it.st||'ok'}">⏺</span><div><b>${esc(it.name)}</b>${it.arg!=null?`(${esc(it.arg)})`:''}</div></div>${(it.res||[]).map((r,i)=>`<div class="cr"><span>${i?'     ':'  ⎿  '}</span><div>${r}</div></div>`).join('')}`;
+    case 'todos':return `<div class="ca"><span class="dt ok">⏺</span><div><b>Update Todos</b></div></div>${it.items.map(([d,t],i)=>{const cur=!d&&it.items.findIndex(x=>!x[0])===i;return `<div class="cr"><span>${i?'     ':'  ⎿  '}</span><div class="td${d?' done':''}${cur?' cur':''}">${d?'☒':'☐'} ${esc(t)}</div></div>`}).join('')}`;
+  }
+  return '';
+}
+function renderCC(){
+  const s=S(),c=s.cc;if(!c)return;
+  let h=c.log.map(ccItem).join('');
+  if(c.busy)h+=`<div class="spin">${GLYPHS[c.glyph%GLYPHS.length]} ${c.verb}… <span class="m">(${Math.floor((Date.now()-c.t0)/1000)}s · ↑ ${(c.tok/1000).toFixed(1)}k tokens · esc to interrupt)</span></div>`;
+  if(c.perm){const p=c.perm;h+=`<div class="perm"><div class="pt">${esc(p.title)}</div><div class="pbox">${p.body}</div>${esc(p.q)}\n${p.opts.map((o,i)=>`<button class="opt" data-po="${i}" aria-selected="${p.sel===i}">${p.sel===i?'❯':' '} ${i+1}. ${esc(o)}</button>`).join('')}</div>`}
+  else{
+    const b=c.buf,bash=b.startsWith('!');const shown=bash?b.slice(1):b,off=bash?1:0,pos=Math.max(0,c.pos-off);
+    let inner=esc(shown.slice(0,pos));
+    if(pos<shown.length)inner+=`<span class="cur">${esc(shown[pos])}</span>${esc(shown.slice(pos+1))}`;
+    else inner+=`<span class="cur end"></span>${!b?`<span class="ph">Try "write a test for shell.rs"</span>`:''}`;
+    h+=`<div class="cin${bash?' bash':''}"><span class="pc">${bash?'!':'&gt;'}</span><div>${inner}</div></div>`;
+    const sl=slashMatches(c);
+    if(sl.length)h+=`<div class="slash">${sl.map(([n,d],i)=>`<div class="${i===c.sl?'sel':''}"><span>${n}</span><span>${esc(d)}</span></div>`).join('')}</div>`;
+    else if(b==='?')h+=`<div class="sc">${['! for bash mode','/ for commands','@ for file paths','# to memorize','double tap esc to clear input','shift + tab to cycle modes','ctrl + c to exit','\\⏎ for newline','esc to interrupt'].map(x=>`<span>${x}</span>`).join('')}</div>`;
+    else{const m=MODES[c.mode];const left=bash?'<span class="bm">! for bash mode</span>':c.ctrlc&&Date.now()-c.ctrlc<2000?'Press Ctrl-C again to exit':m?`<span class="${m[0]}">${m[1]}</span> <span>(shift+tab to cycle)</span>`:'? for shortcuts';h+=`<div class="cfoot"><span>${left}</span><span>${c.busy?'':'✓ auto-update ready'}</span></div>`}
+  }
+  ccv.innerHTML=h;term.scrollTop=term.scrollHeight;
+}
+function slashMatches(c){if(!c.buf.startsWith('/')||c.buf.includes(' '))return [];return SLASH.filter(([n])=>n.startsWith(c.buf))}
+function ccTitle(s){const c=s.cc;return (c.busy?GLYPHS[c.glyph%GLYPHS.length]+' ':'')+c.title}
+
+// step engine: each step is a function that may add to the log; 'perm' pauses until answered
+function ccRun(s,steps){
+  const c=s.cc;c.q.push(...steps);if(c.busy||c.perm)return;
+  c.busy=true;c.t0=Date.now();c.tok=0;c.verb=VERBS[Math.floor(Math.random()*VERBS.length)];
+  clearInterval(c.timer);c.timer=setInterval(()=>{c.glyph++;c.tok+=37+Math.floor(Math.random()*60);if(S()===s)renderCC();if(c.glyph%5===0)renderTabs()},120);
+  ccNext(s);
+}
+function ccNext(s){
+  const c=s.cc;if(!c)return;
+  if(!c.q.length){ccIdle(s);return}
+  const st=c.q.shift();
+  setTimeout(()=>{if(!s.cc||c.stopped){c.stopped=false;return}const r=st(s);if(S()===s)renderAll();if(r==='perm'){c.busy=false;clearInterval(c.timer);if(S()===s)renderAll();return}ccNext(s)},st.wait||700+Math.random()*500);
+}
+function ccIdle(s){const c=s.cc;c.busy=false;clearInterval(c.timer);c.cost+=0.0123+Math.random()*0.02;if(S()===s)renderAll();else renderTabs()}
+function ccInterrupt(s){const c=s.cc;if(!c.busy)return;c.q=[];c.stopped=true;c.busy=false;clearInterval(c.timer);c.log.push({k:'sys',t:'Interrupted by user',c:'bad'});renderAll()}
+const step=(f,wait)=>{f.wait=wait;return f};
+const say=t=>step(s=>{s.cc.log.push({k:'say',t})});
+const tool=(name,arg,res,wait)=>step(s=>{s.cc.log.push({k:'tool',name,arg,res})},wait);
+const todos=items=>step(s=>{s.cc.log.push({k:'todos',items})},500);
+function ask(o){return step(s=>{const c=s.cc;if(o.kind==='edit'&&c.mode===1){o.yes(s,false);return}c.perm={...o,sel:0};return 'perm'},600)}
+function answer(s,i){
+  const c=s.cc,p=c.perm;if(!p)return;c.perm=null;
+  if(i===2){c.log.push({k:'tool',name:p.tool,arg:p.arg,res:[`<span class="bad">User rejected ${p.kind==='edit'?'update to '+esc(p.arg):'the command'}</span>`],st:'err'});c.q=[];c.log.push({k:'sys',t:'What should Claude do instead?'});renderAll();focusKb();return}
+  if(i===1&&p.kind==='edit')c.mode=1;
+  p.yes(s,i===1);ccRun(s,[]);focusKb();
+}
+function editMain(){
+  const d=diffHTML(MAIN_OLD,MAIN_NEW);
+  return ask({kind:'edit',tool:'Update',arg:'src/main.rs',title:'Edit file',body:`<b>src/main.rs</b>\n${d.html}`,q:'Do you want to make this edit to main.rs?',opts:['Yes','Yes, and don\'t ask again this session (shift+tab)','No, and tell Claude what to do differently (esc)'],
+    yes:(s)=>{SRC()['main.rs'].f=MAIN_NEW;if(!s.modified.includes('src/main.rs'))s.modified.push('src/main.rs');s.cc.log.push({k:'tool',name:'Update',arg:'src/main.rs',res:[`<span class="ok">Updated <b>src/main.rs</b> with ${d.adds} additions</span>`,d.html]})}});
+}
+function bashAsk(cmd,desc,out){
+  return ask({kind:'bash',tool:'Bash',arg:cmd,title:'Bash command',body:`${esc(cmd)}\n<span class="m">${esc(desc)}</span>`,q:'Do you want to proceed?',opts:['Yes',`Yes, and don't ask again for ${cmd.split(' ').slice(0,2).join(' ')} commands in ${winPath(['~','projects','termindows'])}`,'No, and tell Claude what to do differently (esc)'],
+    yes:(s)=>{s.cc.log.push({k:'tool',name:'Bash',arg:cmd,res:out})}});
+}
+const BUILD_OUT=['<span class="ok">   Compiling termindows v0.1.0 (C:\\Users\\user\\projects\\termindows)</span>','<span class="ok">    Finished `release` profile [optimized] target(s) in 4.21s</span>'];
+function seedVersionFlow(s){
+  const c=s.cc;c.title='Add --version flag';
+  c.log.push({k:'user',t:'add a --version flag to the CLI'},{k:'say',t:'I\'ll add a `--version` flag that prints the crate version and exits before the shell is spawned. Let me look at the entry point first.'},
+    {k:'tool',name:'Read',arg:'src/main.rs',res:['Read <b>4</b> lines (ctrl+r to expand)']},
+    {k:'todos',items:[[1,'Read src/main.rs'],[0,'Handle --version before spawning zsh'],[0,'Build and check the binary']]});
+  c.q=[todos([[1,'Read src/main.rs'],[1,'Handle --version before spawning zsh'],[0,'Build and check the binary']]),
+    bashAsk('cargo build --release','Build the release binary',BUILD_OUT),
+    tool('Bash','.\\target\\release\\termindows.exe --version',['<span class="ok">termindows 0.1.0</span>']),
+    todos([[1,'Read src/main.rs'],[1,'Handle --version before spawning zsh'],[1,'Build and check the binary']]),
+    say('Done. `termindows --version` now prints `termindows 0.1.0` and exits before ConPTY starts zsh. The version comes from `Cargo.toml` through `CARGO_PKG_VERSION`, so it stays in sync on the next bump.')];
+  const e=editMain();const r=e(s);// opens the permission prompt right away
+}
+function ccSend(s,text){
+  const c=s.cc,t=text.trim();if(!t)return;
+  if(t.startsWith('!')){const cmd=t.slice(1).trim();sink=[];const code=run(s,cmd);const outp=sink.join('\n');c.log.push({k:'user',t:'! '+cmd});c.log.push({k:'sys',h:outp||'<span class="m">(no output)</span>',c:code?'bad':''});renderAll();return}
+  if(t.startsWith('/'))return ccSlash(s,t);
+  c.log.push({k:'user',t});c.title=t.split(/\s+/).slice(0,4).join(' ').replace(/^./,x=>x.toUpperCase());
+  const plan=c.mode===2,l=t.toLowerCase();
+  if(plan){ccRun(s,[tool('Read','README.md',['Read <b>9</b> lines']),say(`Here is my plan (plan mode, nothing will be changed):\n\n1. Read \`src/main.rs\` and \`src/shell.rs\` to find where this belongs\n2. Make the smallest change that does it, with a test in \`tests/\`\n3. Run \`cargo test\` and \`cargo build --release\`\n\nPress shift+tab to leave plan mode when you want me to go ahead.`)]);return}
+  if(/test/.test(l)){ccRun(s,[tool('Read','src/shell.rs',['Read <b>1</b> line']),bashAsk('cargo test','Run the test suite',['<span class="ok">running 3 tests</span>','<span class="ok">test shell::tests::maps_c_drive ... ok</span>','<span class="ok">test shell::tests::utf8_roundtrip ... ok</span>','<span class="ok">test tests::version_flag ... ok</span>','<span class="ok">test result: ok. 3 passed; 0 failed</span>']),say('All 3 tests pass. `src/shell.rs` is only a stub for now, so the next useful test would cover the ConPTY resize path once it exists.')]);return}
+  if(/readme|explain|what|how|why/.test(l)){ccRun(s,[tool('Read','README.md',['Read <b>9</b> lines']),tool('Read','Cargo.toml',['Read <b>8</b> lines']),say('**termindows** is a small Rust app that runs `zsh.exe -l` behind ConPTY so zsh feels native on Windows:\n\n- `src/main.rs` spawns the shell and hands the PTY to `termindows::run`\n- `src/shell.rs` will hold the ConPTY ↔ zsh bridge (a stub today)\n- dependencies are `conpty` and `crossterm`')]);return}
+  ccRun(s,[tool('List','.',['Listed <b>6</b> paths']),tool('Search','pattern: "'+t.split(/\s+/)[0]+'"',['Found <b>0</b> files']),say('I looked through the project but this mock-up only has scripted answers. Try asking me to **explain** the project, **run the tests**, or type `/` for commands.')]);
+}
+function ccSlash(s,t){
+  const c=s.cc,cmd=t.split(/\s+/)[0];
+  if(cmd==='/clear'){c.log=[];c.title='Claude Code';renderAll();return}
+  if(cmd==='/exit'){ccExit(s);return}
+  c.log.push({k:'user',t});
+  if(cmd==='/help')c.log.push({k:'sys',h:`<b>Claude Code</b> (mock-up)\n\nAlways review Claude's responses, especially when running code.\n\n${SLASH.map(([n,d])=>`<b>${n}</b> - ${esc(d)}`).join('\n')}\n\nshift+tab cycles modes · esc interrupts · ! runs a zsh command`});
+  else if(cmd==='/cost')c.log.push({k:'sys',t:`Total cost: $${c.cost.toFixed(4)}\nTotal duration (wall): ${Math.round((Date.now()-c.started)/1000)}s\nTotal code changes: ${s.modified.length?'4 lines added, 0 lines removed':'0 lines added, 0 lines removed'}`});
+  else if(cmd==='/status')c.log.push({k:'sys',h:`<b>Working directory</b>  ${esc(winPath(s.cwd))}\n<b>Permission mode</b>    ${['Default','Accept edits','Plan mode'][c.mode]}\n<b>Memory</b>             ${fs.d.projects.d.termindows.d['CLAUDE.md']?'CLAUDE.md':'none (run /init)'}`});
+  else if(cmd==='/compact'){c.log=[{k:'sys',h:'<span class="m">Compacted. ctrl+r to see full summary</span>'}]}
+  else if(cmd==='/init'){const body='# CLAUDE.md\n\n## Build\n- cargo build --release\n- cargo test\n\n## Layout\n- src/main.rs: entry point, spawns zsh through ConPTY\n- src/shell.rs: ConPTY <-> zsh bridge';
+    ccRun(s,[tool('List','.',['Listed <b>6</b> paths']),tool('Read','Cargo.toml',['Read <b>8</b> lines']),
+      ask({kind:'edit',tool:'Write',arg:'CLAUDE.md',title:'Create file',body:`<b>CLAUDE.md</b>\n${esc(body)}`,q:'Do you want to create CLAUDE.md?',opts:['Yes','Yes, and don\'t ask again this session (shift+tab)','No, and tell Claude what to do differently (esc)'],
+        yes:(s)=>{fs.d.projects.d.termindows.d['CLAUDE.md']=F(body);if(!s.untracked.includes('CLAUDE.md'))s.untracked.push('CLAUDE.md');s.cc.log.push({k:'tool',name:'Write',arg:'CLAUDE.md',res:[`<span class="ok">Wrote <b>10</b> lines to <b>CLAUDE.md</b></span>`]})}}),
+      say('Created `CLAUDE.md` with the build commands and the layout. I will read it at the start of every session in this folder.')]);return}
+  else c.log.push({k:'sys',t:`Unknown command: ${cmd}`,c:'bad'});
+  renderAll();
+}
+function ccExit(s){
+  const c=s.cc;clearInterval(c.timer);
+  const b=[...s.blocks].reverse().find(x=>x.cmd.trim()==='claude');
+  if(b)b.out=`<span class="m">Total cost: $${c.cost.toFixed(4)} · Total duration (wall): ${Math.round((Date.now()-c.started)/1000)}s</span>`;
+  s.cc=null;renderAll();focusKb();
+}
+function ccKey(e){
+  const s=S(),c=s.cc,k=e.key;
+  if(c.perm){
+    const p=c.perm;
+    if(k==='ArrowDown'||k==='ArrowUp'){e.preventDefault();p.sel=(p.sel+(k==='ArrowDown'?1:2))%3;renderCC()}
+    else if(k==='Enter'){e.preventDefault();answer(s,p.sel)}
+    else if(/^[123]$/.test(k)){e.preventDefault();answer(s,+k-1)}
+    else if(k==='Escape'){e.preventDefault();answer(s,2)}
+    else if(k==='Tab'&&e.shiftKey){e.preventDefault();answer(s,1)}
+    return;
+  }
+  if(k==='Tab'&&e.shiftKey){e.preventDefault();c.mode=(c.mode+1)%3;renderCC();return}
+  if(k==='Escape'){e.preventDefault();if(c.busy)ccInterrupt(s);else if(c.lastEsc&&Date.now()-c.lastEsc<500){c.buf='';c.pos=0;renderCC()}else c.lastEsc=Date.now();return}
+  if(e.ctrlKey&&k.toLowerCase()==='c'&&!getSelection().toString()){e.preventDefault();if(c.busy){ccInterrupt(s);return}if(c.buf){c.buf='';c.pos=0;renderCC();return}if(c.ctrlc&&Date.now()-c.ctrlc<2000){ccExit(s);return}c.ctrlc=Date.now();renderCC();setTimeout(()=>S()===s&&s.cc&&renderCC(),2100);return}
+  const sl=slashMatches(c);
+  if(sl.length&&(k==='ArrowDown'||k==='ArrowUp')){e.preventDefault();c.sl=(c.sl+(k==='ArrowDown'?1:sl.length-1))%sl.length;renderCC();return}
+  if(sl.length&&k==='Tab'){e.preventDefault();c.buf=sl[c.sl][0]+' ';c.pos=c.buf.length;c.sl=0;renderCC();return}
+  if(k==='Tab'){e.preventDefault();return}
+  if(k==='Enter'){e.preventDefault();if(c.busy)return;let v=c.buf;if(sl.length&&!v.includes(' '))v=sl[c.sl][0];c.buf='';c.pos=0;c.sl=0;ccSend(s,v);return}
+  const mv={ArrowRight:()=>Math.min(c.buf.length,c.pos+1),ArrowLeft:()=>Math.max(0,c.pos-1),Home:()=>0,End:()=>c.buf.length};
+  if(mv[k]){e.preventDefault();c.pos=mv[k]();renderCC();return}
+  if(k==='Backspace'){e.preventDefault();if(c.pos>0){c.buf=c.buf.slice(0,c.pos-1)+c.buf.slice(c.pos);c.pos--;c.sl=0}renderCC();return}
+  if(k==='Delete'){e.preventDefault();c.buf=c.buf.slice(0,c.pos)+c.buf.slice(c.pos+1);renderCC();return}
+}
+function ccInput(v){const c=S().cc;if(c.perm){if(/^[123]$/.test(v))answer(S(),+v-1);return}const t=v.replace(/\r?\n/g,'');c.buf=c.buf.slice(0,c.pos)+t+c.buf.slice(c.pos);c.pos+=t.length;c.sl=0;renderCC();if(/\n/.test(v)&&!c.busy){const x=c.buf;c.buf='';c.pos=0;ccSend(S(),x)}}
+ccv.addEventListener('click',e=>{const o=e.target.closest('[data-po]');if(o){answer(S(),+o.dataset.po)}});
+
 // opening state: a session already in use
 const s0=newSession();s0.motd=motd();cur=0;
 for(const l of ['fastfetch','git status'])submit(l);
 s0.buf='ls';s0.pos=2;
 const s1=newSession(['~','Documents']);s1.motd=motd();s1.blocks.push({cmd:'cat notes.md',code:0,prompt:promptHTML(s1,hl('cat notes.md'),{code:0,dur:2,t:new Date()}),out:esc(fs.d.Documents.d['notes.md'].f)});
-cur=0;renderAll();focusKb();
+const s2=newSession();s2.motd=motd();cur=2;submit('claude');seedVersionFlow(s2);
+cur=2;renderAll();focusKb();
 }
 </script>
 </body>
