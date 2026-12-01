@@ -20,28 +20,38 @@
   --crust:#11111b;--mantle:#181825;--base:#1e1e2e;--s0:#313244;--s1:#45475a;--s2:#585b70;
   --o0:#6c7086;--o1:#7f849c;--o2:#9399b2;--sub0:#a6adc8;--sub1:#bac2de;--text:#cdd6f4;
   --rose:#f5e0dc;--mauve:#cba6f7;--red:#f38ba8;--peach:#fab387;--yellow:#f9e2af;--green:#a6e3a1;--teal:#94e2d5;--sky:#89dceb;--sapph:#74c7ec;--blue:#89b4fa;--lav:#b4befe;--pink:#f5c2e7;
-  --line:rgba(255,255,255,.06);--stroke:rgba(255,255,255,.08);--stroke2:rgba(255,255,255,.12);--hover:rgba(255,255,255,.04);--press:rgba(255,255,255,.07);
+  --line:rgba(255,255,255,.06);--stroke:rgba(255,255,255,.08);--stroke2:rgba(255,255,255,.12);--hover:rgba(255,255,255,.04);--press:rgba(255,255,255,.07);--blkhover:rgba(255,255,255,.015);
+  --segfg:#11111b;--shadow-win:0 0 0 1px rgba(255,255,255,.12),0 32px 64px rgba(0,0,0,.37),0 2px 21px rgba(0,0,0,.22);--shadow-pop:0 0 0 1px rgba(255,255,255,.12),0 16px 48px rgba(0,0,0,.45);
+  --scrim:rgba(17,17,27,.4);--popbg:rgba(24,24,37,.96);--taskbg:rgba(28,28,40,.85);--taskfg:#fff;--taskhover:rgba(255,255,255,.06);--wallbase:#050b1a;
+  --wall:radial-gradient(38% 46% at 50% 64%,rgba(137,180,250,.55),transparent 70%),radial-gradient(30% 40% at 36% 52%,rgba(116,199,236,.35),transparent 70%),radial-gradient(34% 44% at 66% 50%,rgba(180,190,254,.30),transparent 70%),radial-gradient(80% 60% at 50% 100%,#0b1f4d,transparent 70%),linear-gradient(#060a17,#081534 60%,#040814);
   --ui:"Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;
   --mono:"Cascadia Code","Cascadia Mono",Consolas,ui-monospace,monospace;
   --row:20px;
 }
+/* Catppuccin Latte */
+:root[data-tt=light]{
+  color-scheme:light;
+  --crust:#dce0e8;--mantle:#e6e9ef;--base:#eff1f5;--s0:#ccd0da;--s1:#bcc0cc;--s2:#acb0be;
+  --o0:#9ca0b0;--o1:#8c8fa1;--o2:#7c7f93;--sub0:#6c6f85;--sub1:#5c5f77;--text:#4c4f69;
+  --rose:#dc8a78;--mauve:#8839ef;--red:#d20f39;--peach:#fe640b;--yellow:#df8e1d;--green:#40a02b;--teal:#179299;--sky:#04a5e5;--sapph:#209fb5;--blue:#1e66f5;--lav:#7287fd;--pink:#ea76cb;
+  --line:rgba(0,0,0,.06);--stroke:rgba(0,0,0,.08);--stroke2:rgba(0,0,0,.1);--hover:rgba(0,0,0,.04);--press:rgba(0,0,0,.07);--blkhover:rgba(0,0,0,.02);
+  --segfg:#fff;--shadow-win:0 0 0 1px rgba(0,0,0,.1),0 32px 64px rgba(0,0,0,.14),0 2px 21px rgba(0,0,0,.1);--shadow-pop:0 0 0 1px rgba(0,0,0,.1),0 16px 48px rgba(0,0,0,.16);
+  --scrim:rgba(220,224,232,.45);--popbg:rgba(239,241,245,.97);--taskbg:rgba(243,243,243,.85);--taskfg:#1a1a1a;--taskhover:rgba(0,0,0,.05);--wallbase:#dbe6f6;
+  --wall:radial-gradient(38% 46% at 50% 64%,rgba(30,102,245,.38),transparent 70%),radial-gradient(30% 40% at 36% 52%,rgba(4,165,229,.22),transparent 70%),radial-gradient(34% 44% at 66% 50%,rgba(114,135,253,.24),transparent 70%),linear-gradient(#eef3fb,#dbe6f6 60%,#cfdcf1);
+}
+.theming,.theming *{transition:background-color .2s,color .2s,box-shadow .2s,fill .2s!important}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:#050b1a;color:var(--text);font:400 12px/16px var(--ui);overflow:hidden;-webkit-font-smoothing:antialiased}
-::selection{background:rgba(137,180,250,.3)}
+body{margin:0;background:var(--wallbase);color:var(--text);font:400 12px/16px var(--ui);overflow:hidden;-webkit-font-smoothing:antialiased}
+::selection{background:color-mix(in srgb,var(--blue) 30%,transparent)}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:default}
 
-.desk{position:fixed;inset:0;background:
-  radial-gradient(38% 46% at 50% 64%,rgba(137,180,250,.55),transparent 70%),
-  radial-gradient(30% 40% at 36% 52%,rgba(116,199,236,.35),transparent 70%),
-  radial-gradient(34% 44% at 66% 50%,rgba(180,190,254,.30),transparent 70%),
-  radial-gradient(80% 60% at 50% 100%,#0b1f4d,transparent 70%),
-  linear-gradient(#060a17,#081534 60%,#040814)}
+.desk{position:fixed;inset:0;background:var(--wall)}
 .stage{position:relative;height:100%;display:grid;grid-template-rows:minmax(0,1fr) 48px}
 .area{display:grid;place-items:center;padding:24px max(4vw,16px,env(safe-area-inset-left,0px)) 24px max(4vw,16px,env(safe-area-inset-right,0px))}
 
 /* window: 8px radius, 1px stroke, layered Win11 shadow */
-.win{position:relative;width:min(1040px,100%);height:min(664px,100%);display:grid;grid-template-rows:40px minmax(0,1fr) 24px;background:var(--base);border-radius:8px;box-shadow:0 0 0 1px var(--stroke2),0 32px 64px rgba(0,0,0,.37),0 2px 21px rgba(0,0,0,.22);overflow:hidden;transition:width .2s cubic-bezier(.2,0,0,1),height .2s cubic-bezier(.2,0,0,1),border-radius .2s}
+.win{position:relative;width:min(1040px,100%);height:min(664px,100%);display:grid;grid-template-rows:40px minmax(0,1fr) 24px;background:var(--base);border-radius:8px;box-shadow:var(--shadow-win);overflow:hidden;transition:width .2s cubic-bezier(.2,0,0,1),height .2s cubic-bezier(.2,0,0,1),border-radius .2s}
 .win.max{width:100%;height:100%;border-radius:0}
 
 /* tab row: 40px, tabs 32px tall, 8px top radius */
@@ -78,13 +88,13 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:defa
 .motd b{color:var(--sub1);font-weight:600}
 .blk{position:relative;padding:12px 16px;border-top:1px solid var(--line);animation:enter .15s ease-out}
 .motd+.blk,#out:empty+.blk{border-top-color:transparent}
-.blk:hover{background:rgba(255,255,255,.015)}
+.blk:hover{background:var(--blkhover)}
 .blk.err{box-shadow:inset 2px 0 0 var(--red)}
 .blk .out{margin-top:4px;color:var(--text)}
 .blk.live{animation:none}
 .blk.live:hover{background:none}
 @keyframes enter{from{opacity:0;transform:translateY(-4px)}}
-.acts{position:absolute;top:8px;right:16px;display:flex;gap:4px;padding:2px;border-radius:6px;background:var(--mantle);box-shadow:0 0 0 1px var(--stroke2),0 4px 12px rgba(0,0,0,.3);opacity:0;transition:opacity .15s;font:500 12px/16px var(--ui)}
+.acts{position:absolute;top:8px;right:16px;display:flex;gap:4px;padding:2px;border-radius:6px;background:var(--mantle);box-shadow:0 0 0 1px var(--stroke2),0 4px 12px rgba(0,0,0,.18);opacity:0;transition:opacity .15s;font:500 12px/16px var(--ui)}
 .blk:hover .acts{opacity:1}
 .blk:not(.live) .rp{transition:opacity .15s}
 .blk:not(.live):hover .rp{opacity:0}
@@ -98,15 +108,15 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:defa
 .seg:first-child{margin-left:0;padding-left:10px}
 .seg:last-child{clip-path:none;padding-right:10px}
 .seg.os{background:var(--s1);color:var(--blue);z-index:3}
-.seg.dir{background:var(--blue);color:var(--crust);z-index:2}
+.seg.dir{background:var(--blue);color:var(--segfg);z-index:2}
 .seg.dir i{font-style:normal;opacity:.72;font-weight:400}
-.seg.git{background:var(--green);color:var(--crust);z-index:1}
+.seg.git{background:var(--green);color:var(--segfg);z-index:1}
 .seg.git.dirty{background:var(--peach)}
 .rp{margin-left:auto;display:flex;gap:12px;color:var(--o1);white-space:nowrap;font-size:13px}
 .rp .ok{color:var(--green)}.rp .ko{color:var(--red)}
 .line{display:block;margin-top:4px}
 .chev{color:var(--mauve);font-weight:700}.chev.err{color:var(--red)}
-.cmd{color:var(--green)}.bad{color:var(--red);text-decoration:underline wavy rgba(243,139,168,.5) 1px;text-underline-offset:4px}.flag{color:var(--sky)}.str{color:var(--yellow)}.path{color:var(--text);text-decoration:underline 1px var(--o0);text-underline-offset:4px}
+.cmd{color:var(--green)}.bad{color:var(--red);text-decoration:underline wavy color-mix(in srgb,var(--red) 50%,transparent) 1px;text-underline-offset:4px}.flag{color:var(--sky)}.str{color:var(--yellow)}.path{color:var(--text);text-decoration:underline 1px var(--o0);text-underline-offset:4px}
 .ghost{color:var(--s2)}
 .cur{box-shadow:inset 2px 0 0 var(--rose)}
 .cur.end{display:inline-block;width:2px;height:var(--row);vertical-align:top;background:var(--rose);box-shadow:none}
@@ -122,6 +132,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:defa
 .ff{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
 .logo{display:grid;grid-template-columns:repeat(2,64px);gap:4px;padding:4px 0}
 .logo i{height:64px;border-radius:4px}
+.thn::after{content:"Mocha"}:root[data-tt=light] .thn::after{content:"Latte"}
 .sw{display:flex;gap:4px;margin-top:4px}.sw i{width:24px;height:12px;border-radius:2px}
 
 /* status bar: 24px, 12/16 */
@@ -129,13 +140,17 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:defa
 .status span,.status button{display:flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:4px}
 .status button:hover{background:var(--hover);color:var(--text)}
 .status .sp{flex:1;padding:0}
+.status .tsw{display:flex;gap:2px;height:20px;padding:2px;border-radius:4px;background:var(--hover)}
+.status .tsw button{width:24px;height:16px;padding:0;justify-content:center;border-radius:2px;color:var(--o1)}
+.status .tsw button:hover{background:var(--hover);color:var(--text)}
+.status .tsw button[aria-checked=true]{background:var(--base);color:var(--text);box-shadow:0 0 0 1px var(--stroke2),0 1px 2px rgba(0,0,0,.12)}
 .status .dot{width:6px;height:6px;border-radius:3px;background:var(--green);padding:0}
 .status kbd{font:500 11px/16px var(--ui);padding:0 4px;border-radius:4px;background:var(--s0);color:var(--sub1)}
 
 /* command palette */
-.pal{position:absolute;inset:40px 0 0;display:flex;justify-content:center;align-items:flex-start;padding:8px 16px;background:rgba(17,17,27,.4);z-index:5}
+.pal{position:absolute;inset:40px 0 0;display:flex;justify-content:center;align-items:flex-start;padding:8px 16px;background:var(--scrim);z-index:5}
 .pal[hidden]{display:none}
-.box{width:min(560px,100%);border-radius:8px;background:rgba(24,24,37,.96);backdrop-filter:blur(30px);box-shadow:0 0 0 1px var(--stroke2),0 16px 48px rgba(0,0,0,.45);overflow:hidden;font:400 14px/20px var(--ui);animation:enter .15s ease-out}
+.box{width:min(560px,100%);border-radius:8px;background:var(--popbg);backdrop-filter:blur(30px);box-shadow:var(--shadow-pop);overflow:hidden;font:400 14px/20px var(--ui);animation:enter .15s ease-out}
 .box input{width:100%;height:48px;padding:0 16px;background:transparent;border:0;border-bottom:1px solid var(--stroke);color:var(--text);font:inherit;font-size:16px;outline:0}
 .box input::placeholder{color:var(--o0)}
 .box ul{list-style:none;margin:0;padding:4px;max-height:336px;overflow-y:auto}
@@ -149,10 +164,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:defa
 .box .none{padding:12px;color:var(--o1)}
 
 /* taskbar: 48px, 40px targets, 24px glyphs */
-.task{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 12px env(safe-area-inset-bottom,0px);background:rgba(28,28,40,.85);backdrop-filter:blur(30px) saturate(1.4);border-top:1px solid var(--stroke);color:#fff}
+.task{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 12px env(safe-area-inset-bottom,0px);background:var(--taskbg);backdrop-filter:blur(30px) saturate(1.4);border-top:1px solid var(--stroke);color:var(--taskfg)}
 .apps{grid-column:2;display:flex;gap:4px}
 .apps span{position:relative;width:40px;height:40px;display:grid;place-items:center;border-radius:4px}
-.apps span:hover,.apps .on{background:rgba(255,255,255,.06)}
+.apps span:hover,.apps .on{background:var(--taskhover)}
 .apps .on::after{content:"";position:absolute;bottom:2px;left:12px;width:16px;height:3px;border-radius:2px;background:var(--sapph)}
 .tray{grid-column:3;justify-self:end;display:flex;align-items:center;gap:12px;text-align:right;line-height:16px;white-space:nowrap}
 #kb{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;resize:none}
@@ -201,8 +216,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:defa
       <span title="Code"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M17 2l5 2.4v15.2L17 22 6.8 12.8 3.4 15.4 2 14.6V9.4l1.4-.8 3.4 2.6zm0 5.6L11.3 12l5.7 4.4z" fill="#2aa4f4"/></svg></span>
     </div>
     <div class="tray">
-      <svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round"><path d="M2 6.5a9 9 0 0 1 12 0M4.2 8.8a6 6 0 0 1 7.6 0M6.4 11a3 3 0 0 1 3.2 0"/><circle cx="8" cy="13.2" r=".6" fill="#fff"/></svg>
-      <svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"><path d="M2 6h3l4-3v10l-4-3H2z"/><path d="M11.5 5.5a3.5 3.5 0 0 1 0 5" stroke-linecap="round"/></svg>
+      <svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M2 6.5a9 9 0 0 1 12 0M4.2 8.8a6 6 0 0 1 7.6 0M6.4 11a3 3 0 0 1 3.2 0"/><circle cx="8" cy="13.2" r=".6" fill="currentColor"/></svg>
+      <svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M2 6h3l4-3v10l-4-3H2z"/><path d="M11.5 5.5a3.5 3.5 0 0 1 0 5" stroke-linecap="round"/></svg>
       <div id="clock"></div>
     </div>
   </footer>
@@ -214,7 +229,9 @@ const term=$('#term'),out=$('#out'),live=$('#live'),kb=$('#kb'),tabsEl=$('#tabs'
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const WIN='<svg width="12" height="12" viewBox="0 0 12 12"><g fill="currentColor"><rect width="5.5" height="5.5" rx=".5"/><rect x="6.5" width="5.5" height="5.5" rx=".5"/><rect y="6.5" width="5.5" height="5.5" rx=".5"/><rect x="6.5" y="6.5" width="5.5" height="5.5" rx=".5"/></g></svg>';
 const BR='<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="3" cy="2.5" r="1.3"/><circle cx="3" cy="9.5" r="1.3"/><circle cx="9" cy="4" r="1.3"/><path d="M3 3.8v4.4M9 5.3c0 2-3 1.6-5.4 3.2"/></svg>';
-const TABICO='<svg class="ico" viewBox="0 0 16 16"><rect x="1" y="2" width="14" height="12" rx="3" fill="#313244"/><path d="M4.5 6l2 2-2 2" stroke="#cba6f7" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10h3.5" stroke="#cdd6f4" stroke-width="1.3" stroke-linecap="round"/></svg>';
+const TABICO='<svg class="ico" viewBox="0 0 16 16"><rect x="1" y="2" width="14" height="12" rx="3" style="fill:var(--s0)"/><path d="M4.5 6l2 2-2 2" style="stroke:var(--mauve)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10h3.5" style="stroke:var(--text)" stroke-width="1.3" stroke-linecap="round"/></svg>';
+const TICO={system:'<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="1" y="1.5" width="10" height="7" rx="1.5"/><path d="M4 10.5h4M6 8.5v2" stroke-linecap="round"/></svg>',light:'<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><circle cx="6" cy="6" r="2.2"/><path d="M6 .8v1.2M6 10v1.2M.8 6H2M10 6h1.2M2.3 2.3l.85.85M8.85 8.85l.85.85M2.3 9.7l.85-.85M8.85 3.15l.85-.85"/></svg>',dark:'<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"><path d="M10.5 7.3A4.6 4.6 0 0 1 4.7 1.5a4.6 4.6 0 1 0 5.8 5.8z"/></svg>'};
+const TLBL={system:'Système',light:'Clair',dark:'Sombre'};
 const COPY='<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><path d="M8.5 2V1.5h0A1 1 0 0 0 7.5.5H2A1.5 1.5 0 0 0 .5 2v5.5a1 1 0 0 0 1 1H2"/></svg>';
 const RERUN='<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="M10.5 6A4.5 4.5 0 1 1 9 2.6"/><path d="M9.5.8v2.4H7.1"/></svg>';
 
@@ -242,7 +259,7 @@ const show=p=>p.length===1?'~':'~/'+p.slice(1).join('/');
 const winPath=p=>'C:\\Users\\user'+(p.length>1?'\\'+p.slice(1).join('\\'):'');
 const inRepo=p=>p[1]==='projects'&&p[2]==='termindows';
 
-const CMDS=['alias','cargo','cat','cd','clear','cmd.exe','code','date','echo','exit','explorer.exe','fastfetch','git','help','history','la','ll','ls','mkdir','neofetch','notepad.exe','open','powershell.exe','pwd','rm','touch','tree','uname','vim','which','whoami','winget','z'];
+const CMDS=['theme','alias','cargo','cat','cd','clear','cmd.exe','code','date','echo','exit','explorer.exe','fastfetch','git','help','history','la','ll','ls','mkdir','neofetch','notepad.exe','open','powershell.exe','pwd','rm','touch','tree','uname','vim','which','whoami','winget','z'];
 const HIST0=['cd ~/projects/termindows','git status','cargo build --release','code .','fastfetch','ls -la','git log','tree'];
 
 let sessions=[],cur=0,sid=0;
@@ -288,8 +305,8 @@ function lsFmt(n,all,long){
 }
 function tree(n,pre=''){const ks=Object.keys(n.d).filter(k=>!k.startsWith('.'));return ks.map((k,i)=>{const last=i===ks.length-1,c=n.d[k];return `<span class="m">${pre}${last?'└── ':'├── '}</span>`+fmtName(k,c)+(c.d&&Object.keys(c.d).length?'\n'+tree(c,pre+(last?'    ':'│   ')):'')}).join('\n')}
 function fastfetch(){
-  const info=[['OS','Windows 11 Pro 24H2 x86_64'],['Kernel','WIN32_NT 10.0.26100.2454'],['Shell','zsh 5.9 (oh-my-zsh)'],['Terminal','Windows Terminal 1.22'],['Font','Cascadia Code 14px'],['Theme','Catppuccin Mocha'],['CPU','AMD Ryzen 7 7840U (16) @ 5.1 GHz'],['Memory','11.4 GiB / 31.3 GiB (36%)']];
-  return `<span class="ff"><span class="logo"><i style="background:#f38ba8"></i><i style="background:#a6e3a1"></i><i style="background:#89b4fa"></i><i style="background:#f9e2af"></i></span><span><span class="b w">user</span><span class="m">@</span><span class="b w">DESKTOP-TERMINDOWS</span>\n<span class="m">${'─'.repeat(26)}</span>\n${info.map(([k,v])=>`<span class="b">${k}</span><span class="m">:</span> ${v}`).join('\n')}\n<span class="sw">${['f38ba8','fab387','f9e2af','a6e3a1','94e2d5','89b4fa','cba6f7','f5c2e7'].map(c=>`<i style="background:#${c}"></i>`).join('')}</span></span></span>`;
+  const info=[['OS','Windows 11 Pro 24H2 x86_64'],['Kernel','WIN32_NT 10.0.26100.2454'],['Shell','zsh 5.9 (oh-my-zsh)'],['Terminal','Windows Terminal 1.22'],['Font','Cascadia Code 14px'],['Theme','Catppuccin <span class="thn"></span>'],['CPU','AMD Ryzen 7 7840U (16) @ 5.1 GHz'],['Memory','11.4 GiB / 31.3 GiB (36%)']];
+  return `<span class="ff"><span class="logo"><i style="background:var(--red)"></i><i style="background:var(--green)"></i><i style="background:var(--blue)"></i><i style="background:var(--yellow)"></i></span><span><span class="b w">user</span><span class="m">@</span><span class="b w">DESKTOP-TERMINDOWS</span>\n<span class="m">${'─'.repeat(26)}</span>\n${info.map(([k,v])=>`<span class="b">${k}</span><span class="m">:</span> ${v}`).join('\n')}\n<span class="sw">${['red','peach','yellow','green','teal','blue','mauve','pink'].map(c=>`<i style="background:var(--${c})"></i>`).join('')}</span></span></span>`;
 }
 
 let sink=[];
@@ -302,7 +319,9 @@ function run(s,line){
   const o=h=>sink.push(h);
   const err=m=>{o(`<span class="r">${esc(m)}</span>`);return 1};
   switch(c){
-    case 'help':o(`<span class="w">termindows</span> <span class="m">· zsh 5.9 pour Windows · maquette</span>\n\n<span class="m">fichiers </span> <span class="g">ls</span> -la  <span class="g">cd</span>  <span class="g">cat</span>  <span class="g">tree</span>  <span class="g">pwd</span>  <span class="g">mkdir</span>  <span class="g">touch</span>  <span class="g">rm</span>\n<span class="m">git      </span> <span class="g">git</span> status · log · branch · add · commit -m · push\n<span class="m">windows  </span> <span class="g">explorer.exe</span> .  <span class="g">code</span> .  <span class="g">winget</span> search  <span class="g">cmd.exe</span>\n<span class="m">divers   </span> <span class="g">fastfetch</span>  <span class="g">history</span>  <span class="g">which</span>  <span class="g">z</span> doc  <span class="g">clear</span>  <span class="g">exit</span>\n\n<span class="m">Tab complétion · → accepter la suggestion · ↑↓ historique · Ctrl+L effacer · Ctrl+Maj+P palette</span>`);return 0;
+    case 'help':o(`<span class="w">termindows</span> <span class="m">· zsh 5.9 pour Windows · maquette</span>\n\n<span class="m">fichiers </span> <span class="g">ls</span> -la  <span class="g">cd</span>  <span class="g">cat</span>  <span class="g">tree</span>  <span class="g">pwd</span>  <span class="g">mkdir</span>  <span class="g">touch</span>  <span class="g">rm</span>\n<span class="m">git      </span> <span class="g">git</span> status · log · branch · add · commit -m · push\n<span class="m">windows  </span> <span class="g">explorer.exe</span> .  <span class="g">code</span> .  <span class="g">winget</span> search  <span class="g">cmd.exe</span>\n<span class="m">thème    </span> <span class="g">theme</span> light · dark · system
+<span class="m">divers   </span> <span class="g">fastfetch</span>  <span class="g">history</span>  <span class="g">which</span>  <span class="g">z</span> doc  <span class="g">clear</span>  <span class="g">exit</span>\n\n<span class="m">Tab complétion · → accepter la suggestion · ↑↓ historique · Ctrl+L effacer · Ctrl+Maj+P palette</span>`);return 0;
+    case 'theme':{const m={light:'light',clair:'light',dark:'dark',sombre:'dark',system:'system',systeme:'system','système':'system',auto:'system'}[(a[0]||'').toLowerCase()];if(a[0]&&!m)return err(`theme: valeur inconnue « ${a[0]} » · light, dark ou system`);if(m)setTheme(m);o(`Thème : <span class="w">${TLBL[mode]}</span> <span class="m">· Catppuccin ${eff()==='light'?'Latte':'Mocha'}</span>`);return 0}
     case 'clear':s.blocks=[];s.motd='';return 0;
     case 'pwd':o(esc('/c/Users/user'+show(s.cwd).slice(1)));return 0;
     case 'whoami':o('desktop-termindows\\user');return 0;
@@ -348,6 +367,7 @@ function complete(s){
   const b=s.buf.slice(0,s.pos),words=b.split(/\s+/),w=words.at(-1);
   let items;
   if(words.length===1)items=CMDS.filter(x=>x.startsWith(w));
+  else if(words[0]==='theme'&&words.length===2)items=['dark','light','system'].filter(x=>x.startsWith(w));
   else if(words[0]==='git'&&words.length===2)items=['add','branch','commit','log','push','status'].filter(x=>x.startsWith(w));
   else{const dir=w.includes('/')?w.slice(0,w.lastIndexOf('/')+1):'',base=w.slice(dir.length),n=node(dir?resolve(s.cwd,dir):s.cwd);if(!n||!n.d)return;
     items=Object.keys(n.d).filter(k=>k.startsWith(base)&&(base.startsWith('.')||!k.startsWith('.'))).sort().map(k=>dir+k+(n.d[k].d?'/':''));
@@ -411,10 +431,10 @@ function charW(){if(cwCache)return cwCache;const sp=document.createElement('span
 function renderStatus(){
   const s=S();if(!s)return;const cols=Math.floor((term.clientWidth-32)/charW()),rows=Math.floor((term.clientHeight-8)/20);
   const u=s.untracked.length;
-  statusEl.innerHTML=`<span><i class="dot"></i>zsh 5.9</span>${inRepo(s.cwd)?`<span>${BR} main${u?` · ${u} non suivi${u>1?'s':''}`:''}</span>`:''}<span class="hide-m">${esc(winPath(s.cwd))}</span><span class="sp"></span><span class="hide-m">UTF-8</span><span class="hide-m">LF</span><span class="hide-m">${cols}×${rows}</span><button id="palopen">Palette <kbd>Ctrl+Maj+P</kbd></button>`;
+  statusEl.innerHTML=`<span><i class="dot"></i>zsh 5.9</span>${inRepo(s.cwd)?`<span>${BR} main${u?` · ${u} non suivi${u>1?'s':''}`:''}</span>`:''}<span class="hide-m">${esc(winPath(s.cwd))}</span><span class="sp"></span><span class="hide-m">UTF-8</span><span class="hide-m">LF</span><span class="hide-m">${cols}×${rows}</span><span class="tsw" role="radiogroup" aria-label="Thème">${['system','light','dark'].map(k=>`<button role="radio" aria-checked="${mode===k}" data-t="${k}" title="Thème ${TLBL[k].toLowerCase()}">${TICO[k]}</button>`).join('')}</span><button id="palopen">Palette <kbd>Ctrl+Maj+P</kbd></button>`;
 }
 const ro=new ResizeObserver(()=>{cwCache=0;renderStatus()});ro.observe(term);
-statusEl.addEventListener('click',e=>{if(e.target.closest('#palopen'))openPal()});
+statusEl.addEventListener('click',e=>{if(e.target.closest('#palopen'))openPal();const t=e.target.closest('[data-t]');if(t){setTheme(t.dataset.t);focusKb()}});
 
 tabsEl.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x){closeTab(+x.dataset.x);return}const t=e.target.closest('.tab');if(t){cur=+t.dataset.i;renderAll();focusKb()}});
 tabsEl.addEventListener('auxclick',e=>{const t=e.target.closest('.tab');if(t&&e.button===1)closeTab(+t.dataset.i)});
@@ -434,6 +454,9 @@ const ACTIONS=[
   {g:'Actions',l:'Onglet suivant',k:['Ctrl','Tab'],f:()=>{cur=(cur+1)%sessions.length;renderAll()}},
   {g:'Actions',l:'Effacer le terminal',k:['Ctrl','L'],f:()=>{S().blocks=[];S().motd='';renderAll()}},
   {g:'Actions',l:'Agrandir la fenêtre',k:['F11'],f:toggleMax},
+  {g:'Thème',l:'Thème : système',f:()=>setTheme('system')},
+  {g:'Thème',l:'Thème : clair',f:()=>setTheme('light')},
+  {g:'Thème',l:'Thème : sombre',f:()=>setTheme('dark')},
   ...['fastfetch','git status','git log','ls -la','tree','cd ~/Documents','cat README.md','winget search zsh','help'].map(c=>({g:'Exécuter',l:c,cmd:1,f:()=>submit(c)}))
 ];
 let palSel=0,palItems=[];
@@ -465,6 +488,17 @@ addEventListener('keydown',e=>{
 
 function tick(){const d=new Date();$('#clock').innerHTML=`${d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}<br>${d.toLocaleDateString('fr-FR')}`}
 tick();setInterval(tick,15000);
+
+// theme: system follows the host (data-theme) then prefers-color-scheme
+const root=document.documentElement,mq=matchMedia('(prefers-color-scheme: light)');
+let mode='system';try{mode=localStorage.getItem('termindows-theme')||'system'}catch(_){}
+function eff(){if(mode!=='system')return mode;const h=root.dataset.theme;return h==='light'||h==='dark'?h:(mq.matches?'light':'dark')}
+let themeTimer;
+function applyTheme(anim){const t=eff();if(root.dataset.tt===t){renderStatus();return}if(anim){root.classList.add('theming');clearTimeout(themeTimer);themeTimer=setTimeout(()=>root.classList.remove('theming'),250)}root.dataset.tt=t;renderStatus()}
+function setTheme(m){mode=m;try{localStorage.setItem('termindows-theme',m)}catch(_){}applyTheme(true)}
+mq.addEventListener('change',()=>mode==='system'&&applyTheme(true));
+const mo=new MutationObserver(()=>mode==='system'&&applyTheme(true));mo.observe(root,{attributes:true,attributeFilter:['data-theme']});
+root.dataset.tt=eff();
 
 // opening state: a session already in use
 const s0=newSession();s0.motd=motd();cur=0;
