@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -82,7 +82,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:defa
 .caps svg{shape-rendering:crispEdges}
 
 /* terminal body: 14/20 Cascadia, blocks padded 12px 16px */
-.term{position:relative;overflow-y:auto;font:400 14px/var(--row) var(--mono);font-feature-settings:"calt" 1;cursor:text;scrollbar-width:thin;scrollbar-color:var(--s1) transparent;padding-bottom:8px}
+.term{grid-row:2;grid-column:1;min-height:0;position:relative;overflow-y:auto;font:400 var(--fs,14px)/var(--row) var(--mono);font-feature-settings:"calt" 1;cursor:text;scrollbar-width:thin;scrollbar-color:var(--s1) transparent;padding-bottom:8px}
 .term pre{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
 .motd{padding:12px 16px;color:var(--o1)}
 .motd b{color:var(--sub1);font-weight:600}
@@ -103,7 +103,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:defa
 
 /* prompt: one 20px row, rounded powerline */
 .pl{display:flex;align-items:center;gap:8px;height:var(--row)}
-.segs{display:inline-flex;height:var(--row);border-radius:10px;overflow:hidden;flex:none;font-size:13px;font-weight:600}
+.segs{display:inline-flex;height:20px;border-radius:10px;overflow:hidden;flex:none;font-size:13px;font-weight:600}
 .seg{position:relative;display:inline-flex;align-items:center;gap:6px;padding:0 10px 0 16px;margin-left:-8px;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%)}
 .seg:first-child{margin-left:0;padding-left:10px}
 .seg:last-child{clip-path:none;padding-right:10px}
@@ -136,7 +136,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:defa
 .sw{display:flex;gap:4px;margin-top:4px}.sw i{width:24px;height:12px;border-radius:2px}
 
 /* status bar: 24px, 12/16 */
-.status{display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--mantle);border-top:1px solid var(--line);color:var(--o2);font:400 12px/16px var(--ui);white-space:nowrap;overflow:hidden}
+.status{grid-row:3;display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--mantle);border-top:1px solid var(--line);color:var(--o2);font:400 12px/16px var(--ui);white-space:nowrap;overflow:hidden}
 .status span,.status button{display:flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:4px}
 .status button:hover{background:var(--hover);color:var(--text)}
 .status .sp{flex:1;padding:0}
@@ -170,7 +170,162 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:defa
 .apps span:hover,.apps .on{background:var(--taskhover)}
 .apps .on::after{content:"";position:absolute;bottom:2px;left:12px;width:16px;height:3px;border-radius:2px;background:var(--sapph)}
 .tray{grid-column:3;justify-self:end;display:flex;align-items:center;gap:12px;text-align:right;line-height:16px;white-space:nowrap}
-#kb{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;resize:none}
+#kb{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;resize:none}
+[hidden]{display:none!important}
+:root{--card:rgba(255,255,255,.04);--cardhover:rgba(255,255,255,.065);--ctrl:rgba(255,255,255,.06);--ctrlhover:rgba(255,255,255,.085);--ctrlstroke:rgba(255,255,255,.07);--ctrlbottom:rgba(255,255,255,.14);--onacc:#11111b}
+:root[data-tt=light]{--card:rgba(255,255,255,.72);--cardhover:rgba(249,249,249,.5);--ctrl:rgba(255,255,255,.8);--ctrlhover:rgba(249,249,249,.6);--ctrlstroke:rgba(0,0,0,.06);--ctrlbottom:rgba(0,0,0,.16);--onacc:#fff}
+:root.nostatus .win{grid-template-rows:40px minmax(0,1fr) 0}
+:root.nostatus .status{display:none}
+:root.noanim *{animation:none!important;transition:none!important}
+:root[data-tabw=titleLength] .tab{width:auto;flex:0 0 auto;max-width:260px}
+:root[data-tabw=compact] .tab:not(.on){width:auto;flex:0 0 auto;min-width:0;padding-right:12px}
+:root[data-tabw=compact] .tab:not(.on) .t,:root[data-tabw=compact] .tab:not(.on) .x{display:none}
+:root[data-cursor=block] .cur{box-shadow:none;background:var(--rose);color:var(--base)}
+:root[data-cursor=block] .cur.end{width:1ch}
+:root[data-cursor=underline] .cur{box-shadow:inset 0 -2px 0 var(--rose)}
+:root[data-cursor=underline] .cur.end{width:1ch;background:none;box-shadow:inset 0 -2px 0 var(--rose)}
+
+/* settings: NavigationView + SettingsCard (min 68px, padding 16, icon 20 + 20 gap, 4px between cards) */
+.set{grid-row:2;grid-column:1;display:grid;grid-template-columns:280px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 64px;background:var(--mantle);font:400 14px/20px var(--ui);color:var(--text);min-height:0}
+.snav{grid-row:1/3;display:flex;flex-direction:column;gap:4px;padding:8px 4px;border-right:1px solid var(--line);overflow-y:auto;min-height:0}
+.ssearch{position:relative;margin:0 4px 8px}
+.ssearch svg{position:absolute;left:12px;top:10px;color:var(--o1);pointer-events:none}
+.ssearch input{width:100%;height:32px;padding:0 12px 0 36px;border-radius:4px;border:1px solid var(--ctrlstroke);box-shadow:inset 0 -1px 0 var(--ctrlbottom);background:var(--ctrl);color:var(--text);font:inherit;outline:0}
+.ssearch input:focus{background:var(--base);box-shadow:inset 0 -2px 0 var(--blue)}
+.ssearch input::placeholder{color:var(--o1)}
+.nh{padding:12px 16px 4px;color:var(--sub0);font-weight:600}
+.ni{position:relative;display:flex;align-items:center;gap:16px;height:36px;padding:0 12px;margin:0 4px;border-radius:4px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;flex:none}
+.ni:hover{background:var(--hover)}
+.ni[aria-current=page]{background:var(--press)}
+.ni[aria-current=page]::before{content:"";position:absolute;left:0;top:10px;width:3px;height:16px;border-radius:2px;background:var(--blue)}
+.ni svg{flex:none}
+.ni .lbl{overflow:hidden;text-overflow:ellipsis}
+.nsp{flex:1}
+.ndiv{height:1px;background:var(--line);margin:4px 8px;flex:none}
+.spage{grid-column:2;overflow-y:auto;min-height:0;padding:24px;scrollbar-width:thin;scrollbar-color:var(--s1) transparent}
+.sin{max-width:1000px;margin:0 auto}
+.crumb{margin:0 0 24px;font:600 28px/36px var(--ui);letter-spacing:-.01em}
+.crumb span{color:var(--sub0)}
+.sh{margin:28px 0 8px;font-weight:600}
+.sh:first-child{margin-top:0}
+.cards{display:flex;flex-direction:column;gap:4px}
+.card{display:flex;align-items:center;flex-wrap:wrap;min-height:68px;padding:16px;border-radius:4px;border:1px solid var(--stroke);background:var(--card)}
+.card .ic{width:20px;height:20px;margin:0 20px 0 2px;flex:none;color:var(--text)}
+.card .hd{flex:1 1 200px;margin-right:24px;min-width:0}
+.card .ds{font-size:12px;line-height:16px;color:var(--sub0)}
+.card .ct{display:flex;align-items:center;gap:8px;margin-left:auto}
+.card.col{flex-direction:column;align-items:stretch}
+.card.col .hd{flex:none;margin-right:0}
+.card.col .ct{margin:16px 0 0 42px}
+.ctl{height:32px;min-width:120px;padding:0 12px;border-radius:4px;border:1px solid var(--ctrlstroke);box-shadow:inset 0 -1px 0 var(--ctrlbottom);background:var(--ctrl);color:var(--text);font:inherit;outline:0}
+.ctl:hover{background:var(--ctrlhover)}
+.ctl:focus{background:var(--base);box-shadow:inset 0 -2px 0 var(--blue)}
+select.ctl{appearance:none;padding-right:36px;min-width:240px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23888' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+input.ctl.w{width:320px;max-width:100%}
+input.ctl.mono{font:13px/20px var(--mono)}
+input.ctl.num{width:120px;font-variant-numeric:tabular-nums}
+.tg{display:flex;align-items:center;gap:12px;cursor:default;user-select:none}
+.tg .st{min-width:64px;text-align:right;color:var(--text)}
+.sw2{position:relative;width:40px;height:20px;border-radius:10px;border:1px solid var(--o2);background:var(--ctrl);flex:none;transition:background .15s,border-color .15s}
+.sw2::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:6px;background:var(--sub1);transition:left .15s,width .15s,height .15s,top .15s}
+.tg:hover .sw2::after{width:14px;height:14px;top:2px;left:2px}
+.tg[aria-checked=true] .sw2{background:var(--blue);border-color:var(--blue)}
+.tg[aria-checked=true] .sw2::after{left:23px;background:var(--onacc)}
+.tg[aria-checked=true]:hover .sw2::after{left:22px}
+.tg:focus-visible .sw2,.segc button:focus-visible,.btn:focus-visible,.ni:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.segc{display:flex;padding:2px;gap:2px;border-radius:4px;background:var(--hover);border:1px solid var(--ctrlstroke)}
+.segc button{height:28px;padding:0 12px;border-radius:2px;display:flex;align-items:center;gap:8px;color:var(--sub0)}
+.segc button:hover{color:var(--text)}
+.segc button[aria-checked=true]{background:var(--base);color:var(--text);box-shadow:0 0 0 1px var(--stroke2),0 1px 2px rgba(0,0,0,.12)}
+.kbds{display:flex;gap:4px}
+.kbds kbd{font:500 12px/16px var(--ui);padding:4px 8px;border-radius:4px;background:var(--ctrl);border:1px solid var(--ctrlstroke);box-shadow:inset 0 -1px 0 var(--ctrlbottom);color:var(--text)}
+.exp{border-radius:4px;border:1px solid var(--stroke);background:var(--card);overflow:hidden}
+.exp>.card{border:0;border-radius:0;background:none;cursor:default}
+.exp>.card:hover{background:var(--cardhover)}
+.chev2{width:32px;height:32px;display:grid;place-items:center;border-radius:4px;color:var(--sub1);margin-right:-12px}
+.chev2 svg{transition:transform .15s}
+.exp.open .chev2 svg{transform:rotate(180deg)}
+.ei{display:flex;align-items:center;min-height:52px;padding:8px 44px 8px 58px;border-top:1px solid var(--stroke)}
+.ei .hd{flex:1}
+.btn{height:32px;min-width:120px;padding:0 12px;border-radius:4px;border:1px solid var(--ctrlstroke);box-shadow:inset 0 -1px 0 var(--ctrlbottom);background:var(--ctrl);color:var(--text);font:400 14px/20px var(--ui);display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover:not(:disabled){background:var(--ctrlhover)}
+.btn.acc{background:var(--blue);border-color:var(--blue);color:var(--onacc);box-shadow:inset 0 -1px 0 rgba(0,0,0,.2)}
+.btn.acc:hover:not(:disabled){background:color-mix(in srgb,var(--blue) 90%,var(--text))}
+.btn:disabled{opacity:.45}
+.sfoot{grid-column:2;display:flex;align-items:center;gap:8px;padding:0 24px;border-top:1px solid var(--line);background:var(--mantle)}
+.sfoot .msg{flex:1;display:flex;align-items:center;gap:8px;color:var(--sub0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sfoot .msg i{width:8px;height:8px;border-radius:4px;background:var(--green);flex:none}
+.sfoot .msg.dirty i{background:var(--peach)}
+.phead{display:flex;align-items:center;gap:16px;margin:0 0 24px}
+.phead .big{width:48px;height:48px;flex:none}
+.phead h1{margin:0;font:600 28px/36px var(--ui);letter-spacing:-.01em}
+.badge{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;background:color-mix(in srgb,var(--blue) 18%,transparent);color:var(--blue);font-size:12px;line-height:16px;font-weight:600;vertical-align:middle;margin-left:8px}
+.pv{padding:16px;border-radius:4px;background:var(--base);border:1px solid var(--stroke);font:400 var(--pfs,14px)/var(--prow,20px) var(--pfont,var(--mono));white-space:pre;overflow:hidden}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%}
+.tile{display:flex;flex-direction:column;gap:8px;padding:4px;border-radius:8px;text-align:left;border:1px solid transparent}
+.tile:hover .mini{box-shadow:0 0 0 1px var(--stroke2)}
+.tile[aria-checked=true] .mini{box-shadow:0 0 0 2px var(--blue)}
+.mini{position:relative;height:88px;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px var(--stroke)}
+.mini .h{position:absolute;inset:0}
+.mini b{position:absolute;left:12px;right:12px;height:6px;border-radius:3px}
+.tile .lb{display:flex;align-items:center;gap:8px;padding:0 4px}
+.rd{width:20px;height:20px;border-radius:10px;border:1px solid var(--o2);flex:none;display:grid;place-items:center}
+[aria-checked=true]>.lb .rd{border:0;background:var(--blue)}
+[aria-checked=true]>.lb .rd::after{content:"";width:8px;height:8px;border-radius:4px;background:var(--onacc)}
+.sch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sc{border-radius:8px;border:1px solid var(--stroke);background:var(--card);overflow:hidden}
+.sc .spv{padding:16px;font:13px/20px var(--mono);white-space:pre;overflow:hidden}
+.sc .sinfo{padding:16px;border-top:1px solid var(--stroke);display:flex;flex-direction:column;gap:12px}
+.sc .sn{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600}
+.ansi{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.ansi i{height:24px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(127,127,127,.2)}
+.roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;font-size:12px;line-height:16px;color:var(--sub0)}
+.roles span{display:flex;align-items:center;gap:8px;min-width:0}
+.roles i{width:12px;height:12px;border-radius:3px;flex:none;box-shadow:inset 0 0 0 1px rgba(127,127,127,.3)}
+.roles code{margin-left:auto;font:12px/16px var(--mono);color:var(--text)}
+.json{position:relative;border-radius:8px;border:1px solid var(--stroke);background:var(--base);padding:16px;font:13px/20px var(--mono);white-space:pre;overflow:auto;max-height:none}
+.json .k{color:var(--blue)}.json .s{color:var(--green)}.json .n{color:var(--peach)}.json .p{color:var(--o1)}
+.json .btn{position:absolute;top:12px;right:12px;min-width:0;font:400 12px/16px var(--ui);height:28px}
+
+/* menu flyout + content dialog */
+.menu{position:absolute;top:40px;z-index:6;min-width:280px;padding:4px;border-radius:8px;background:var(--popbg);backdrop-filter:blur(30px);box-shadow:var(--shadow-pop);font:400 14px/20px var(--ui);animation:enter .15s ease-out}
+.menu button{width:100%;display:flex;align-items:center;gap:12px;height:36px;padding:0 12px;border-radius:4px;text-align:left;color:var(--text)}
+.menu button:hover,.menu button:focus-visible{background:var(--hover);outline:0}
+.menu .kb{margin-left:auto;color:var(--sub0);font-size:12px}
+.menu hr{border:0;height:1px;background:var(--stroke);margin:4px 0}
+.dlgw{position:absolute;inset:0;z-index:7;display:grid;place-items:center;padding:16px;background:var(--scrim)}
+.dlg{width:min(448px,100%);border-radius:8px;overflow:hidden;background:var(--base);box-shadow:var(--shadow-pop);font:400 14px/20px var(--ui);animation:pop .15s ease-out}
+@keyframes pop{from{opacity:0;transform:scale(.96)}}
+.dlg .bd{padding:24px}
+.dlg h2{margin:0 0 12px;font:600 20px/28px var(--ui)}
+.dlg p{margin:0;color:var(--sub1)}
+.dlg .ft{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:24px;background:var(--mantle);border-top:1px solid var(--stroke)}
+@media(max-width:720px){
+  .set{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 64px}
+  .snav{grid-row:1;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px;scrollbar-width:none}
+  .ssearch,.nh,.nsp,.ndiv{display:none}
+  .ni{margin:0}
+  .ni[aria-current=page]::before{left:12px;right:12px;top:auto;bottom:0;width:auto;height:3px}
+  .spage{grid-column:1;grid-row:2;padding:16px}
+  .sfoot{grid-column:1;grid-row:3;padding:0 16px}
+  .sfoot .msg span{display:none}
+  .sfoot .btn{min-width:0}
+  .crumb,.phead h1{font-size:20px;line-height:28px;margin-bottom:16px}
+  select.ctl{min-width:0;max-width:100%}
+  .card .ct{flex-wrap:wrap}
+  .card .hd{flex:1 1 120px;margin-right:12px}
+  .card.col .ct{margin:12px 0 0}
+  .sfoot .msg{display:none}
+  .card:has(select) .ct{flex:1 1 100%;margin:12px 0 0 42px}
+  .card:has(select) select.ctl{width:100%}
+  .card:has(select) .hd{margin-right:0}
+  .sfoot{justify-content:flex-end}
+  .ei{padding:8px 16px 8px 58px;flex-wrap:wrap;gap:8px}
+  .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .mini{height:64px}
+  .sch{grid-template-columns:minmax(0,1fr)}
+}
+
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:720px){.tab{flex-basis:180px}.hide-m{display:none!important}}
 @media(max-width:520px){.area{padding:0}.win{width:100%;height:100%;border-radius:0;box-shadow:none}.caps button{width:40px}.term{font-size:13px}.rp .t{display:none}.tray .ic{display:none}.tab{min-width:72px}.seg.git .br{display:none}}
@@ -184,25 +339,28 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:defa
       <div class="bar">
         <div class="tabs" id="tabs" role="tablist"></div>
         <div class="new">
-          <button id="newtab" title="Nouvel onglet (Ctrl+Maj+T)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
-          <button id="palbtn" title="Palette de commandes (Ctrl+Maj+P)"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button id="newtab" title="New tab (Ctrl+Shift+T)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
+          <button id="palbtn" title="Profiles and settings" aria-haspopup="menu"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
         <div class="drag" id="drag"></div>
         <div class="caps">
-          <button title="Réduire"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></button>
-          <button title="Agrandir" id="maxbtn"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" style="shape-rendering:geometricPrecision"/></svg></button>
-          <button class="close" title="Fermer" id="closebtn"><svg width="10" height="10" style="shape-rendering:geometricPrecision"><path d="M.5.5l9 9M9.5.5l-9 9" stroke="currentColor"/></svg></button>
+          <button title="Minimize"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></button>
+          <button title="Maximize" id="maxbtn"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" style="shape-rendering:geometricPrecision"/></svg></button>
+          <button class="close" title="Close" id="closebtn"><svg width="10" height="10" style="shape-rendering:geometricPrecision"><path d="M.5.5l9 9M9.5.5l-9 9" stroke="currentColor"/></svg></button>
         </div>
       </div>
       <div class="term" id="term">
         <div id="out"></div>
         <div id="live" class="blk live"></div>
-        <textarea id="kb" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Saisie du terminal"></textarea>
+        <div style="position:relative;height:0"><textarea id="kb" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Terminal input"></textarea></div>
       </div>
+      <div class="set" id="set" hidden></div>
       <footer class="status" id="status"></footer>
+      <div class="menu" id="menu" role="menu" hidden></div>
+      <div class="dlgw" id="dlgw" hidden><div class="dlg" role="alertdialog" aria-labelledby="dlgt"><div class="bd"><h2 id="dlgt">Close all tabs?</h2><p id="dlgtxt"></p></div><div class="ft"><button class="btn acc" id="dlgok">Close all</button><button class="btn" id="dlgno">Cancel</button></div></div></div>
       <div class="pal" id="pal" hidden>
-        <div class="box" role="dialog" aria-label="Palette de commandes">
-          <input id="palq" placeholder="Rechercher une action ou une commande…" autocomplete="off" spellcheck="false">
+        <div class="box" role="dialog" aria-label="Command palette">
+          <input id="palq" placeholder="Search for an action or a command…" autocomplete="off" spellcheck="false">
           <ul id="pall"></ul>
         </div>
       </div>
@@ -210,8 +368,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:defa
   </div>
   <footer class="task">
     <div class="apps">
-      <span title="Démarrer"><svg width="24" height="24" viewBox="0 0 24 24"><defs><linearGradient id="wl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fd3ff"/><stop offset="1" stop-color="#1f8fff"/></linearGradient></defs><g fill="url(#wl)"><rect x="1" y="1" width="10.5" height="10.5" rx="1"/><rect x="12.5" y="1" width="10.5" height="10.5" rx="1"/><rect x="1" y="12.5" width="10.5" height="10.5" rx="1"/><rect x="12.5" y="12.5" width="10.5" height="10.5" rx="1"/></g></svg></span>
-      <span title="Explorateur"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h5.2l2 2H20a2 2 0 0 1 2 2v1H2z" fill="#e6a020"/><rect x="2" y="8" width="20" height="12" rx="2" fill="#ffc83d"/><rect x="2" y="8" width="20" height="1" fill="#ffe08a"/></svg></span>
+      <span title="Start"><svg width="24" height="24" viewBox="0 0 24 24"><defs><linearGradient id="wl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fd3ff"/><stop offset="1" stop-color="#1f8fff"/></linearGradient></defs><g fill="url(#wl)"><rect x="1" y="1" width="10.5" height="10.5" rx="1"/><rect x="12.5" y="1" width="10.5" height="10.5" rx="1"/><rect x="1" y="12.5" width="10.5" height="10.5" rx="1"/><rect x="12.5" y="12.5" width="10.5" height="10.5" rx="1"/></g></svg></span>
+      <span title="File Explorer"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h5.2l2 2H20a2 2 0 0 1 2 2v1H2z" fill="#e6a020"/><rect x="2" y="8" width="20" height="12" rx="2" fill="#ffc83d"/><rect x="2" y="8" width="20" height="1" fill="#ffe08a"/></svg></span>
       <span class="on" title="Terminal"><svg width="24" height="24" viewBox="0 0 24 24"><rect x="1.5" y="3.5" width="21" height="17" rx="3.5" fill="#1e1e2e" stroke="#585b70"/><path d="M6 9l3 3-3 3" stroke="#cba6f7" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 15h6" stroke="#cdd6f4" stroke-width="1.6" stroke-linecap="round"/></svg></span>
       <span title="Code"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M17 2l5 2.4v15.2L17 22 6.8 12.8 3.4 15.4 2 14.6V9.4l1.4-.8 3.4 2.6zm0 5.6L11.3 12l5.7 4.4z" fill="#2aa4f4"/></svg></span>
     </div>
@@ -225,13 +383,13 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:defa
 <script>
 {
 const $=s=>document.querySelector(s);
-const term=$('#term'),out=$('#out'),live=$('#live'),kb=$('#kb'),tabsEl=$('#tabs'),statusEl=$('#status'),pal=$('#pal'),palq=$('#palq'),pall=$('#pall');
+const setEl=$('#set'),term=$('#term'),out=$('#out'),live=$('#live'),kb=$('#kb'),tabsEl=$('#tabs'),statusEl=$('#status'),pal=$('#pal'),palq=$('#palq'),pall=$('#pall');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const WIN='<svg width="12" height="12" viewBox="0 0 12 12"><g fill="currentColor"><rect width="5.5" height="5.5" rx=".5"/><rect x="6.5" width="5.5" height="5.5" rx=".5"/><rect y="6.5" width="5.5" height="5.5" rx=".5"/><rect x="6.5" y="6.5" width="5.5" height="5.5" rx=".5"/></g></svg>';
 const BR='<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="3" cy="2.5" r="1.3"/><circle cx="3" cy="9.5" r="1.3"/><circle cx="9" cy="4" r="1.3"/><path d="M3 3.8v4.4M9 5.3c0 2-3 1.6-5.4 3.2"/></svg>';
 const TABICO='<svg class="ico" viewBox="0 0 16 16"><rect x="1" y="2" width="14" height="12" rx="3" style="fill:var(--s0)"/><path d="M4.5 6l2 2-2 2" style="stroke:var(--mauve)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10h3.5" style="stroke:var(--text)" stroke-width="1.3" stroke-linecap="round"/></svg>';
 const TICO={system:'<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="1" y="1.5" width="10" height="7" rx="1.5"/><path d="M4 10.5h4M6 8.5v2" stroke-linecap="round"/></svg>',light:'<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><circle cx="6" cy="6" r="2.2"/><path d="M6 .8v1.2M6 10v1.2M.8 6H2M10 6h1.2M2.3 2.3l.85.85M8.85 8.85l.85.85M2.3 9.7l.85-.85M8.85 3.15l.85-.85"/></svg>',dark:'<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"><path d="M10.5 7.3A4.6 4.6 0 0 1 4.7 1.5a4.6 4.6 0 1 0 5.8 5.8z"/></svg>'};
-const TLBL={system:'Système',light:'Clair',dark:'Sombre'};
+const TLBL={system:'System',light:'Light',dark:'Dark'};
 const COPY='<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><path d="M8.5 2V1.5h0A1 1 0 0 0 7.5.5H2A1.5 1.5 0 0 0 .5 2v5.5a1 1 0 0 0 1 1H2"/></svg>';
 const RERUN='<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="M10.5 6A4.5 4.5 0 1 1 9 2.6"/><path d="M9.5.8v2.4H7.1"/></svg>';
 
@@ -240,11 +398,11 @@ const F=c=>({f:c}),D=o=>({d:o});
 const fs=D({
   '.zshrc':F('export ZSH="$HOME/.oh-my-zsh"\nZSH_THEME="powerlevel10k/powerlevel10k"\nplugins=(git zsh-autosuggestions zsh-syntax-highlighting z)\nsource $ZSH/oh-my-zsh.sh\n\n# interop Windows\nalias explorer="explorer.exe"\nalias open="start"\nexport PATH="$PATH:/c/Windows/System32"'),
   '.gitconfig':F('[user]\n\tname = user\n[core]\n\tautocrlf = input\n\teditor = code --wait'),
-  'Desktop':D({'todo.txt':F('- finir la maquette termindows\n- tester zsh-autosuggestions\n- configurer powerlevel10k'),'Terminal.lnk':F('[raccourci]')}),
-  'Documents':D({'notes.md':F('# Notes\n\nzsh tourne nativement sur Windows, sans WSL.\nLes lecteurs sont montés sous /c/, /d/…'),'factures':D({'2026-11.pdf':F('%PDF-1.7')})}),
+  'Desktop':D({'todo.txt':F('- finish the termindows mock-up\n- try zsh-autosuggestions\n- configure powerlevel10k'),'Terminal.lnk':F('[shortcut]')}),
+  'Documents':D({'notes.md':F('# Notes\n\nzsh runs natively on Windows, no WSL.\nDrives are mounted under /c/, /d/…'),'invoices':D({'2026-11.pdf':F('%PDF-1.7')})}),
   'Downloads':D({'Git-2.47.0-64-bit.exe':F('MZ'),'wallpaper.jpg':F('JFIF')}),
   'projects':D({
-    'termindows':D({'README.md':F('# termindows\n\nUn terminal zsh pour Windows.\n\n- prompt powerline arrondi\n- blocs de commandes\n- autosuggestions + coloration syntaxique\n- complétion Tab avec menu\n- palette de commandes'),'Cargo.toml':F('[package]\nname = "termindows"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nconpty = "0.6"\ncrossterm = "0.28"'),'src':D({'main.rs':F('fn main() {\n    let pty = conpty::spawn("zsh.exe -l").unwrap();\n    termindows::run(pty);\n}'),'shell.rs':F('// pont ConPTY <-> zsh')}),'.gitignore':F('/target')}),
+    'termindows':D({'README.md':F('# termindows\n\nA zsh terminal for Windows.\n\n- rounded powerline prompt\n- command blocks\n- autosuggestions + syntax highlighting\n- Tab completion with a menu\n- command palette'),'Cargo.toml':F('[package]\nname = "termindows"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nconpty = "0.6"\ncrossterm = "0.28"'),'src':D({'main.rs':F('fn main() {\n    let pty = conpty::spawn("zsh.exe -l").unwrap();\n    termindows::run(pty);\n}'),'shell.rs':F('// pont ConPTY <-> zsh')}),'.gitignore':F('/target')}),
     'dotfiles':D({'install.ps1':F('winget install zsh\nchsh -s zsh')})})
 });
 const node=p=>{let n=fs;for(const k of p.slice(1)){if(!n.d||!n.d[k])return null;n=n.d[k]}return n};
@@ -265,7 +423,7 @@ const HIST0=['cd ~/projects/termindows','git status','cargo build --release','co
 let sessions=[],cur=0,sid=0;
 const S=()=>sessions[cur];
 function newSession(cwd){const s={id:++sid,cwd:cwd||['~','projects','termindows'],hist:[...HIST0],hi:-1,buf:'',pos:0,last:0,dur:0,blocks:[],comp:null,untracked:[],motd:''};sessions.push(s);return s}
-const hhmm=d=>d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const hhmm=d=>d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 
 function promptHTML(s,body,meta){
   const repo=inRepo(s.cwd),dirty=s.untracked.length;
@@ -274,13 +432,15 @@ function promptHTML(s,body,meta){
   return `<div class="pl"><span class="segs"><span class="seg os">${WIN}</span><span class="seg dir">${dir}</span>${repo?`<span class="seg git${dirty?' dirty':''}">${BR}<span class="br">main</span>${dirty?` ?${dirty}`:''}</span>`:''}</span><span class="rp">${m.code?`<span class="ko">✘ ${m.code}</span>`:'<span class="ok">✔</span>'}${m.dur?`<span>${m.dur} ms</span>`:''}<span class="t">${hhmm(m.t)}</span></span></div><pre class="line"><span class="chev${m.code?' err':''}">❯</span> ${body}</pre>`;
 }
 function hl(t){
+  if(typeof cfg!=='undefined'&&!cfg.highlight)return esc(t);
   const m=t.match(/^(\s*)(\S*)([\s\S]*)$/);if(!m)return esc(t);
   const [,a,c,r]=m;const ok=CMDS.includes(c);
   const rest=esc(r).replace(/(^|\s)(--?[\w-]+)/g,'$1<span class="flag">$2</span>').replace(/(&quot;.*?&quot;|&#39;.*?&#39;)/g,'<span class="str">$1</span>').replace(/(^|\s)((?:~|\.{1,2})?\/[\w.\-/]*)/g,'$1<span class="path">$2</span>');
   return esc(a)+(c?`<span class="${ok?'cmd':'bad'}">${esc(c)}</span>`:'')+rest;
 }
-function suggestion(s){if(!s.buf||s.pos!==s.buf.length)return '';const h=[...s.hist].reverse().find(x=>x.startsWith(s.buf)&&x!==s.buf);return h?h.slice(s.buf.length):''}
+function suggestion(s){if(!cfg.autosuggest)return '';if(!s.buf||s.pos!==s.buf.length)return '';const h=[...s.hist].reverse().find(x=>x.startsWith(s.buf)&&x!==s.buf);return h?h.slice(s.buf.length):''}
 function renderLive(){
+  if(S().type)return;
   const s=S(),b=s.buf,p=s.pos,g=suggestion(s);
   let html=hl(b.slice(0,p));
   if(p<b.length)html+=`<span class="cur">${esc(b[p])}</span>${esc(b.slice(p+1))}`;
@@ -291,8 +451,8 @@ function renderLive(){
   renderStatus();
   term.scrollTop=term.scrollHeight;
 }
-function blockHTML(b){return `<div class="blk${b.code?' err':''}" data-c="${esc(b.cmd)}">${b.prompt}${b.out?`<pre class="out">${b.out}</pre>`:''}<div class="acts"><button data-a="copy">${COPY}Copier</button><button data-a="rerun">${RERUN}Relancer</button></div></div>`}
-function renderAll(){const s=S();out.innerHTML=s.motd+s.blocks.map(blockHTML).join('');renderLive();renderTabs()}
+function blockHTML(b){return `<div class="blk${b.code?' err':''}" data-c="${esc(b.cmd)}">${b.prompt}${b.out?`<pre class="out">${b.out}</pre>`:''}<div class="acts"><button data-a="copy">${COPY}Copy</button><button data-a="rerun">${RERUN}Rerun</button></div></div>`}
+function renderAll(){const s=S();const st=!!s.type;term.hidden=st;setEl.hidden=!st;if(st){renderSettings();renderTabs();renderStatus();return}out.innerHTML=s.motd+s.blocks.map(blockHTML).join('');renderLive();renderTabs()}
 
 function fmtName(k,c){if(!c||c.d)return `<span class="d">${esc(k)}</span>`;if(/\.(exe|ps1|lnk)$/.test(k))return `<span class="x">${esc(k)}</span>`;if(/\.(jpg|png)$/.test(k))return `<span class="p">${esc(k)}</span>`;if(/\.pdf$/.test(k))return `<span class="pe">${esc(k)}</span>`;if(/\.(md|toml)$/.test(k))return `<span class="y">${esc(k)}</span>`;return esc(k)}
 function lsFmt(n,all,long){
@@ -300,7 +460,7 @@ function lsFmt(n,all,long){
   if(!all)names=names.filter(k=>!k.startsWith('.'));
   if(!long)return names.map(k=>fmtName(k,n.d[k])).join('  ');
   const rows=(all?['.','..']:[]).concat(names).map(k=>{const c=n.d[k];const dir=!c||c.d;const sz=c&&c.f?c.f.length*37:4096;
-    return `<span class="${dir?'b':'m'}">${dir?'d':'-'}rwxr-xr-x</span>  <span class="y">user</span>  <span class="g">${(sz/1024).toFixed(1).padStart(4)}k</span>  <span class="m">1 déc. 14:0${k.length%10}</span>  ${fmtName(k,c)}`});
+    return `<span class="${dir?'b':'m'}">${dir?'d':'-'}rwxr-xr-x</span>  <span class="y">user</span>  <span class="g">${(sz/1024).toFixed(1).padStart(4)}k</span>  <span class="m">Dec  1 14:0${k.length%10}</span>  ${fmtName(k,c)}`});
   return `<span class="m">total ${names.length*8}</span>\n`+rows.join('\n');
 }
 function tree(n,pre=''){const ks=Object.keys(n.d).filter(k=>!k.startsWith('.'));return ks.map((k,i)=>{const last=i===ks.length-1,c=n.d[k];return `<span class="m">${pre}${last?'└── ':'├── '}</span>`+fmtName(k,c)+(c.d&&Object.keys(c.d).length?'\n'+tree(c,pre+(last?'    ':'│   ')):'')}).join('\n')}
@@ -319,14 +479,14 @@ function run(s,line){
   const o=h=>sink.push(h);
   const err=m=>{o(`<span class="r">${esc(m)}</span>`);return 1};
   switch(c){
-    case 'help':o(`<span class="w">termindows</span> <span class="m">· zsh 5.9 pour Windows · maquette</span>\n\n<span class="m">fichiers </span> <span class="g">ls</span> -la  <span class="g">cd</span>  <span class="g">cat</span>  <span class="g">tree</span>  <span class="g">pwd</span>  <span class="g">mkdir</span>  <span class="g">touch</span>  <span class="g">rm</span>\n<span class="m">git      </span> <span class="g">git</span> status · log · branch · add · commit -m · push\n<span class="m">windows  </span> <span class="g">explorer.exe</span> .  <span class="g">code</span> .  <span class="g">winget</span> search  <span class="g">cmd.exe</span>\n<span class="m">thème    </span> <span class="g">theme</span> light · dark · system
-<span class="m">divers   </span> <span class="g">fastfetch</span>  <span class="g">history</span>  <span class="g">which</span>  <span class="g">z</span> doc  <span class="g">clear</span>  <span class="g">exit</span>\n\n<span class="m">Tab complétion · → accepter la suggestion · ↑↓ historique · Ctrl+L effacer · Ctrl+Maj+P palette</span>`);return 0;
-    case 'theme':{const m={light:'light',clair:'light',dark:'dark',sombre:'dark',system:'system',systeme:'system','système':'system',auto:'system'}[(a[0]||'').toLowerCase()];if(a[0]&&!m)return err(`theme: valeur inconnue « ${a[0]} » · light, dark ou system`);if(m)setTheme(m);o(`Thème : <span class="w">${TLBL[mode]}</span> <span class="m">· Catppuccin ${eff()==='light'?'Latte':'Mocha'}</span>`);return 0}
+    case 'help':o(`<span class="w">termindows</span> <span class="m">· zsh 5.9 for Windows · mock-up</span>\n\n<span class="m">files    </span> <span class="g">ls</span> -la  <span class="g">cd</span>  <span class="g">cat</span>  <span class="g">tree</span>  <span class="g">pwd</span>  <span class="g">mkdir</span>  <span class="g">touch</span>  <span class="g">rm</span>\n<span class="m">git      </span> <span class="g">git</span> status · log · branch · add · commit -m · push\n<span class="m">windows  </span> <span class="g">explorer.exe</span> .  <span class="g">code</span> .  <span class="g">winget</span> search  <span class="g">cmd.exe</span>\n<span class="m">theme    </span> <span class="g">theme</span> light · dark · system
+<span class="m">misc     </span> <span class="g">fastfetch</span>  <span class="g">history</span>  <span class="g">which</span>  <span class="g">z</span> doc  <span class="g">clear</span>  <span class="g">exit</span>\n\n<span class="m">Tab complete · → accept suggestion · ↑↓ history · Ctrl+L clear · Ctrl+Shift+P palette</span>`);return 0;
+    case 'theme':{const m={light:'light',dark:'dark',system:'system',auto:'system'}[(a[0]||'').toLowerCase()];if(a[0]&&!m)return err(`theme: unknown value '${a[0]}' (use light, dark or system)`);if(m)setTheme(m);o(`Theme: <span class="w">${TLBL[mode]}</span> <span class="m">· Catppuccin ${eff()==='light'?'Latte':'Mocha'}</span>`);return 0}
     case 'clear':s.blocks=[];s.motd='';return 0;
     case 'pwd':o(esc('/c/Users/user'+show(s.cwd).slice(1)));return 0;
     case 'whoami':o('desktop-termindows\\user');return 0;
     case 'uname':o(a.includes('-a')?'MSYS_NT-10.0-26100 DESKTOP-TERMINDOWS 3.5.4 x86_64 Msys':'MSYS_NT-10.0-26100');return 0;
-    case 'date':o(esc(new Date().toLocaleString('fr-FR',{dateStyle:'full',timeStyle:'medium'})));return 0;
+    case 'date':o(esc(new Date().toLocaleString('en-GB',{dateStyle:'full',timeStyle:'medium'})));return 0;
     case 'echo':o(esc(a.join(' ').replace(/\$HOME/g,'/c/Users/user').replace(/\$SHELL/g,'/usr/bin/zsh').replace(/\$USER/g,'user')));return 0;
     case 'alias':o("<span class=\"b\">explorer</span>='explorer.exe'\n<span class=\"b\">g</span>='git'\n<span class=\"b\">la</span>='ls -la'\n<span class=\"b\">ll</span>='ls -l'\n<span class=\"b\">open</span>='start'");return 0;
     case 'which':{const w=a[0];if(!w)return 1;if(!CMDS.includes(w))return err(`${w} not found`);o(esc(w.endsWith('.exe')?'/c/Windows/System32/'+w:['ls','cat','mkdir','touch','rm','tree','date','uname','whoami','vim','pwd'].includes(w)?'/usr/bin/'+w:w==='git'?'/c/Program Files/Git/cmd/git':w==='code'?'/c/Users/user/AppData/Local/Programs/Microsoft VS Code/bin/code':w==='cargo'?'/c/Users/user/.cargo/bin/cargo':`${w}: shell built-in command`));return 0}
@@ -336,14 +496,14 @@ function run(s,line){
     case 'ls':{const fl=a.filter(x=>x.startsWith('-')).join(''),tg=a.find(x=>!x.startsWith('-'));const p=tg?resolve(s.cwd,tg):s.cwd,n=node(p);if(!n)return err(`ls: cannot access '${tg}': No such file or directory`);if(n.f){o(fmtName(p.at(-1),n));return 0}const r=lsFmt(n,fl.includes('a'),fl.includes('l'));if(r)o(r);return 0}
     case 'tree':{const p=a[0]?resolve(s.cwd,a[0]):s.cwd,n=node(p);if(!n||!n.d)return err('tree: invalid directory');let dn=0,fn=0;(function w(x){for(const k in x.d){if(k.startsWith('.'))continue;x.d[k].d?(dn++,w(x.d[k])):fn++}})(n);o('<span class="d">.</span>\n'+tree(n)+`\n\n<span class="m">${dn} directories, ${fn} files</span>`);return 0}
     case 'cat':{if(!a[0])return 1;const n=node(resolve(s.cwd,a[0]));if(!n)return err(`cat: ${a[0]}: No such file or directory`);if(n.d)return err(`cat: ${a[0]}: Is a directory`);o(esc(n.f));return 0}
-    case 'vim':o('<span class="m">vim s’ouvrirait ici en plein écran · :q pour quitter</span>');return 0;
+    case 'vim':o('<span class="m">vim would open full screen here · :q to quit</span>');return 0;
     case 'mkdir':case 'touch':{if(!a[0])return err(`${c}: missing operand`);const p=resolve(s.cwd,a.at(-1)),par=node(p.slice(0,-1));if(!par||!par.d)return err(`${c}: cannot create '${a.at(-1)}': No such file or directory`);if(!par.d[p.at(-1)]){par.d[p.at(-1)]=c==='mkdir'?D({}):F('');if(inRepo(p))s.untracked.push(p.slice(3).join('/')+(c==='mkdir'?'/':''))}return 0}
     case 'rm':{const tg=a.find(x=>!x.startsWith('-'));if(!tg)return err('rm: missing operand');const p=resolve(s.cwd,tg),par=node(p.slice(0,-1));if(!par||!par.d||!par.d[p.at(-1)])return err(`rm: cannot remove '${tg}': No such file or directory`);if(par.d[p.at(-1)].d&&!/r/.test(a.join('')))return err(`rm: cannot remove '${tg}': Is a directory`);delete par.d[p.at(-1)];s.untracked=s.untracked.filter(u=>u.replace(/\/$/,'')!==p.slice(3).join('/'));return 0}
     case 'git':{
       if(!inRepo(s.cwd))return err('fatal: not a git repository (or any of the parent directories): .git');
       const sub=a[0];
       if(sub==='status'){o(`On branch <span class="g">main</span>\nYour branch is up to date with '<span class="r">origin/main</span>'.\n\n`+(s.untracked.length?`Untracked files:\n  <span class="m">(use "git add &lt;file&gt;..." to include in what will be committed)</span>\n${s.untracked.map(u=>`        <span class="r">${esc(u)}</span>`).join('\n')}\n\nnothing added to commit but untracked files present`:'nothing to commit, working tree clean'));return 0}
-      if(sub==='log'){o([['a1f3c9e','HEAD -> main, origin/main','feat: blocs de commandes façon Warp','il y a 2 heures'],['7be20d4','','feat: prompt powerline arrondi','il y a 5 heures'],['3c88e1b','','fix: chemins C:\\ ↔ /c/ dans cd','hier'],['9ef4b87','','Initial commit','il y a 3 jours']].map(([h,r,m,d])=>`<span class="y">${h}</span>${r?` <span class="y">(</span><span class="c w">${esc(r)}</span><span class="y">)</span>`:''} ${esc(m)} <span class="m">· ${d}</span>`).join('\n'));return 0}
+      if(sub==='log'){o([['a1f3c9e','HEAD -> main, origin/main','feat: Warp-style command blocks','2 hours ago'],['7be20d4','','feat: rounded powerline prompt','5 hours ago'],['3c88e1b','','fix: C:\\ ↔ /c/ paths in cd','yesterday'],['9ef4b87','','Initial commit','3 days ago']].map(([h,r,m,d])=>`<span class="y">${h}</span>${r?` <span class="y">(</span><span class="c w">${esc(r)}</span><span class="y">)</span>`:''} ${esc(m)} <span class="m">· ${d}</span>`).join('\n'));return 0}
       if(sub==='branch'){o('* <span class="g">main</span>\n  feat/conpty\n  fix/unicode-width');return 0}
       if(sub==='add')return 0;
       if(sub==='commit'){if(!s.untracked.length){o('On branch main\nnothing to commit, working tree clean');return 1}const n=s.untracked.length;s.untracked=[];o(`[main <span class="y">4d2e7aa</span>] ${esc((t.match(/-m\s+["']?(.*?)["']?$/)||[,'wip'])[1])}\n ${n} file${n>1?'s':''} changed, 0 insertions(+), 0 deletions(-)`);return 0}
@@ -351,11 +511,11 @@ function run(s,line){
       return err(`git: '${sub||''}' is not a git command. See 'git --help'.`);
     }
     case 'cargo':o(`   <span class="g w">Compiling</span> termindows v0.1.0 (${esc(winPath(s.cwd))})\n    <span class="g w">Finished</span> \`release\` profile [optimized] target(s) in 4.21s`);return 0;
-    case 'explorer.exe':case 'open':o(`<span class="m">↗ Explorateur de fichiers ·</span> ${esc(winPath(a[0]?resolve(s.cwd,a[0]):s.cwd))}`);return 0;
+    case 'explorer.exe':case 'open':o(`<span class="m">↗ File Explorer ·</span> ${esc(winPath(a[0]?resolve(s.cwd,a[0]):s.cwd))}`);return 0;
     case 'code':o(`<span class="m">↗ Visual Studio Code ·</span> ${esc(winPath(s.cwd))}`);return 0;
-    case 'notepad.exe':o('<span class="m">↗ Bloc-notes</span>');return 0;
-    case 'cmd.exe':o('Microsoft Windows [version 10.0.26100.2454]\n(c) Microsoft Corporation. Tous droits réservés.\n\n<span class="m">retour à zsh</span>');return 0;
-    case 'powershell.exe':o('<span class="m">↗ PowerShell s’ouvrirait dans un nouvel onglet</span>');return 0;
+    case 'notepad.exe':o('<span class="m">↗ Notepad</span>');return 0;
+    case 'cmd.exe':o('Microsoft Windows [Version 10.0.26100.2454]\n(c) Microsoft Corporation. All rights reserved.\n\n<span class="m">back to zsh</span>');return 0;
+    case 'powershell.exe':o('<span class="m">↗ PowerShell would open in a new tab</span>');return 0;
     case 'winget':{if(a[0]!=='search'||!a[1])return err('usage: winget search <query>');const q=a[1];o(`<span class="w">Name                 Id                          Version  Source</span>\n<span class="m">${'─'.repeat(64)}</span>\n${esc(q.padEnd(21))}${esc((q+'.'+q).padEnd(28))}5.9      winget\nOh My Posh           JanDeDobbeleer.OhMyPosh     24.11.4  winget`);return 0}
     case 'exit':closeTab(cur);return -1;
     default:return err(`zsh: command not found: ${c}`);
@@ -396,7 +556,7 @@ function submit(line){
 }
 
 kb.addEventListener('keydown',e=>{
-  const s=S(),k=e.key;
+  const s=S(),k=e.key;if(s.type)return;
   if(e.ctrlKey&&e.shiftKey)return;
   if(k==='Tab'){e.preventDefault();if(s.comp){s.comp.i=(s.comp.i+1)%s.comp.full.length;s.buf=s.comp.base+s.comp.full[s.comp.i];s.pos=s.buf.length;s.buf+=s.comp.tail}else complete(s);renderLive();return}
   if(s.comp&&k!=='Shift'){s.comp=null;if(k==='Escape'){renderLive();return}}
@@ -412,52 +572,59 @@ kb.addEventListener('keydown',e=>{
   if(k==='Delete'){e.preventDefault();s.buf=s.buf.slice(0,s.pos)+s.buf.slice(s.pos+1);renderLive();return}
 });
 kb.addEventListener('input',()=>{const v=kb.value;kb.value='';if(!v)return;const s=S();insertAt(s,v.replace(/\r?\n/g,''));s.comp=null;if(/\n/.test(v))submit();else renderLive()});
-const focusKb=()=>kb.focus({preventScroll:true});
-term.addEventListener('mouseup',e=>{if(!e.target.closest('.acts')&&!getSelection().toString())focusKb()});
+const focusKb=()=>{if(S()&&!S().type)kb.focus({preventScroll:true})};
+term.addEventListener('mouseup',e=>{const sel=getSelection().toString();if(sel&&cfg.copyOnSelect){try{navigator.clipboard.writeText(sel).catch(()=>{})}catch(_){}}if(!e.target.closest('.acts')&&!sel)focusKb()});
 kb.addEventListener('focus',()=>term.classList.add('focus'));
 kb.addEventListener('blur',()=>term.classList.remove('focus'));
 out.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const cmd=b.closest('.blk').dataset.c;
   if(b.dataset.a==='rerun'){submit(cmd);focusKb();return}
-  const t=b.innerHTML;const done=()=>{b.innerHTML='✓ Copié';setTimeout(()=>b.innerHTML=t,1200)};
+  const t=b.innerHTML;const done=()=>{b.innerHTML='✓ Copied';setTimeout(()=>b.innerHTML=t,1200)};
   try{navigator.clipboard.writeText(cmd).then(done,done)}catch(_){done()}
 });
 
 function renderTabs(){
-  tabsEl.innerHTML=sessions.map((s,i)=>`<div class="tab${i===cur?' on':''}" data-i="${i}" role="tab" aria-selected="${i===cur}"><span class="sep"></span>${TABICO}<span class="t">${esc(show(s.cwd))}</span>${i!==cur&&s.blocks.length?'<span class="run" title="Activité"></span>':''}<button class="x" data-x="${i}" title="Fermer l’onglet (Ctrl+Maj+W)"><svg width="10" height="10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></button></div>`).join('');
+  tabsEl.innerHTML=sessions.map((s,i)=>`<div class="tab${i===cur?' on':''}" data-i="${i}" role="tab" aria-selected="${i===cur}"><span class="sep"></span>${s.type?GEAR:TABICO}<span class="t">${s.type?'Settings':esc(show(s.cwd))}</span>${s.type?(isDirty()?'<span class="run" style="background:var(--peach)" title="Unsaved"></span>':''):(i!==cur&&s.blocks.length?'<span class="run" title="Activity"></span>':'')}<button class="x" data-x="${i}" title="Close tab (Ctrl+Shift+W)"><svg width="10" height="10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></button></div>`).join('');
 }
 let cwCache=0;
 function charW(){if(cwCache)return cwCache;const sp=document.createElement('span');sp.style.cssText='position:absolute;visibility:hidden;white-space:pre';sp.textContent='0'.repeat(100);term.appendChild(sp);cwCache=sp.getBoundingClientRect().width/100||8.4;sp.remove();return cwCache}
 function renderStatus(){
-  const s=S();if(!s)return;const cols=Math.floor((term.clientWidth-32)/charW()),rows=Math.floor((term.clientHeight-8)/20);
+  const s=S();if(!s)return;
+  const tail=`<span class="tsw" role="radiogroup" aria-label="Theme">${['system','light','dark'].map(k=>`<button role="radio" aria-checked="${mode===k}" data-t="${k}" title="${TLBL[k]} theme">${TICO[k]}</button>`).join('')}</span><button id="setopen" title="Settings (Ctrl+,)" aria-label="Settings">${GEAR}</button><button id="palopen">Palette <kbd>Ctrl+Shift+P</kbd></button>`;
+  if(s.type){const d=isDirty();statusEl.innerHTML=`<span>${GEAR} Settings</span><span class="hide-m">%LOCALAPPDATA%\\Termindows\\settings.json</span>${d?'<span style="color:var(--peach)">● unsaved</span>':''}<span class="sp"></span>${tail}`;return}
+  const cols=Math.floor((term.clientWidth-32)/charW()),rows=Math.floor((term.clientHeight-8)/(cfg.fontSize>=16?24:20));
   const u=s.untracked.length;
-  statusEl.innerHTML=`<span><i class="dot"></i>zsh 5.9</span>${inRepo(s.cwd)?`<span>${BR} main${u?` · ${u} non suivi${u>1?'s':''}`:''}</span>`:''}<span class="hide-m">${esc(winPath(s.cwd))}</span><span class="sp"></span><span class="hide-m">UTF-8</span><span class="hide-m">LF</span><span class="hide-m">${cols}×${rows}</span><span class="tsw" role="radiogroup" aria-label="Thème">${['system','light','dark'].map(k=>`<button role="radio" aria-checked="${mode===k}" data-t="${k}" title="Thème ${TLBL[k].toLowerCase()}">${TICO[k]}</button>`).join('')}</span><button id="palopen">Palette <kbd>Ctrl+Maj+P</kbd></button>`;
+  statusEl.innerHTML=`<span><i class="dot"></i>zsh 5.9</span>${inRepo(s.cwd)?`<span>${BR} main${u?` · ${u} untracked`:''}</span>`:''}<span class="hide-m">${esc(winPath(s.cwd))}</span><span class="sp"></span><span class="hide-m">UTF-8</span><span class="hide-m">LF</span><span class="hide-m">${cols}×${rows}</span>${tail}`;
 }
 const ro=new ResizeObserver(()=>{cwCache=0;renderStatus()});ro.observe(term);
-statusEl.addEventListener('click',e=>{if(e.target.closest('#palopen'))openPal();const t=e.target.closest('[data-t]');if(t){setTheme(t.dataset.t);focusKb()}});
+statusEl.addEventListener('click',e=>{if(e.target.closest('#palopen'))openPal();if(e.target.closest('#setopen'))openSettings();const t=e.target.closest('[data-t]');if(t){setTheme(t.dataset.t);focusKb()}});
 
 tabsEl.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x){closeTab(+x.dataset.x);return}const t=e.target.closest('.tab');if(t){cur=+t.dataset.i;renderAll();focusKb()}});
 tabsEl.addEventListener('auxclick',e=>{const t=e.target.closest('.tab');if(t&&e.button===1)closeTab(+t.dataset.i)});
-function motd(){return `<div class="motd">Last login: ${esc(new Date(Date.now()-864e5).toLocaleString('fr-FR'))} on conpty0<br><b>zsh 5.9</b> · oh-my-zsh · powerlevel10k · <b>help</b> pour commencer, <b>Ctrl+Maj+P</b> pour la palette</div>`}
-function closeTab(i){sessions.splice(i,1);if(!sessions.length){const s=newSession(['~']);s.motd=motd();cur=0}else if(cur>=sessions.length)cur=sessions.length-1;else if(i<cur)cur--;renderAll();focusKb()}
+function motd(){return `<div class="motd">Last login: ${esc(new Date(Date.now()-864e5).toLocaleString('en-GB'))} on conpty0<br><b>zsh 5.9</b> · oh-my-zsh · powerlevel10k · <b>help</b> to get started, <b>Ctrl+Shift+P</b> for the palette</div>`}
+function closeTab(i){if(sessions[i]&&sessions[i].type)draft=null;sessions.splice(i,1);if(!sessions.length){const s=newSession(['~']);s.motd=motd();cur=0}else if(cur>=sessions.length)cur=sessions.length-1;else if(i<cur)cur--;renderAll();focusKb()}
 function addTab(){const s=newSession(['~']);s.motd=motd();cur=sessions.length-1;renderAll();focusKb()}
 $('#newtab').onclick=addTab;
-$('#palbtn').onclick=()=>openPal();
+$('#palbtn').onclick=()=>menu.hidden?openMenu():closeMenu();
 const toggleMax=()=>{$('#win').classList.toggle('max')};
 $('#maxbtn').onclick=toggleMax;$('#drag').ondblclick=toggleMax;
-$('#closebtn').onclick=()=>closeTab(cur);
+$('#closebtn').onclick=()=>closeWindow();
 
 // command palette
 const ACTIONS=[
-  {g:'Actions',l:'Nouvel onglet',k:['Ctrl','Maj','T'],f:addTab},
-  {g:'Actions',l:'Fermer l’onglet',k:['Ctrl','Maj','W'],f:()=>closeTab(cur)},
-  {g:'Actions',l:'Onglet suivant',k:['Ctrl','Tab'],f:()=>{cur=(cur+1)%sessions.length;renderAll()}},
-  {g:'Actions',l:'Effacer le terminal',k:['Ctrl','L'],f:()=>{S().blocks=[];S().motd='';renderAll()}},
-  {g:'Actions',l:'Agrandir la fenêtre',k:['F11'],f:toggleMax},
-  {g:'Thème',l:'Thème : système',f:()=>setTheme('system')},
-  {g:'Thème',l:'Thème : clair',f:()=>setTheme('light')},
-  {g:'Thème',l:'Thème : sombre',f:()=>setTheme('dark')},
-  ...['fastfetch','git status','git log','ls -la','tree','cd ~/Documents','cat README.md','winget search zsh','help'].map(c=>({g:'Exécuter',l:c,cmd:1,f:()=>submit(c)}))
+  {g:'Actions',l:'New tab',k:['Ctrl','Shift','T'],f:addTab},
+  {g:'Actions',l:'Close tab',k:['Ctrl','Shift','W'],f:()=>closeTab(cur)},
+  {g:'Actions',l:'Next tab',k:['Ctrl','Tab'],f:()=>{cur=(cur+1)%sessions.length;renderAll()}},
+  {g:'Actions',l:'Clear terminal',k:['Ctrl','L'],f:()=>{if(S().type)return;S().blocks=[];S().motd='';renderAll()}},
+  {g:'Settings',l:'Open settings',k:['Ctrl',','],f:()=>openSettings()},
+  {g:'Settings',l:'Settings: appearance',f:()=>openSettings('appear')},
+  {g:'Settings',l:'Settings: zsh profile',f:()=>openSettings('p-zsh')},
+  {g:'Settings',l:'Open settings.json',f:()=>openSettings('json')},
+  {g:'Actions',l:'Maximize window',k:['F11'],f:toggleMax},
+  {g:'Theme',l:'Theme: system',f:()=>setTheme('system')},
+  {g:'Theme',l:'Theme: light',f:()=>setTheme('light')},
+  {g:'Theme',l:'Theme: dark',f:()=>setTheme('dark')},
+  ...['fastfetch','git status','git log','ls -la','tree','cd ~/Documents','cat README.md','winget search zsh','help'].map(c=>({g:'Run',l:c,cmd:1,f:()=>runCmd(c)}))
 ];
 let palSel=0,palItems=[];
 const fuzzy=(q,s)=>{let i=0;for(const c of s)if(c===q[i])i++;return i===q.length};
@@ -466,7 +633,7 @@ function closePal(){pal.hidden=true;focusKb()}
 function renderPal(){
   const q=palq.value.toLowerCase().trim();
   palItems=ACTIONS.filter(a=>!q||a.l.toLowerCase().includes(q));if(!palItems.length)palItems=ACTIONS.filter(a=>fuzzy(q,a.l.toLowerCase()));
-  if(!palItems.length){pall.innerHTML=`<li class="none">Aucune action · Entrée exécute « ${esc(palq.value)} »</li>`;return}
+  if(!palItems.length){pall.innerHTML=`<li class="none">No action · Enter runs “${esc(palq.value)}”</li>`;return}
   let g='';pall.innerHTML=palItems.map((a,i)=>{const h=a.g!==g?`<div class="grp">${(g=a.g)}</div>`:'';return h+`<li class="${i===palSel?'on':''}" data-i="${i}">${a.cmd?`<code>${esc(a.l)}</code>`:esc(a.l)}${a.k?`<span class="k">${a.k.map(x=>`<kbd>${x}</kbd>`).join('')}</span>`:''}</li>`}).join('');
   pall.querySelector('.on')?.scrollIntoView({block:'nearest'});
 }
@@ -474,7 +641,7 @@ palq.addEventListener('input',()=>{palSel=0;renderPal()});
 palq.addEventListener('keydown',e=>{
   if(e.key==='Escape'){e.preventDefault();closePal()}
   else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(palItems.length){palSel=(palSel+(e.key==='ArrowDown'?1:-1)+palItems.length)%palItems.length;renderPal()}}
-  else if(e.key==='Enter'){e.preventDefault();const a=palItems[palSel],v=palq.value;closePal();if(a)a.f();else if(v.trim())submit(v)}
+  else if(e.key==='Enter'){e.preventDefault();const a=palItems[palSel],v=palq.value;closePal();if(a)a.f();else if(v.trim())runCmd(v)}
 });
 pall.addEventListener('click',e=>{const li=e.target.closest('li[data-i]');if(li){const a=palItems[+li.dataset.i];closePal();a.f()}});
 pal.addEventListener('mousedown',e=>{if(e.target===pal)closePal()});
@@ -486,7 +653,7 @@ addEventListener('keydown',e=>{
   else if(e.key==='F11'){e.preventDefault();toggleMax()}
 });
 
-function tick(){const d=new Date();$('#clock').innerHTML=`${d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}<br>${d.toLocaleDateString('fr-FR')}`}
+function tick(){const d=new Date();$('#clock').innerHTML=`${d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}<br>${d.toLocaleDateString('en-GB')}`}
 tick();setInterval(tick,15000);
 
 // theme: system follows the host (data-theme) then prefers-color-scheme
@@ -495,10 +662,257 @@ let mode='system';try{mode=localStorage.getItem('termindows-theme')||'system'}ca
 function eff(){if(mode!=='system')return mode;const h=root.dataset.theme;return h==='light'||h==='dark'?h:(mq.matches?'light':'dark')}
 let themeTimer;
 function applyTheme(anim){const t=eff();if(root.dataset.tt===t){renderStatus();return}if(anim){root.classList.add('theming');clearTimeout(themeTimer);themeTimer=setTimeout(()=>root.classList.remove('theming'),250)}root.dataset.tt=t;renderStatus()}
-function setTheme(m){mode=m;try{localStorage.setItem('termindows-theme',m)}catch(_){}applyTheme(true)}
+function setTheme(m){mode=m;if(typeof cfg!=='undefined'){cfg.theme=m;saveCfg();if(draft)draft.theme=m}try{localStorage.setItem('termindows-theme',m)}catch(_){}applyTheme(true)}
 mq.addEventListener('change',()=>mode==='system'&&applyTheme(true));
 const mo=new MutationObserver(()=>mode==='system'&&applyTheme(true));mo.observe(root,{attributes:true,attributeFilter:['data-theme']});
 root.dataset.tt=eff();
+
+// ───────── settings: config, draft (unsaved) and Save / Discard like Windows Terminal ─────────
+const DEF={theme:'system',defaultProfile:'zsh',defTerm:'wt',startOnLogin:false,firstWindow:'defaultProfile',launchMode:'default',windowing:'useNew',cols:120,rows:30,center:false,
+  copyOnSelect:false,copyFormat:'text',wordDelims:' /\\()"\'-.,:;<>~!@#$%^&*|+=[]{}~?│',confirmClose:true,tabSwitcher:'mru',
+  alwaysTabs:true,tabWidth:'equal',statusBar:true,acrylicTabs:false,anim:true,renderer:'atlas',warp:false,fullRepaint:false,
+  zshName:'zsh',zshCmd:'C:\\msys64\\usr\\bin\\zsh.exe -l',zshDir:'%USERPROFILE%\\projects\\termindows',zshHidden:false,font:'Cascadia Code',fontSize:14,cursor:'bar',autosuggest:true,highlight:true,
+  psName:'PowerShell',psCmd:'pwsh.exe -NoLogo',psDir:'%USERPROFILE%',psHidden:false,cmdName:'Command Prompt',cmdCmd:'%SystemRoot%\\System32\\cmd.exe',cmdDir:'%USERPROFILE%',cmdHidden:false};
+let cfg={...DEF};try{Object.assign(cfg,JSON.parse(localStorage.getItem('termindows-cfg-v2')||'{}'))}catch(_){}
+cfg.theme=mode;
+let draft=null;
+const clone=o=>JSON.parse(JSON.stringify(o));
+const isDirty=()=>!!draft&&JSON.stringify(draft)!==JSON.stringify(cfg);
+function saveCfg(){try{localStorage.setItem('termindows-cfg-v2',JSON.stringify(cfg))}catch(_){}}
+function applyCfg(){
+  root.classList.toggle('nostatus',!cfg.statusBar);root.classList.toggle('noanim',!cfg.anim);
+  root.dataset.tabw=cfg.tabWidth;root.dataset.cursor=cfg.cursor;
+  root.style.setProperty('--fs',cfg.fontSize+'px');root.style.setProperty('--row',(cfg.fontSize>=16?24:20)+'px');
+  root.style.setProperty('--mono',`"${cfg.font}","Cascadia Code",Consolas,ui-monospace,monospace`);
+  cwCache=0;if(cfg.theme!==mode)setTheme(cfg.theme);
+}
+
+const I=(d,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const P={
+  power:'<path d="M5 3.8a5.5 5.5 0 1 0 6 0M8 1.5v6"/>',
+  pointer:'<path d="M4 2l8 6.5-3.6.6 2 4-1.6.8-2-4L4 12.5z"/>',
+  contrast:'<circle cx="8" cy="8" r="6.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/>',
+  palette:'<path d="M8 1.5a6.5 6.5 0 1 0 0 13c1 0 1.4-.8 1-1.6-.5-.9 0-1.9 1-1.9h1.5a3 3 0 0 0 3-3A6.5 6.5 0 0 0 8 1.5z"/><circle cx="5" cy="7" r=".8" fill="currentColor"/><circle cx="7.5" cy="4.5" r=".8" fill="currentColor"/><circle cx="10.8" cy="5.8" r=".8" fill="currentColor"/>',
+  chip:'<rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.5v2.5M9.5 1.5v2.5M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/>',
+  keyboard:'<rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/><path d="M4 6.5h.01M6.5 6.5h.01M9 6.5h.01M11.5 6.5h.01M4.5 9.5h7"/>',
+  braces:'<path d="M6 2.5c-1.5 0-2 .5-2 2v1.5c0 1-.5 1.5-1.5 1.5 1 0 1.5.5 1.5 1.5v1.5c0 1.5.5 2 2 2M10 2.5c1.5 0 2 .5 2 2v1.5c0 1 .5 1.5 1.5 1.5-1 0-1.5.5-1.5 1.5v1.5c0 1.5-.5 2-2 2"/>',
+  gear:'<circle cx="8" cy="8" r="2.2"/><path d="M8 1.5l1.2 1.6 2-.4.4 2 1.6 1.2-.9 1.8.9 1.8-1.6 1.2-.4 2-2-.4L8 14.5l-1.2-1.6-2 .4-.4-2-1.6-1.2.9-1.8-.9-1.8 1.6-1.2.4-2 2 .4z"/>',
+  search:'<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/>',
+  user:'<circle cx="8" cy="5.5" r="3"/><path d="M2.5 14.5a5.5 5.5 0 0 1 11 0"/>',
+  window:'<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M1.5 5.5h13"/>',
+  restore:'<path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.5H5M8 5v3l2 1.5"/>',
+  max:'<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/>',
+  stack:'<rect x="4.5" y="4.5" width="10" height="9" rx="1.5"/><path d="M2 11V3a1 1 0 0 1 1-1h8"/>',
+  grid:'<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11M10 2.5v11M1.5 8h13"/>',
+  center:'<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><rect x="5" y="5.5" width="6" height="5" rx="1"/>',
+  copy:'<rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 3V2.5A1 1 0 0 0 10 1.5H3A1.5 1.5 0 0 0 1.5 3v7a1 1 0 0 0 1 1H3"/>',
+  doc:'<path d="M4 1.5h5l3.5 3.5v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2.5a1 1 0 0 1 1-1z"/><path d="M9 1.5V5h3.5M5.5 8.5h5M5.5 11h5"/>',
+  text:'<path d="M2.5 4h11M2.5 8h11M2.5 12h6"/>',
+  alert:'<path d="M8 1.8l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5h.01"/>',
+  tabs:'<path d="M1.5 13.5V5a1 1 0 0 1 1-1h4l1.5 2h5.5a1 1 0 0 1 1 1v6.5z"/>',
+  status:'<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M1.5 10.5h13M4 12h3"/>',
+  blur:'<circle cx="8" cy="8" r="6.5" stroke-dasharray="1.5 2"/><circle cx="8" cy="8" r="3"/>',
+  motion:'<path d="M1.5 8h3l2-4.5 3 9 2-4.5h3"/>',
+  film:'<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M4.5 2.5v11M11.5 2.5v11M1.5 6h3M1.5 10h3M11.5 6h3M11.5 10h3"/>',
+  monitor:'<rect x="1.5" y="2" width="13" height="9" rx="1.5"/><path d="M5.5 14h5M8 11v3"/>',
+  tag:'<path d="M2 8.5V3a1 1 0 0 1 1-1h5.5L14 7.5 8.5 13z"/><circle cx="5" cy="5" r=".8" fill="currentColor"/>',
+  term:'<path d="M3 4l3.5 4L3 12M8 12h5"/>',
+  folder:'<path d="M1.5 4.5a1 1 0 0 1 1-1h3.5L7.5 5h6a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z"/>',
+  hide:'<path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path d="M2.5 13.5l11-11"/>',
+  font:'<path d="M2.5 13l4-10h1l4 10M4.2 9h5.6"/><path d="M12 7.5v5.5M10.5 9h3" stroke-width="1"/>',
+  size:'<path d="M2 12.5L5 4h1l3 8.5M3 9.5h5M10.5 12.5l2-5.5h.5l2 5.5M11 11h3"/>',
+  ibeam:'<path d="M5.5 2.5h5M5.5 13.5h5M8 2.5v11"/>',
+  spark:'<path d="M8 2l1.3 3.7L13 7l-3.7 1.3L8 12l-1.3-3.7L3 7l3.7-1.3z"/>',
+  marker:'<path d="M2.5 13.5h11M4.5 10.5l6-6 2 2-6 6h-2z"/>',
+  eye:'<path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>'
+};
+const PROFICO={
+  zsh:(s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 16 16"><rect x="1" y="2" width="14" height="12" rx="3" style="fill:var(--s0)"/><path d="M4.5 6l2 2-2 2" style="stroke:var(--mauve)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10h3.5" style="stroke:var(--text)" stroke-width="1.3" stroke-linecap="round"/></svg>`,
+  ps:(s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 16 16"><path d="M3.2 2h11.3a.8.8 0 0 1 .8 1l-2.1 10a1.3 1.3 0 0 1-1.2 1H.7a.8.8 0 0 1-.8-1L2 3a1.3 1.3 0 0 1 1.2-1z" fill="#2671be" transform="translate(.4 0)"/><path d="M4.5 5.5l3.5 2.5-4.5 3M8 11h3" stroke="#fff" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  cmd:(s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 16 16"><rect x="1" y="2" width="14" height="12" rx="2" fill="#1f1f1f" stroke="#6b6b6b" stroke-width=".8"/><path d="M3.5 4.5h9" stroke="#6b6b6b" stroke-width=".8"/><text x="3.5" y="11.2" font-family="Consolas,monospace" font-size="5.2" fill="#e6e6e6">C:\\&gt;</text></svg>`
+};
+const GEAR=I(P.gear);
+
+// control builders (data-k = draft key)
+const tog=k=>({h:`<button class="tg" role="switch" aria-checked="${!!draft[k]}" data-k="${k}" data-ty="tog"><span class="st">${draft[k]?'On':'Off'}</span><span class="sw2"></span></button>`});
+const sel=(k,o)=>({h:`<select class="ctl" data-k="${k}" data-ty="sel" aria-label="${k}">${o.map(([v,l])=>`<option value="${v}"${String(draft[k])===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select>`});
+const txt=(k,cls='')=>({h:`<input class="ctl w ${cls}" data-k="${k}" data-ty="txt" value="${esc(draft[k])}" spellcheck="false" aria-label="${k}">`});
+const num=(k,mn,mx)=>({h:`<input class="ctl num" type="number" min="${mn}" max="${mx}" data-k="${k}" data-ty="num" value="${draft[k]}" aria-label="${k}">`});
+const seg=(k,o)=>({h:`<div class="segc" role="radiogroup">${o.map(([v,l,ic])=>`<button role="radio" aria-checked="${String(draft[k])===String(v)}" data-k="${k}" data-ty="seg" data-v="${v}">${ic||''}${esc(l)}</button>`).join('')}</div>`});
+const kbds=a=>({h:`<span class="kbds">${a.map(x=>`<kbd>${esc(x)}</kbd>`).join('')}</span>`});
+function card(c){
+  if(c.raw)return c.raw;
+  if(c.exp){const open=expOpen.has(c.t);return `<div class="exp${open?' open':''}"><div class="card" data-exp="${esc(c.t)}" role="button" aria-expanded="${open}" tabindex="0">${I(P[c.ic],20).replace('<svg','<svg class="ic"')}<div class="hd"><div>${esc(c.t)}</div>${c.d?`<div class="ds">${esc(c.d)}</div>`:''}</div><span class="chev2">${I('<path d="M4 6l4 4 4-4"/>')}</span></div>${open?c.exp.map(e=>`<div class="ei"><div class="hd">${esc(e.t)}</div>${e.c.h}</div>`).join(''):''}</div>`}
+  return `<div class="card${c.col?' col':''}">${c.icon||I(P[c.ic],20).replace('<svg','<svg class="ic"')}<div class="hd"><div>${esc(c.t)}</div>${c.d?`<div class="ds">${esc(c.d)}</div>`:''}</div>${c.c?`<div class="ct">${c.c.h}</div>`:''}</div>`;
+}
+const expOpen=new Set();
+
+function themeTiles(){
+  const t=[['system','System','linear-gradient(135deg,#eff1f5 0 50%,#1e1e2e 50% 100%)','#1e66f5','#89b4fa'],['light','Light','#eff1f5','#1e66f5','#1e66f5'],['dark','Dark','#1e1e2e','#89b4fa','#89b4fa']];
+  return `<div class="card col">${I(P.contrast,20).replace('<svg','<svg class="ic"')}<div class="hd"><div>App theme</div><div class="ds">“System” follows the Windows light or dark setting.</div></div><div class="ct"><div class="tiles" role="radiogroup">${t.map(([v,l,bg,a1,a2])=>`<button class="tile" role="radio" aria-checked="${draft.theme===v}" data-k="theme" data-ty="seg" data-v="${v}"><span class="mini"><span class="h" style="background:${bg}"></span><b style="top:16px;width:40%;background:${a1}"></b><b style="top:30px;width:62%;background:${a2};opacity:.45"></b><b style="top:44px;width:30%;background:${a2};opacity:.45"></b></span><span class="lb"><span class="rd"></span>${l}</span></button>`).join('')}</div></div></div>`;
+}
+const SCHEMES=[
+  {n:'Catppuccin Mocha',t:'dark',u:'Dark theme',bg:'#1e1e2e',fg:'#cdd6f4',cur:'#f5e0dc',sel:'#585b70',ansi:['#45475a','#f38ba8','#a6e3a1','#f9e2af','#89b4fa','#f5c2e7','#94e2d5','#bac2de','#585b70','#f38ba8','#a6e3a1','#f9e2af','#89b4fa','#f5c2e7','#94e2d5','#a6adc8']},
+  {n:'Catppuccin Latte',t:'light',u:'Light theme',bg:'#eff1f5',fg:'#4c4f69',cur:'#dc8a78',sel:'#acb0be',ansi:['#5c5f77','#d20f39','#40a02b','#df8e1d','#1e66f5','#ea76cb','#179299','#acb0be','#6c6f85','#d20f39','#40a02b','#df8e1d','#1e66f5','#ea76cb','#179299','#bcc0cc']}
+];
+function schemesHTML(){
+  const ANSI=['Black','Red','Green','Yellow','Blue','Purple','Cyan','White'];
+  return `<div class="sch">${SCHEMES.map(s=>{const a=s.ansi;const on=eff()===s.t;return `<div class="sc"><div class="spv" style="background:${s.bg};color:${s.fg}"><span style="color:${a[13]};font-weight:700">❯</span> <span style="color:${a[2]}">ls</span> <span style="color:${a[6]}">-la</span>\n<span style="color:${a[4]};font-weight:700">src</span>  <span style="color:${a[3]}">README.md</span>  <span style="color:${a[2]};font-weight:700">install.ps1</span>\n<span style="color:${a[1]}">error:</span> example · <span style="color:${a[8]}">comment</span> <span style="background:${s.cur};color:${s.bg}"> </span></div><div class="sinfo"><div class="sn"><span>${s.n}</span>${on?'<span class="badge">Active</span>':`<span class="ds" style="font-weight:400">${s.u}</span>`}</div><div class="ansi">${a.map((c,i)=>`<i style="background:${c}" title="${i<8?'':'Bright '}${ANSI[i%8]} · ${c}"></i>`).join('')}</div><div class="roles">${[['Background',s.bg],['Foreground',s.fg],['Cursor',s.cur],['Selection',s.sel]].map(([l,c])=>`<span><i style="background:${c}"></i>${l}<code>${c}</code></span>`).join('')}</div></div></div>`}).join('')}</div>`;
+}
+function previewHTML(){
+  const row=draft.fontSize>=16?24:20;
+  const cur=draft.cursor==='block'?'<span style="background:var(--rose);color:var(--base)">s</span>':draft.cursor==='underline'?'<span style="box-shadow:inset 0 -2px 0 var(--rose)">s</span>':'<span style="box-shadow:inset 2px 0 0 var(--rose)">s</span>';
+  const hlp=draft.highlight;
+  return `<div class="card col">${I(P.eye,20).replace('<svg','<svg class="ic"')}<div class="hd"><div>Preview</div><div class="ds">Font, size, cursor and zsh options for this profile.</div></div><div class="ct" style="display:block"><div class="pv" style="--pfs:${draft.fontSize}px;--prow:${row}px;--pfont:'${esc(draft.font)}','Cascadia Code',Consolas,monospace"><span style="color:var(--mauve);font-weight:700">❯</span> <span style="color:var(--${hlp?'green':'text'})">git</span> <span>statu</span>${cur}${draft.autosuggest?'<span style="color:var(--s2)"> --short</span>':''}\n<span style="color:var(--${hlp?'red':'text'})${hlp?';text-decoration:underline wavy':''}">gti</span> <span style="color:var(--${hlp?'sky':'text'})">--version</span></div></div></div>`;
+}
+function jsonHTML(){
+  const d=draft,G={zsh:'{9e1c2b4a-7f3d-4c1e-9a2b-6d5e4f3c2b1a}',ps:'{574e775e-4f2a-5b96-ac1e-a2962a402336}',cmd:'{0caa0dad-35be-5f56-a8ff-afceeeaa6101}'};
+  const o={'$schema':'https://aka.ms/terminal-profiles-schema',defaultProfile:G[d.defaultProfile],startOnUserLogin:d.startOnLogin,firstWindowPreference:d.firstWindow,launchMode:d.launchMode,windowingBehavior:d.windowing,initialCols:d.cols,initialRows:d.rows,centerOnLaunch:d.center,copyOnSelect:d.copyOnSelect,copyFormatting:d.copyFormat==='text'?'none':'all',wordDelimiters:d.wordDelims,confirmCloseAllTabs:d.confirmClose,tabSwitcherMode:d.tabSwitcher,alwaysShowTabs:d.alwaysTabs,tabWidthMode:d.tabWidth,useAcrylicInTabRow:d.acrylicTabs,disableAnimations:!d.anim,theme:d.theme,'rendering.graphicsAPI':d.renderer==='atlas'?'direct3d11':'direct2d','rendering.software':d.warp,'rendering.forceFullRepaint':d.fullRepaint,
+    profiles:{defaults:{},list:[
+      {guid:G.zsh,name:d.zshName,commandline:d.zshCmd,startingDirectory:d.zshDir,hidden:d.zshHidden,font:{face:d.font,size:d.fontSize*.75},cursorShape:{bar:'bar',block:'filledBox',underline:'underscore'}[d.cursor],colorScheme:{dark:'Catppuccin Mocha',light:'Catppuccin Latte'}},
+      {guid:G.ps,name:d.psName,commandline:d.psCmd,startingDirectory:d.psDir,hidden:d.psHidden},
+      {guid:G.cmd,name:d.cmdName,commandline:d.cmdCmd,startingDirectory:d.cmdDir,hidden:d.cmdHidden}]},
+    termindows:{statusBar:d.statusBar,autosuggestions:d.autosuggest,syntaxHighlighting:d.highlight}};
+  const js=esc(JSON.stringify(o,null,2)).replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?/g,(m,s,c)=>c?`<span class="k">${s}</span><span class="p">:</span>`:`<span class="s">${s}</span>`).replace(/\b(true|false|null|-?\d+(?:\.\d+)?)\b(?![^<]*<\/span>)/g,'<span class="n">$1</span>');
+  return `<div class="json"><button class="btn" data-copyjson>Copy</button>${js}</div>`;
+}
+
+const PROFS=[['zsh','zsh'],['ps','ps'],['cmd','cmd']];
+function pages(){
+  const d=draft;
+  return {
+    startup:{t:'Startup',ic:'power',g:[{c:[
+      {ic:'user',t:'Default profile',d:'Opened at launch and with the + button.',c:sel('defaultProfile',[['zsh',d.zshName],['ps',d.psName],['cmd',d.cmdName]])},
+      {ic:'window',t:'Default terminal application',d:'Used when a command-line program is launched on its own.',c:sel('defTerm',[['wt','Termindows'],['conhost','Windows Console Host'],['auto','Let Windows decide']])},
+      {ic:'power',t:'Launch on machine startup',c:tog('startOnLogin')},
+      {ic:'restore',t:'When Termindows starts',c:sel('firstWindow',[['defaultProfile','Open a tab with the default profile'],['persistedWindowLayout','Open tabs from the previous session']])},
+      {ic:'max',t:'Launch mode',d:'How the window appears when it opens.',c:sel('launchMode',[['default','Default'],['maximized','Maximized'],['fullscreen','Full screen'],['focus','Focus'],['maximizedFocus','Maximized focus']])},
+      {ic:'stack',t:'New instance behavior',c:sel('windowing',[['useNew','Create a new window'],['useExisting','Attach to the most recent window'],['useAnyExisting','Attach to the most recent window on any desktop']])},
+      {ic:'grid',t:'Launch size',d:`${d.cols} columns · ${d.rows} rows`,exp:[{t:'Columns',c:num('cols',10,300)},{t:'Rows',c:num('rows',5,120)}]},
+      {ic:'center',t:'Center on launch',c:tog('center')}]}]},
+    interact:{t:'Interaction',ic:'pointer',g:[
+      {h:'Selection',c:[
+        {ic:'copy',t:'Automatically copy selection to clipboard',d:'Text you select with the mouse is copied right away.',c:tog('copyOnSelect')},
+        {ic:'doc',t:'Text format when copying',c:sel('copyFormat',[['text','Plain text only'],['html','HTML'],['all','All formats']])},
+        {ic:'text',t:'Word delimiters',d:'Characters that stop a double-click selection.',c:txt('wordDelims','mono')}]},
+      {h:'Tabs',c:[
+        {ic:'alert',t:'Warn when closing more than one tab',d:'Before closing a window that holds several tabs.',c:tog('confirmClose')},
+        {ic:'tabs',t:'Tab switcher (Ctrl+Tab)',c:sel('tabSwitcher',[['mru','Most recently used order'],['inOrder','Tab order'],['disabled','Disabled']])}]}]},
+    appear:{t:'Appearance',ic:'contrast',g:[
+      {h:'Theme',c:[{raw:themeTiles()}]},
+      {h:'Window',c:[
+        {ic:'tabs',t:'Always show tabs',c:tog('alwaysTabs')},
+        {ic:'tabs',t:'Tab width mode',c:sel('tabWidth',[['equal','Equal'],['titleLength','Size to title'],['compact','Compact']])},
+        {ic:'status',t:'Status bar',d:'Shell, git branch, path, encoding and size.',c:tog('statusBar')},
+        {ic:'blur',t:'Acrylic in tab row',c:tog('acrylicTabs')},
+        {ic:'motion',t:'Animations',d:'Tabs, command blocks and theme changes.',c:tog('anim')}]}]},
+    schemes:{t:'Color schemes',ic:'palette',g:[{c:[{raw:schemesHTML()}]}]},
+    render:{t:'Rendering',ic:'chip',g:[{c:[
+      {ic:'chip',t:'Graphics API',c:sel('renderer',[['atlas','Atlas · Direct3D 11'],['d2d','Direct2D']])},
+      {ic:'monitor',t:'Use software rendering (WARP)',d:'For machines without a supported GPU.',c:tog('warp')},
+      {ic:'film',t:'Redraw entire screen every frame',d:'A diagnostic option, and slower.',c:tog('fullRepaint')}]}]},
+    actions:{t:'Actions',ic:'keyboard',g:[{c:[
+      ['New tab',['Ctrl','Shift','T']],['Close tab',['Ctrl','Shift','W']],['Next tab',['Ctrl','Tab']],['Command palette',['Ctrl','Shift','P']],['Settings',['Ctrl',',']],['Save settings',['Ctrl','S']],['Clear terminal',['Ctrl','L']],['Cancel line',['Ctrl','C']],['Accept suggestion',['→']],['Complete',['Tab']],['Full screen',['F11']]
+    ].map(([t,k])=>({ic:'keyboard',t,c:kbds(k)}))}]},
+    'p-zsh':{t:d.zshName,prof:'zsh',g:[
+      {h:'General',c:[
+        {ic:'tag',t:'Name',c:txt('zshName')},
+        {ic:'term',t:'Command line',c:txt('zshCmd','mono')},
+        {ic:'folder',t:'Starting directory',c:txt('zshDir','mono')},
+        {ic:'hide',t:'Hide from the dropdown',c:tog('zshHidden')}]},
+      {h:'Appearance',c:[{raw:previewHTML()},
+        {ic:'font',t:'Font face',c:sel('font',[['Cascadia Code','Cascadia Code'],['Cascadia Mono','Cascadia Mono'],['Consolas','Consolas']])},
+        {ic:'size',t:'Font size',d:'Rows stay on the 4px grid: 20px up to 14, 24px at 16.',c:seg('fontSize',[[13,'13'],[14,'14'],[16,'16']])},
+        {ic:'ibeam',t:'Cursor shape',c:seg('cursor',[['bar','Bar'],['block','Block'],['underline','Underscore']])}]},
+      {h:'zsh',c:[
+        {ic:'spark',t:'Autosuggestions',d:'Suggests the rest of the command from history (→ to accept).',c:tog('autosuggest')},
+        {ic:'marker',t:'Syntax highlighting',d:'Known commands in green, unknown ones in red.',c:tog('highlight')}]}]},
+    'p-ps':{t:d.psName,prof:'ps',g:[{h:'General',c:[{ic:'tag',t:'Name',c:txt('psName')},{ic:'term',t:'Command line',c:txt('psCmd','mono')},{ic:'folder',t:'Starting directory',c:txt('psDir','mono')},{ic:'hide',t:'Hide from the dropdown',c:tog('psHidden')}]}]},
+    'p-cmd':{t:d.cmdName,prof:'cmd',g:[{h:'General',c:[{ic:'tag',t:'Name',c:txt('cmdName')},{ic:'term',t:'Command line',c:txt('cmdCmd','mono')},{ic:'folder',t:'Starting directory',c:txt('cmdDir','mono')},{ic:'hide',t:'Hide from the dropdown',c:tog('cmdHidden')}]}]},
+    json:{t:'settings.json',ic:'braces',g:[{c:[{raw:jsonHTML()}]}]}
+  };
+}
+function renderSettings(keepFocus){
+  const st=S(),pg=pages(),p=pg[st.page]||pg.startup,q=(st.q||'').toLowerCase().trim();
+  const hit=id=>{if(!q)return true;const x=pg[id];return x.t.toLowerCase().includes(q)||x.g.some(g=>g.c.some(c=>(c.t||'').toLowerCase().includes(q)||(c.d||'').toLowerCase().includes(q)))};
+  const ni=(id,label,icon)=>hit(id)?`<button class="ni" data-pg="${id}"${st.page===id?' aria-current="page"':''}>${icon}<span class="lbl">${esc(label)}</span></button>`:'';
+  const prof=PROFS.map(([k])=>ni('p-'+k,draft[k+'Name'],PROFICO[k]())).join('');
+  const nav=`<div class="ssearch">${I(P.search,12)}<input id="sq" placeholder="Search settings" value="${esc(st.q||'')}" aria-label="Search settings"></div>`+
+    [['startup'],['interact'],['appear'],['schemes'],['render'],['actions']].map(([id])=>ni(id,pg[id].t,I(P[pg[id].ic]))).join('')+
+    (prof?`<div class="nh">Profiles</div>${prof}`:'')+`<div class="nsp"></div><div class="ndiv"></div>`+ni('json','Open JSON file',I(P.braces));
+  const head=p.prof?`<div class="phead">${PROFICO[p.prof](48).replace('<svg','<svg class="big"')}<div><h1>${esc(p.t)}${draft.defaultProfile===p.prof?'<span class="badge">Default profile</span>':''}</h1><div class="ds" style="color:var(--sub0)">${esc(draft[p.prof+'Cmd'])}</div></div></div>`:`<h1 class="crumb">${esc(p.t)}</h1>`;
+  const body=p.g.map(g=>`${g.h?`<h2 class="sh">${esc(g.h)}</h2>`:''}<div class="cards">${g.c.map(card).join('')}</div>`).join('');
+  const dirty=isDirty();
+  const sp=$('#spage'),top=sp?sp.scrollTop:0,ae=document.activeElement,ak=ae&&ae.dataset&&ae.dataset.k,av=ae&&ae.dataset&&ae.dataset.v,isq=ae&&ae.id==='sq';
+  setEl.innerHTML=`<nav class="snav" aria-label="Settings">${nav}</nav><div class="spage" id="spage"><div class="sin">${head}${body}</div></div><div class="sfoot"><div class="msg${dirty?' dirty':''}"><i></i><span>${dirty?'Unsaved changes':'All settings saved'}</span></div><button class="btn" data-sact="discard"${dirty?'':' disabled'}>Discard changes</button><button class="btn acc" data-sact="save"${dirty?'':' disabled'}>Save</button></div>`;
+  $('#spage').scrollTop=top;
+  if(keepFocus){if(isq){const i=$('#sq');i.focus();i.setSelectionRange(i.value.length,i.value.length)}else if(ak){(setEl.querySelector(`[data-k="${ak}"]${av?`[data-v="${av}"]`:''}`)||{}).focus?.()}}
+}
+function refreshDirty(){const dirty=isDirty();const m=setEl.querySelector('.msg');if(m){m.classList.toggle('dirty',dirty);m.querySelector('span').textContent=dirty?'Unsaved changes':'All settings saved';setEl.querySelectorAll('[data-sact]').forEach(b=>b.disabled=!dirty)}renderTabs();renderStatus()}
+function setVal(k,v){draft[k]=v}
+setEl.addEventListener('click',e=>{
+  const pgb=e.target.closest('[data-pg]');if(pgb){S().page=pgb.dataset.pg;renderSettings();$('#spage').scrollTop=0;renderStatus();return}
+  const ex=e.target.closest('[data-exp]');if(ex){const k=ex.dataset.exp;expOpen.has(k)?expOpen.delete(k):expOpen.add(k);renderSettings();return}
+  const t=e.target.closest('[data-ty=tog]');if(t){setVal(t.dataset.k,!draft[t.dataset.k]);renderSettings(true);refreshDirty();return}
+  const sg=e.target.closest('[data-ty=seg]');if(sg){const k=sg.dataset.k,v=sg.dataset.v;setVal(k,typeof DEF[k]==='number'?+v:v);renderSettings(true);refreshDirty();return}
+  const a=e.target.closest('[data-sact]');if(a){a.dataset.sact==='save'?saveSettings():discardSettings();return}
+  const cj=e.target.closest('[data-copyjson]');if(cj){const txt=setEl.querySelector('.json').innerText.replace(/^Copy/,'');const done=()=>{cj.textContent='✓ Copied';setTimeout(()=>cj.textContent='Copy',1200)};try{navigator.clipboard.writeText(txt).then(done,done)}catch(_){done()}}
+});
+setEl.addEventListener('keydown',e=>{const ex=e.target.closest('[data-exp]');if(ex&&(e.key==='Enter'||e.key===' ')){e.preventDefault();ex.click()}});
+setEl.addEventListener('change',e=>{const el=e.target;if(el.dataset.ty==='sel'){setVal(el.dataset.k,typeof DEF[el.dataset.k]==='number'?+el.value:el.value);renderSettings(true);refreshDirty()}});
+setEl.addEventListener('input',e=>{
+  const el=e.target;
+  if(el.id==='sq'){S().q=el.value;renderSettings(true);return}
+  if(el.dataset.ty==='txt'){setVal(el.dataset.k,el.value);refreshDirty();const nl=setEl.querySelector(`.ni[data-pg="p-${el.dataset.k.replace(/Name$/,'')}"] .lbl`);if(nl&&/Name$/.test(el.dataset.k))nl.textContent=el.value}
+  if(el.dataset.ty==='num'){const v=Math.round(+el.value);if(v>=+el.min&&v<=+el.max){setVal(el.dataset.k,v);refreshDirty()}}
+});
+function saveSettings(){if(!draft)return;cfg=clone(draft);saveCfg();applyCfg();renderAll()}
+function discardSettings(){if(!draft)return;draft=clone(cfg);renderAll()}
+function openSettings(page){
+  closeMenu();let i=sessions.findIndex(s=>s.type==='set');
+  if(i<0){sessions.push({type:'set',id:++sid,page:page||'startup',q:''});i=sessions.length-1}
+  else if(page)sessions[i].page=page;
+  if(!draft)draft=clone(cfg);
+  cur=i;renderAll();
+}
+function runCmd(c){if(S().type){const i=sessions.findIndex(x=>!x.type);if(i<0){const s=newSession(['~']);s.motd=motd();cur=sessions.length-1}else cur=i}submit(c);focusKb()}
+
+// new-tab dropdown (MenuFlyout)
+const menu=$('#menu');
+function openMenu(){
+  const items=PROFS.filter(([k])=>!cfg[k+'Hidden']).map(([k],i)=>`<button data-prof="${k}">${PROFICO[k]()}<span>${esc(cfg[k+'Name'])}</span><span class="kb">Ctrl+Shift+${i+1}</span></button>`).join('');
+  menu.innerHTML=items+`<hr><button data-m="settings">${GEAR}<span>Settings</span><span class="kb">Ctrl+,</span></button><button data-m="pal">${I(P.search)}<span>Command palette</span><span class="kb">Ctrl+Shift+P</span></button>`;
+  const b=$('#palbtn').getBoundingClientRect(),w=$('#win').getBoundingClientRect();
+  menu.style.left=Math.max(8,Math.min(b.left-w.left,w.width-288))+'px';menu.hidden=false;menu.querySelector('button')?.focus();
+}
+function closeMenu(){menu.hidden=true}
+function openProfile(k){
+  const s=newSession(['~']);
+  s.motd=k==='zsh'?motd():`<div class="motd"><b>${esc(cfg[k+'Name'])}</b> · ${esc(cfg[k+'Cmd'])}<br>Mock-up: only zsh is simulated, so this tab runs zsh.</div>`;
+  cur=sessions.length-1;closeMenu();renderAll();focusKb();
+}
+menu.addEventListener('click',e=>{const p=e.target.closest('[data-prof]');if(p){openProfile(p.dataset.prof);return}const m=e.target.closest('[data-m]');if(!m)return;closeMenu();m.dataset.m==='settings'?openSettings():openPal()});
+menu.addEventListener('keydown',e=>{const bs=[...menu.querySelectorAll('button')],i=bs.indexOf(document.activeElement);if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();bs[(i+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length].focus()}});
+document.addEventListener('mousedown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!e.target.closest('#palbtn'))closeMenu()});
+
+// close window: ContentDialog when several tabs are open
+const dlgw=$('#dlgw');
+function reopenWindow(){sessions=[];draft=null;const s=newSession(['~']);s.motd=motd();cur=0;renderAll();focusKb()}
+function closeWindow(){
+  const n=sessions.length;
+  if(n>1&&cfg.confirmClose){$('#dlgtxt').textContent=`You are about to close ${n} tabs.${isDirty()?' Unsaved settings changes will be lost.':''}`;dlgw.hidden=false;$('#dlgok').focus();return}
+  reopenWindow();
+}
+$('#dlgok').onclick=()=>{dlgw.hidden=true;reopenWindow()};
+$('#dlgno').onclick=()=>{dlgw.hidden=true;focusKb()};
+dlgw.addEventListener('mousedown',e=>{if(e.target===dlgw){dlgw.hidden=true;focusKb()}});
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(!dlgw.hidden){dlgw.hidden=true;focusKb()}else if(!menu.hidden){closeMenu();focusKb()}}
+  else if(e.ctrlKey&&!e.shiftKey&&e.key===','){e.preventDefault();openSettings()}
+  else if(e.ctrlKey&&!e.shiftKey&&e.key.toLowerCase()==='s'&&S().type==='set'){e.preventDefault();saveSettings()}
+  else if(e.ctrlKey&&e.shiftKey&&/^Digit[123]$/.test(e.code)){e.preventDefault();const p=PROFS.filter(([k])=>!cfg[k+'Hidden'])[+e.code.slice(5)-1];if(p)openProfile(p[0])}
+});
+applyCfg();
 
 // opening state: a session already in use
 const s0=newSession();s0.motd=motd();cur=0;
