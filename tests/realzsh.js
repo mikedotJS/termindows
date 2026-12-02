@@ -457,22 +457,31 @@ async function func(browser) {
   return fails;
 }
 
-// ── suite: zsh's own test suite (`make check` in a built zsh source tree), inside termindows ──
-// The summary line must be the same as in the reference run outside termindows (ZSH_SUITE_REF).
-const SUMMARY = /(\d+) successful test scripts?, (\d+) failures?, (\d+) skipped/;
+// ── suite: zsh's own test suite, inside termindows ──
+// tests/zsh-suite.sh runs every Test/*.ztst of a built zsh source tree on its own, under a time
+// limit, and prints one `zsh-suite: <name> <result>` line per script. The same script ran outside
+// termindows first (ZSH_SUITE_REF is its log): every line must match.
+const RESULT = /^zsh-suite: (\S+) (ok|FAIL|skip|TIMEOUT)$/gm;
+const TOTAL = /^zsh-suite: \d+ ok, \d+ failed, \d+ skipped, \d+ timed out$/m;
+const results = text => new Map([...text.matchAll(RESULT)].map(m => [m[1], m[2]]));
 async function suite(browser) {
   const src = process.env.ZSH_SRC, ref = process.env.ZSH_SUITE_REF;
-  if (!src || !ref) throw new Error('suite needs ZSH_SRC (built zsh sources) and ZSH_SUITE_REF (log of make check outside termindows)');
-  const outside = SUMMARY.exec(fs.readFileSync(ref, 'utf8'));
+  if (!src || !ref) throw new Error('suite needs ZSH_SRC (built zsh sources) and ZSH_SUITE_REF (log of tests/zsh-suite.sh outside termindows)');
+  const refText = fs.readFileSync(ref, 'utf8');
+  const outside = results(refText);
   const B = await open(browser, { real: true, env: {}, clock: false });
   const p = B.page;
-  await p.keyboard.type(`${process.env.ZSH_SUITE_SUDO ? 'sudo ' : ''}make -C ${shPath(src)} check; echo suite-exit=$?`);
+  const script = shPath(path.join(__dirname, 'zsh-suite.sh'));
+  await p.keyboard.type(`${process.env.ZSH_SUITE_SUDO ? 'sudo ' : ''}bash ${script} ${shPath(src)}; echo suite-exit=$?`);
   await p.keyboard.press('Enter');
   await sleep(3000);
   const t0 = Date.now();
-  let text = '';
-  while (Date.now() - t0 < 45 * 60 * 1000) {
+  let text = '', seen = 0;
+  while (Date.now() - t0 < 50 * 60 * 1000) {
     text = await p.evaluate(() => document.getElementById('out').innerText);
+    const now = results(text);
+    for (const [k, v] of [...now].slice(seen)) console.log(`  inside: ${k} ${v}${outside.get(k) === v ? '' : `   (outside: ${outside.get(k) || '-'})`}`);
+    seen = now.size;
     if (/suite-exit=\d+/.test(text)) break;
     await sleep(2000);
   }
@@ -481,12 +490,14 @@ async function suite(browser) {
   fs.writeFileSync(path.join(OUT, 'suite-inside.txt'), text);
   await p.screenshot({ path: path.join(OUT, 'suite-inside.png') });
   B.host.kill();
-  const inside = SUMMARY.exec(text);
-  console.log(`outside termindows: ${outside ? outside[0] : '(no summary)'}`);
-  console.log(`inside termindows:  ${inside ? inside[0] : '(no summary)'}`);
-  if (!inside) console.log('last lines inside:\n' + text.split('\n').slice(-30).join('\n'));
-  const same = outside && inside && outside[0] === inside[0];
-  console.log(same ? '\nzsh test suite (make check): same result inside and outside termindows' : '\nzsh test suite: results differ');
+  const inside = results(text);
+  const diff = [...new Set([...outside.keys(), ...inside.keys()])].filter(k => outside.get(k) !== inside.get(k));
+  console.log(`outside termindows: ${(TOTAL.exec(refText) || ['(no summary)'])[0]}`);
+  console.log(`inside termindows:  ${(TOTAL.exec(text) || ['(no summary)'])[0]}`);
+  for (const k of diff) console.log(`  differs: ${k} outside=${outside.get(k) || '-'} inside=${inside.get(k) || '-'}`);
+  if (!inside.size) console.log('last lines inside:\n' + text.split('\n').slice(-30).join('\n'));
+  const same = outside.size > 0 && diff.length === 0;
+  console.log(same ? `\nzsh test suite: same result for all ${outside.size} scripts inside and outside termindows` : '\nzsh test suite: results differ');
   return same ? 0 : 1;
 }
 

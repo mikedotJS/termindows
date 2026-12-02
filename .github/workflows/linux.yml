@@ -45,7 +45,8 @@ jobs:
           CONPTY=1 node tests/terminal.js http://127.0.0.1:8765 tests/out-terminal-conpty
           node tests/realzsh.js http://127.0.0.1:8765 tests/out-realzsh all
 
-      - name: zsh's own test suite (make check), outside and inside termindows
+      - name: zsh's own test suite, outside and inside termindows
+        timeout-minutes: 60
         run: |
           # Ubuntu's zsh sources (5.9 with the distribution's patches, the zsh the runner has).
           sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
@@ -58,11 +59,10 @@ jobs:
           ls -d zsh-5.9-src
           rm -rf zsh-5.9 && mv zsh-5.9-src zsh-5.9
           (cd zsh-5.9 && ./configure -q --enable-pcre --enable-gdbm --with-tcsetpgrp && make -s -j4) > /dev/null
-          # Outside: make check in a plain pseudo-terminal (script), the reference.
-          # As root, so the privileged tests run too (passwordless sudo on the runner).
-          sudo script -qec "make -C zsh-5.9 check" /dev/null > suite-outside.log 2>&1 || true
-          grep -E "successful test script" suite-outside.log
-          # Inside: the same make check typed into termindows (UI + emulator + pty).
+          # Outside: every test script on its own (tests/zsh-suite.sh, 5 min each) in a plain
+          # pseudo-terminal (script), the reference. As root, so the privileged tests run too.
+          sudo script -qec "bash tests/zsh-suite.sh zsh-5.9" /dev/null 2>&1 | tee suite-outside.log
+          # Inside: the same script typed into termindows (UI + emulator + pty).
           (./target/release/termindows-serve . 8765 &) ; sleep 2
           ZSH_SUITE_SUDO=1 ZSH_SRC=$PWD/zsh-5.9 ZSH_SUITE_REF=$PWD/suite-outside.log node tests/realzsh.js http://127.0.0.1:8765 tests/out-realzsh suite
 

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# zsh's own test suite, one script at a time, each under a time limit.
+#   tests/zsh-suite.sh <built zsh source tree>
+# `make check` runs every Test/*.ztst in one go and prints nothing until the end, so one
+# hung script stalls everything silently. Here each script runs as `make check TESTNUM=<name>`
+# under `timeout`, and gets one result line:
+#   zsh-suite: <name> ok|FAIL|skip|TIMEOUT
+# then a summary:
+#   zsh-suite: <n> ok, <n> failed, <n> skipped, <n> timed out
+# tests/realzsh.js (suite mode) runs this same script inside termindows and compares the lines.
+src=${1:?usage: zsh-suite.sh <zsh source tree>}
+limit=${ZSH_TEST_TIMEOUT:-300}
+ok=0 failed=0 skipped=0 timedout=0
+for f in "$src"/Test/*.ztst; do
+  name=$(basename "$f" .ztst)
+  log=$(timeout -k 10 "$limit" make -s -C "$src" check TESTNUM="$name" 2>&1 < /dev/null)
+  code=$?
+  if [ $code -eq 124 ] || [ $code -eq 137 ]; then
+    r=TIMEOUT; timedout=$((timedout + 1))
+  elif printf '%s\n' "$log" | grep -q '^1 successful test script, 0 failures, 0 skipped'; then
+    r=ok; ok=$((ok + 1))
+  elif printf '%s\n' "$log" | grep -q '^0 successful test scripts, 0 failures, 1 skipped'; then
+    r=skip; skipped=$((skipped + 1))
+  else
+    r=FAIL; failed=$((failed + 1))
+    printf '%s\n' "$log" | tail -n 15 | sed 's/^/    /'
+  fi
+  echo "zsh-suite: $name $r"
+done
+echo "zsh-suite: $ok ok, $failed failed, $skipped skipped, $timedout timed out"

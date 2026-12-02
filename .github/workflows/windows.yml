@@ -61,7 +61,8 @@ jobs:
           sleep 2
           node tests/realzsh.js http://127.0.0.1:8765 tests/out-realzsh all
 
-      - name: zsh's own test suite (make check) under MSYS2, outside and inside termindows
+      - name: zsh's own test suite under MSYS2, outside termindows
+        timeout-minutes: 60
         shell: pwsh
         run: |
           C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed gcc make patch autoconf ncurses-devel libiconv-devel util-linux
@@ -69,9 +70,11 @@ jobs:
           # Ubuntu's zsh 5.9 sources and patches. MSYS2's ncurses 6.6 declares boolcodes & co. const,
           # which zsh 5.9's configure test misses: tell it they exist.
           C:\msys64\usr\bin\bash.exe -lc "set -e; curl -fsSLO http://archive.ubuntu.com/ubuntu/pool/main/z/zsh/zsh_5.9.orig.tar.xz; curl -fsSLO http://archive.ubuntu.com/ubuntu/pool/main/z/zsh/zsh_5.9-6ubuntu2.debian.tar.xz; tar xf zsh_5.9.orig.tar.xz; tar xf zsh_5.9-6ubuntu2.debian.tar.xz -C zsh-5.9 --exclude='*.bug-script'; cd zsh-5.9; for p in `$(cat debian/patches/series); do patch -s -p1 < debian/patches/`$p; done; ./Util/preconfig; zsh_cv_have_boolcodes=yes zsh_cv_have_numcodes=yes zsh_cv_have_strcodes=yes zsh_cv_have_boolnames=yes zsh_cv_have_numnames=yes zsh_cv_have_strnames=yes CFLAGS='-O2 -Wno-error=incompatible-pointer-types' ./configure -q --with-tcsetpgrp > /dev/null; make -s -j4 > /dev/null; ls -la Src/zsh.exe"
-          # Outside: make check in a plain MSYS2 pseudo-terminal (script), the reference.
-          C:\msys64\usr\bin\bash.exe -lc "script -qec 'make -C zsh-5.9 check' /dev/null > suite-outside.log 2>&1; grep -E 'successful test script' suite-outside.log"
+          # Outside: every test script on its own, 5 min each, in a plain MSYS2 pseudo-terminal
+          # (script); the reference. Progress is printed as it goes.
+          C:\msys64\usr\bin\bash.exe -lc "script -qec 'bash tests/zsh-suite.sh zsh-5.9' /dev/null 2>&1 | tee suite-outside.log"
       - name: zsh's own test suite inside termindows (ConPTY)
+        timeout-minutes: 60
         shell: bash
         run: |
           ./target/release/termindows-serve.exe . 8765 &
