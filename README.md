@@ -4,7 +4,39 @@ Interactive mock-up of a **zsh terminal for Windows**: a Windows 11 / Windows Te
 
 Grid: every size is a multiple of 4px. Shell rows are 20px (Cascadia Code 14/20) and the chrome uses 12/16. Tab row 40px, tabs 32px, caption buttons 46px, status bar 24px, taskbar 48px. Settings cards follow the WinUI SettingsCard defaults (min height 68px, padding 16px, 20px icon with a 20px gap, 4px between cards).
 
-Open `index.html` in a browser, then type `help`.
+## Built in Rust
+
+The app is written in Rust and compiled to WebAssembly. The page only carries the stylesheet; the window skeleton, the shell, tabs and panes, Claude Code, settings, the paste guard, the setup wizard and every timer-driven motion live in `crates/ui`.
+
+```
+crates/ui      termindows-ui: the app (wasm-bindgen + web-sys), one module per feature
+crates/serve   termindows-serve: tiny std-only static file server
+web/           index.html (head + module loader) and style.css
+reference/     the original HTML/JS mock-up, kept as the pixel reference
+tests/pixel.js pixel + motion parity harness (Playwright)
+```
+
+Build and run (needs the `wasm32-unknown-unknown` target and `wasm-bindgen-cli` matching `Cargo.lock`):
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+./build.sh                                     # → dist/
+cargo run -p termindows-serve --release -- dist 8080   # http://127.0.0.1:8080
+```
+
+### Pixel and motion parity
+
+`tests/pixel.js` plays the same scenarios on `reference/index.html` and on the Rust build, under a frozen clock (`page.clock`) and a seeded `Math.random`, and compares every capture pixel by pixel: the opening window, the Claude Code flow tick by tick (spinner every 120 ms, permission prompts, background pane), zsh editing, every Settings page, the palette, menus and panes, the paste guard (lines sent 350 ms apart), the setup wizard's install steps, CSS transitions frozen mid-flight, light theme and phone width. It also compares the timer schedule (every `setTimeout`/`setInterval`, its delay and the random draw it follows) and the scroll/focus state after each step.
+
+```sh
+cargo run -p termindows-serve --release -- . 8765 &   # serves reference/ and dist/
+node tests/pixel.js                                    # PROBE=1 / TRACE=1 for state and timer traces
+```
+
+## Using it
+
+Open the app, then type `help`.
 
 - `Tab`: complete (menu when there are several matches) · `→`: accept the grey suggestion
 - `↑` / `↓`: history · `Ctrl+L`: clear · `Ctrl+C`: cancel the line

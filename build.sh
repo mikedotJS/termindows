@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Builds the termindows web app (Rust → WebAssembly) into dist/.
+set -euo pipefail
+cd "$(dirname "$0")"
+cargo build -p termindows-ui --target wasm32-unknown-unknown --release
+rm -rf dist && mkdir -p dist
+wasm-bindgen --target web --no-typescript --out-dir dist/pkg target/wasm32-unknown-unknown/release/termindows_ui.wasm
+cp web/index.html web/style.css dist/
+echo "dist/ ready: cargo run -p termindows-serve --release -- dist 8080"
