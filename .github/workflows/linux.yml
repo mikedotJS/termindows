@@ -55,7 +55,7 @@ jobs:
           mv zsh-5.9* zsh-5.9-src 2>/dev/null || true
           ls -d zsh-5.9-src
           rm -rf zsh-5.9 && mv zsh-5.9-src zsh-5.9
-          (cd zsh-5.9 && ./configure -q --disable-pcre --disable-cap --disable-gdbm && make -s -j4) > /dev/null
+          (cd zsh-5.9 && ./configure -q --disable-pcre --disable-cap --disable-gdbm --with-tcsetpgrp && make -s -j4) > /dev/null
           # Outside: make check in a plain pseudo-terminal (script), the reference.
           script -qec "make -C zsh-5.9 check" /dev/null > suite-outside.log 2>&1 || true
           grep -E "successful test script" suite-outside.log
