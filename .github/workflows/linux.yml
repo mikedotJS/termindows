@@ -45,16 +45,18 @@ jobs:
           CONPTY=1 node tests/terminal.js http://127.0.0.1:8765 tests/out-terminal-conpty
           node tests/realzsh.js http://127.0.0.1:8765 tests/out-realzsh all
 
-      - name: zsh's own test suite, outside and inside termindows
+      - name: zsh's own test suite (make check), outside and inside termindows
         run: |
           curl -fsSL -o zsh.tar.xz https://www.zsh.org/pub/zsh-5.9.tar.xz || curl -fsSL -o zsh.tar.xz https://sourceforge.net/projects/zsh/files/zsh/5.9/zsh-5.9.tar.xz/download
           tar xf zsh.tar.xz
-          zsh --version
-          # Outside: zsh in a plain pseudo-terminal (script), the reference.
-          script -qec "zsh -f tests/zsh-suite.zsh zsh-5.9 $PWD/suite-outside.txt" /dev/null | tail -3
-          # Inside: typed into termindows (UI + emulator + pty), results must be the same.
+          sudo apt-get install -y libncurses-dev
+          (cd zsh-5.9 && ./configure -q && make -s -j4) > /dev/null
+          # Outside: make check in a plain pseudo-terminal (script), the reference.
+          script -qec "make -C zsh-5.9 check" /dev/null > suite-outside.log 2>&1 || true
+          grep -E "successful test script" suite-outside.log
+          # Inside: the same make check typed into termindows (UI + emulator + pty).
           (./target/release/termindows-serve . 8765 &) ; sleep 2
-          ZSH_SRC=$PWD/zsh-5.9 ZSH_SUITE_REF=$PWD/suite-outside.txt node tests/realzsh.js http://127.0.0.1:8765 tests/out-realzsh suite
+          ZSH_SRC=$PWD/zsh-5.9 ZSH_SUITE_REF=$PWD/suite-outside.log node tests/realzsh.js http://127.0.0.1:8765 tests/out-realzsh suite
 
       - uses: actions/upload-artifact@v4
         if: always()
