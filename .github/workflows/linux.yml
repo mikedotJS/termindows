@@ -47,10 +47,15 @@ jobs:
 
       - name: zsh's own test suite (make check), outside and inside termindows
         run: |
-          curl -fsSL -o zsh.tar.xz https://www.zsh.org/pub/zsh-5.9.tar.xz || curl -fsSL -o zsh.tar.xz https://sourceforge.net/projects/zsh/files/zsh/5.9/zsh-5.9.tar.xz/download
-          tar xf zsh.tar.xz
-          sudo apt-get install -y libncurses-dev
-          (cd zsh-5.9 && ./configure -q && make -s -j4) > /dev/null
+          # Ubuntu's zsh sources (5.9 with the distribution's patches, the zsh the runner has).
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libncurses-dev dpkg-dev
+          apt-get source -qq zsh
+          mv zsh-5.9* zsh-5.9-src 2>/dev/null || true
+          ls -d zsh-5.9-src
+          rm -rf zsh-5.9 && mv zsh-5.9-src zsh-5.9
+          (cd zsh-5.9 && ./configure -q --disable-pcre --disable-cap --disable-gdbm && make -s -j4) > /dev/null
           # Outside: make check in a plain pseudo-terminal (script), the reference.
           script -qec "make -C zsh-5.9 check" /dev/null > suite-outside.log 2>&1 || true
           grep -E "successful test script" suite-outside.log
