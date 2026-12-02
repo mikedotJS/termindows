@@ -91,7 +91,7 @@ function gitEnv(cwd, extra, ...args) {
 
 /** Starts termindows-host and bridges a page's IPC to it. */
 async function bridge(page, env, rewriteMs) {
-  const full = { ...process.env, ...env };
+  const full = { ...process.env, TERMINDOWS_CONFIG_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'tw-cfg-')), ...env };
   for (const k of Object.keys(full)) if (full[k] === null) delete full[k];
   const host = spawn(HOST, [], { stdio: ['pipe', 'pipe', 'inherit'], env: full });
   let buf = '';
@@ -295,6 +295,8 @@ async function func(browser) {
     env.ZDOTDIR = rc;
   }
   env.TERMINDOWS_PTY_LOG = path.join(OUT, 'func-pty.log');
+  const cfgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-cfg-'));
+  env.TERMINDOWS_CONFIG_DIR = cfgDir;
   const B = await open(browser, { real: true, env, clock: false });
   const p = B.page;
   await p.click('#term').catch(() => {});
@@ -447,6 +449,21 @@ async function func(browser) {
     await ok('a line typed before the shell is ready runs in zsh', /typed-early \d/.test(txt), txt.slice(-200));
     E.host.kill();
     await E.ctx.close();
+  }
+  // settings.json is a real file: written at start, and an edit to it applies at once.
+  {
+    const file = path.join(cfgDir, 'settings.json');
+    const before = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+    await ok('settings.json written at start', before && before.fontSize === 14 && typeof before.zshCmd === 'string', JSON.stringify(before).slice(0, 200));
+    const theme0 = await p.evaluate(() => document.documentElement.getAttribute('data-tt'));
+    const want = theme0 === 'light' ? 'dark' : 'light';
+    fs.writeFileSync(file, JSON.stringify({ ...before, theme: want, statusBar: false }, null, 2));
+    let tt = '';
+    for (const t0 = Date.now(); Date.now() - t0 < 8000; await sleep(200)) { tt = await p.evaluate(() => document.documentElement.getAttribute('data-tt') + (document.documentElement.classList.contains('nostatus') ? '+nostatus' : '')); if (tt === want + '+nostatus') break; }
+    await ok('editing settings.json applies at once (theme, status bar)', tt === want + '+nostatus', tt);
+    fs.writeFileSync(file, JSON.stringify(before, null, 2));
+    for (const t0 = Date.now(); Date.now() - t0 < 8000; await sleep(200)) if ((await p.evaluate(() => document.documentElement.getAttribute('data-tt'))) === theme0) break;
+    await sleep(1500);
   }
   // Profiles run their own command in their own folder: Command Prompt is the real cmd.exe on
   // Windows; elsewhere, where there is no cmd.exe, the tab says so and runs zsh.

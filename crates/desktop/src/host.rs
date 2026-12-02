@@ -2,7 +2,7 @@
 //! UI and answering with JSON messages for it. The desktop app routes them through the WebView's
 //! IPC; `termindows-host` (src/bin) speaks the same protocol over stdin/stdout, for tests.
 
-use crate::{pty, shell};
+use crate::{config, pty, shell};
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -39,8 +39,34 @@ pub fn on_message(body: &str, out: &Sender) {
                     "integrated": sh.kind != shell::Kind::Other,
                     "cmds": shell::commands(sh),
                     "skipSetup": std::env::var_os("TERMINDOWS_SKIP_SETUP").is_some(),
+                    "settingsPath": config::path().display().to_string(),
+                    "settings": config::read().ok().flatten(),
+                    "settingsError": config::read().err(),
                 }),
             );
+            // Edits made to settings.json outside the app reach the page.
+            static WATCH: std::sync::Once = std::sync::Once::new();
+            let o = proxy.clone();
+            WATCH.call_once(move || config::watch(move |m| o(m)));
+        }
+        Some("cfg-save") => {
+            if let Err(e) = config::write(&msg["settings"]) {
+                send(proxy, json!({ "t": "cfg-file", "error": format!("cannot write {}: {e}", config::path().display()) }));
+            }
+        }
+        Some("open-path") => {
+            // Opens a file (settings.json) with the program the system associates with it.
+            if let Some(p) = msg["path"].as_str() {
+                #[cfg(windows)]
+                {
+                    use std::os::windows::process::CommandExt;
+                    let _ = std::process::Command::new("cmd.exe").creation_flags(0x0800_0000).raw_arg(format!("/C start \"\" \"{p}\"")).spawn();
+                }
+                #[cfg(not(windows))]
+                {
+                    let _ = std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }).arg(p).spawn();
+                }
+            }
         }
         Some("open") => {
             let rows = msg["rows"].as_u64().unwrap_or(24) as u16;

@@ -198,8 +198,9 @@ impl App {
             dom::set_html(
                 &status,
                 &format!(
-                    r#"<span>{} Settings</span><span class="hide-m">%LOCALAPPDATA%\Termindows\settings.json</span>{}<span class="sp"></span>{tail}"#,
+                    r#"<span>{} Settings</span><span class="hide-m">{}</span>{}<span class="sp"></span>{tail}"#,
                     gear(),
+                    esc(self.real.as_ref().map(|r| r.settings_path.as_str()).filter(|p| !p.is_empty()).unwrap_or("%LOCALAPPDATA%\\Termindows\\settings.json")),
                     if d { r#"<span style="color:var(--peach)">● unsaved</span>"# } else { "" }
                 ),
             );

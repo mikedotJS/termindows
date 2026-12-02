@@ -2,6 +2,8 @@
 //! messages on stdin, one per line, and writes the host's answers on stdout, one per line, so a
 //! test can run the real UI (in a browser) against real shells on real pseudo-terminals.
 
+#[path = "../config.rs"]
+mod config;
 #[path = "../host.rs"]
 mod host;
 #[path = "../pty.rs"]

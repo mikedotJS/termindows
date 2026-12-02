@@ -397,6 +397,10 @@ pub fn wire() {
                 if dom::data(&b, "sact").as_deref() == Some("save") { a.save_settings() } else { a.discard_settings() }
                 return;
             }
+            if let Some(oj) = closest(&t, "[data-openjson]") {
+                dom::ipc(&serde_json::json!({ "t": "open-path", "path": dom::data(&oj, "openjson").unwrap_or_default() }).to_string());
+                return;
+            }
             if let Some(cj) = closest(&t, "[data-copyjson]") {
                 let json = dom::q_in(&id("set"), ".json").map(|j| j.inner_text()).unwrap_or_default();
                 let txt = json.strip_prefix("Copy").unwrap_or(&json).to_string();

@@ -143,6 +143,15 @@ pub fn real_known(c: &str) -> Option<bool> {
 }
 
 /// The welcome line once the real shell is known (replaces the simulated "Last login").
+/// Desktop app: writes the settings to settings.json (the host does; nothing in the browser).
+pub fn save_settings_file(json: &str) {
+    if dom::is_app() {
+        if let Ok(v) = serde_json::from_str::<Value>(json) {
+            send(json!({ "t": "cfg-save", "settings": v }));
+        }
+    }
+}
+
 pub fn real_motd() -> Option<String> {
     MOTD.with(|m| m.borrow().clone())
 }
@@ -579,6 +588,22 @@ impl App {
                     s.hist.extend(typed);
                 }
             }
+            Some("cfg-file") => {
+                // settings.json changed on disk (an editor): it is the settings now.
+                if let Some(e) = m["error"].as_str() {
+                    self.toast(e);
+                    return;
+                }
+                let dirty = self.is_dirty();
+                self.cfg = crate::cfg::Cfg::from_value(&m["settings"]);
+                dom::storage_set(crate::cfg::KEY, &self.cfg.to_json());
+                if self.draft.is_some() && !dirty {
+                    self.draft = Some(self.cfg.clone());
+                }
+                self.apply_cfg();
+                self.render_all();
+                self.toast("Settings reloaded from settings.json");
+            }
             Some("opened") => {
                 let integrated = m["integrated"].as_bool().unwrap_or(false);
                 let Some(s) = self.sessions.get_mut(&sid) else { return };
@@ -853,7 +878,19 @@ impl App {
             home: m["home"].as_str().unwrap_or("").to_string(),
             home_disp: vec!["~".to_string()],
             integrated: m["integrated"].as_bool().unwrap_or(false),
+            settings_path: m["settingsPath"].as_str().unwrap_or("").to_string(),
         };
+        // settings.json is the settings; the first time, it starts from what the app had.
+        let mut cfg_err = None;
+        match (&m["settings"], m["settingsError"].as_str()) {
+            (v @ Value::Object(_), _) => {
+                self.cfg = crate::cfg::Cfg::from_value(v);
+                dom::storage_set(crate::cfg::KEY, &self.cfg.to_json());
+                self.apply_cfg();
+            }
+            (_, Some(e)) => cfg_err = Some(e.to_string()),
+            _ => save_settings_file(&self.cfg.to_json()),
+        }
         let motd = format!(
             r#"<div class="motd">{} · {}<br><b>{}</b> · <b>Ctrl+Shift+P</b> for the palette</div>"#,
             esc(&dom::date_time(&dom::date_at(dom::now()))),
@@ -883,6 +920,9 @@ impl App {
         if !self.tabs.is_empty() {
             self.render_all();
             self.focus_kb();
+        }
+        if let Some(e) = cfg_err {
+            self.toast(&e);
         }
     }
 }

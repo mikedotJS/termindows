@@ -193,6 +193,17 @@ impl App {
     }
     fn json_html(&self) -> String {
         use serde_json::json;
+        if let Some(r) = &self.real {
+            // Desktop app: the file itself, as saved (Ctrl+S writes it; edits to it apply at once).
+            let v: serde_json::Value = serde_json::from_str(&self.cfg.to_json()).unwrap_or_default();
+            let sorted: std::collections::BTreeMap<String, serde_json::Value> = v.as_object().map(|m| m.clone().into_iter().collect()).unwrap_or_default();
+            let pretty = serde_json::to_string_pretty(&sorted).unwrap_or_default();
+            return format!(
+                r#"<div class="json"><button class="btn" data-openjson="{}">Open in editor</button>{}</div>"#,
+                esc(&r.settings_path),
+                highlight_json(&esc(&pretty))
+            );
+        }
         let d = self.d();
         let g = |k: &str| match k {
             "zsh" => "{9e1c2b4a-7f3d-4c1e-9a2b-6d5e4f3c2b1a}",

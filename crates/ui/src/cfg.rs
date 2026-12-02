@@ -81,25 +81,31 @@ impl Cfg {
         }
         serde_json::Value::Object(m).to_string()
     }
-    /// `Object.assign(cfg, JSON.parse(localStorage...))`
-    pub fn load() -> Cfg {
+    /// The defaults, overridden by the keys of a JSON object (settings.json, or the browser copy).
+    pub fn from_value(v: &serde_json::Value) -> Cfg {
         let mut c = defaults();
-        if let Some(raw) = dom::storage_get(KEY) {
-            if let Ok(serde_json::Value::Object(m)) = serde_json::from_str::<serde_json::Value>(&raw) {
-                for (k, v) in m {
-                    let val = match v {
-                        serde_json::Value::Bool(b) => Val::B(b),
-                        serde_json::Value::Number(n) => Val::N(n.as_f64().unwrap_or(0.0)),
-                        serde_json::Value::String(s) => Val::S(s),
-                        _ => continue,
-                    };
-                    c.set(&k, val);
-                }
+        if let serde_json::Value::Object(m) = v {
+            for (k, v) in m {
+                // Only known keys, with the type each one has.
+                let val = match (c.get(k), v) {
+                    (Some(Val::B(_)), serde_json::Value::Bool(b)) => Val::B(*b),
+                    (Some(Val::N(_)), serde_json::Value::Number(n)) => Val::N(n.as_f64().unwrap_or(0.0)),
+                    (Some(Val::S(_)), serde_json::Value::String(s)) => Val::S(s.clone()),
+                    _ => continue,
+                };
+                c.set(k, val);
             }
         }
         c
     }
+    /// `Object.assign(cfg, JSON.parse(localStorage...))`
+    pub fn load() -> Cfg {
+        let v = dom::storage_get(KEY).and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok()).unwrap_or(serde_json::Value::Null);
+        Cfg::from_value(&v)
+    }
+    /// Keeps the settings: in the browser, and in the desktop app in settings.json too.
     pub fn save(&self) {
         dom::storage_set(KEY, &self.to_json());
+        crate::host::save_settings_file(&self.to_json());
     }
 }

@@ -7,6 +7,7 @@
 
 #![windows_subsystem = "windows"]
 
+mod config;
 mod host;
 mod pty;
 mod shell;

@@ -35,6 +35,8 @@ pub struct Real {
     pub home_disp: Vec<String>,
     /// The shell marks its commands (zsh/bash integration); without it panes show a plain screen.
     pub integrated: bool,
+    /// Where settings.json is.
+    pub settings_path: String,
 }
 
 pub struct Comp {
