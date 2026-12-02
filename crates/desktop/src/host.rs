@@ -24,6 +24,10 @@ pub fn on_message(body: &str, out: &Sender) {
     let sid = msg["sid"].as_u64().unwrap_or(0);
     match msg["t"].as_str() {
         Some("init") => {
+            // Tests: a host that is slow to answer (as on Windows, where PATH is long).
+            if let Some(ms) = std::env::var("TERMINDOWS_INIT_DELAY_MS").ok().and_then(|v| v.parse::<u64>().ok()) {
+                std::thread::sleep(std::time::Duration::from_millis(ms));
+            }
             let home = shell::home();
             send(
                 proxy,

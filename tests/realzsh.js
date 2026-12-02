@@ -122,7 +122,7 @@ async function bridge(page, env, rewriteMs) {
   return host;
 }
 
-async function open(browser, { real, env, rewriteMs, clock = true }) {
+async function open(browser, { real, env, rewriteMs, clock = true, early = false }) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, colorScheme: 'dark', timezoneId: 'Europe/Paris', locale: 'en-GB' });
   const page = await ctx.newPage();
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, async (route) => {
@@ -138,9 +138,14 @@ async function open(browser, { real, env, rewriteMs, clock = true }) {
   await page.goto(BASE + '/dist/index.html');
   await page.waitForFunction(() => document.querySelector('#tabs .tab'), null, { timeout: 20000 });
   await page.evaluate(() => document.fonts.ready);
-  if (real) {
+  if (real && !early) {
     // Same window chrome as page A (the `app` class only makes the window frameless).
     await page.evaluate(() => { document.documentElement.classList.remove('app'); for (const a of document.getAnimations()) { try { a.finish(); } catch (_) {} } });
+    // The host answers `init` once it has looked through PATH (seconds on Windows): wait for the
+    // real shell, not just for the page's first prompt.
+    for (const t0 = Date.now(); Date.now() - t0 < 60000; await sleep(200)) {
+      if (!(await page.evaluate(() => document.getElementById('out').innerText.includes('starting shell')))) break;
+    }
     await waitPrompt(page);
   }
   if (clock) await page.clock.runFor(50);
@@ -428,6 +433,19 @@ async function func(browser) {
     await ok(`${py} REPL`, /^42$/m.test(b.text), b.text);
   } else console.log('- python: not installed here, skipped');
   if (WIN) await expect('cmd.exe //c ver', /Microsoft Windows/);
+  // A line typed before the shell is ready goes to the shell, not to the mock-up's simulation.
+  {
+    const E = await open(browser, { real: true, env: { ...env, TERMINDOWS_INIT_DELAY_MS: '3000' }, clock: false, early: true });
+    await E.page.click('#term').catch(() => {});
+    await E.page.keyboard.type('echo typed-early $ZSH_VERSION'); await E.page.keyboard.press('Enter');
+    for (const t0 = Date.now(); Date.now() - t0 < 30000; await sleep(300)) {
+      if (/typed-early \d/.test(await E.page.evaluate(() => document.getElementById('out').innerText))) break;
+    }
+    const txt = await E.page.evaluate(() => document.getElementById('out').innerText);
+    await ok('a line typed before the shell is ready runs in zsh', /typed-early \d/.test(txt), txt.slice(-200));
+    E.host.kill();
+    await E.ctx.close();
+  }
   // termindows' own commands still work.
   await run('clear');
   await ok('clear empties the pane', await p.evaluate(() => document.querySelectorAll('#out .blk').length === 0));

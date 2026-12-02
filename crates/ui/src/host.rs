@@ -125,6 +125,8 @@ impl TermState {
 }
 
 thread_local! {
+    /// Lines typed in the desktop app before the host answered `init`.
+    static EARLY: std::cell::RefCell<Vec<(u32, String)>> = const { std::cell::RefCell::new(Vec::new()) };
     static MOTD: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
     static CMDS: std::cell::RefCell<Option<HashSet<String>>> = const { std::cell::RefCell::new(None) };
 }
@@ -452,6 +454,15 @@ impl App {
     /// Runs `line` in the pane's real shell. Returns false when the simulation should handle it.
     pub fn real_exec(&mut self, id: u32, line: &str, snap_cwd: &[String], snap_branch: Option<String>) -> bool {
         if self.term(id).is_none() {
+            // Desktop app, shell not started yet: the line waits for it (never the simulation).
+            if dom::is_app() && self.real.is_none() && self.sess(id).cc.is_none() {
+                let t = crate::util::trim(line);
+                let first = t.split_whitespace().next().unwrap_or("");
+                if !t.is_empty() && !UI_BUILTINS.contains(&first) {
+                    EARLY.with(|e| e.borrow_mut().push((id, line.to_string())));
+                    return true;
+                }
+            }
             return false;
         }
         let t = crate::util::trim(line);
@@ -833,6 +844,11 @@ impl App {
             s.motd = motd.clone();
             s.cwd = vec!["~".to_string()];
             self.open_term(sid, None);
+        }
+        for (sid, line) in EARLY.with(|e| std::mem::take(&mut *e.borrow_mut())) {
+            if let Some(t) = self.term_mut(sid) {
+                t.queue.push_back(line);
+            }
         }
         if !self.tabs.is_empty() {
             self.render_all();
