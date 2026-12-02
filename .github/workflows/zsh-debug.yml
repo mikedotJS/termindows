@@ -1,0 +1,42 @@
+# Temporary: why zsh's test harness (ztst.zsh) hangs under MSYS2. Reuses the zsh build of a
+# windows run and tries one trivial script in a few setups, each with a short time limit.
+name: zsh-debug
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/zsh-debug.yml"]
+  workflow_dispatch:
+
+jobs:
+  debug:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      MSYS: winsymlinks:nativestrict
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: zsh-build
+          run-id: 46872920847
+          github-token: ${{ github.token }}
+      - name: Experiments
+        shell: pwsh
+        run: |
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh make diffutils util-linux procps-ng > $null
+          $env:MSYSTEM = 'MSYS'; $env:CHERE_INVOKING = '1'
+          @'
+          set -x
+          tar -xf zsh-build.tar
+          cd zsh-5.9/Test
+          export ZTST_srcdir=. ZTST_exe=../Src/zsh ZTST_verbose=2
+          run() { echo "=== $1"; shift; s=$(date +%s); timeout -k 5 40 "$@" > out.txt 2>&1; c=$?; echo "exit=$c after $(( $(date +%s) - s ))s"; tail -n 25 out.txt; ps -ef | grep -E 'zsh|sleep|cat' | grep -v grep | head; pkill -KILL -f 'Src/zsh'; }
+          run "E1 built zsh, ztst, no pty" ../Src/zsh +Z -f ./ztst.zsh ./B08shift.ztst
+          run "E2 built zsh, trivial fork/wait" ../Src/zsh -fc 'x=$(echo sub); echo $x; (exit 3); echo st=$?; sleep 0.2 & wait; echo waited'
+          run "E3 built zsh, subshell with redirection" ../Src/zsh -fc '( print hi ) > o.txt 2>&1; cat o.txt; exec 8>&1; print -u8 fd8'
+          run "E4 MSYS2 zsh, ztst" /usr/bin/zsh +Z -f ./ztst.zsh ./B08shift.ztst
+          run "E5 built zsh, ztst, in script pty" script -qec "../Src/zsh +Z -f ./ztst.zsh ./B08shift.ztst" /dev/null
+          ZTST_exe=/usr/bin/zsh run "E6 MSYS2 zsh as ZTST_exe, built zsh runs ztst" ../Src/zsh +Z -f ./ztst.zsh ./B08shift.ztst
+          ../Src/zsh -fc 'print $ZSH_VERSION; zmodload' 2>&1 | head
+          '@ | Set-Content -Path exp.sh
+          C:\msys64\usr\bin\bash.exe -l exp.sh
