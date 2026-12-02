@@ -48,7 +48,7 @@ jobs:
       - name: Install zsh and vim in MSYS2, with a .zshrc
         shell: pwsh
         run: |
-          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh vim nano less procps-ng util-linux
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh vim nano less procps-ng util-linux man-db
           $home2 = "C:\msys64\home\$env:USERNAME"
           New-Item -ItemType Directory -Force -Path $home2 | Out-Null
           Set-Content -NoNewline -Path "$home2\.zshrc" -Value "export TW_RC_LOADED=yes`nalias ll='ls -la --color=always'`ngreet() { echo `"hello from .zshrc, `$1`" }`nHISTFILE=~/.zsh_history`nSAVEHIST=1000`nHISTSIZE=1000`nsetopt inc_append_history`n"
