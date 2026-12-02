@@ -109,7 +109,12 @@ impl TermState {
         // The shell's own prompt is empty, so the line editor's cursor marks where the output ends:
         // the lines above it, and the start of its own line when output ended without a newline.
         let sc = self.vt.primary();
-        let from = if d.from == self.start { self.skip_echo(d.from) } else { d.from };
+        // A redraw from the top can also arrive after the end mark (ConPTY).
+        let from = match sc.cleared() {
+            Some(c) if c < d.from => c,
+            _ if d.from == self.start => self.skip_echo(d.from),
+            _ => d.from,
+        };
         let (row, col) = (sc.cursor_abs(), sc.cursor().1);
         if col == 0 {
             lines_html(sc, from, row, None, None)
@@ -436,6 +441,8 @@ impl App {
             let Some(t) = self.term_mut(sid) else { continue };
             if t.size != size {
                 t.size = size;
+                // The shell may repaint its whole screen after a resize: the last block is final.
+                t.done = None;
                 t.vt.resize(size.0, size.1);
                 send(json!({ "t": "resize", "sid": sid, "rows": size.0, "cols": size.1 }));
             }
