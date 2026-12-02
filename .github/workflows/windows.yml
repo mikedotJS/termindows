@@ -1,7 +1,7 @@
 # Windows: builds termindows natively, runs the pixel harness and the real-zsh checks (MSYS2 zsh
 # under ConPTY), launches the desktop app (WebView2) and keeps screenshots; then zsh's own test
-# suite, outside and inside termindows, split over parallel jobs (process creation under MSYS2 is
-# slow: the whole suite twice in one job takes hours).
+# suite (the Test/ scripts of MSYS2's zsh, run against that zsh), outside and inside termindows,
+# split over parallel jobs: process creation under MSYS2 is slow.
 name: windows
 
 on:
@@ -42,25 +42,6 @@ jobs:
         with:
           name: win-build
           path: win-build.tar
-          retention-days: 3
-
-  zsh-build:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - name: Build zsh 5.9 (Ubuntu's sources and patches) under MSYS2
-        shell: pwsh
-        run: |
-          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed gcc make patch autoconf ncurses-devel libiconv-devel
-          $env:MSYSTEM = 'MSYS'; $env:CHERE_INVOKING = '1'
-          # MSYS2's ncurses 6.6 declares boolcodes & co. const, which zsh 5.9's configure test
-          # misses: tell it they exist.
-          C:\msys64\usr\bin\bash.exe -lc "set -e; curl -fsSLO http://archive.ubuntu.com/ubuntu/pool/main/z/zsh/zsh_5.9.orig.tar.xz; curl -fsSLO http://archive.ubuntu.com/ubuntu/pool/main/z/zsh/zsh_5.9-6ubuntu2.debian.tar.xz; tar xf zsh_5.9.orig.tar.xz; tar xf zsh_5.9-6ubuntu2.debian.tar.xz -C zsh-5.9 --exclude='*.bug-script'; cd zsh-5.9; for p in `$(cat debian/patches/series); do patch -s -p1 < debian/patches/`$p; done; ./Util/preconfig; zsh_cv_have_boolcodes=yes zsh_cv_have_numcodes=yes zsh_cv_have_strcodes=yes zsh_cv_have_boolnames=yes zsh_cv_have_numnames=yes zsh_cv_have_strnames=yes CFLAGS='-O2 -Wno-error=incompatible-pointer-types' ./configure -q --with-tcsetpgrp > /dev/null; make -s -j4 > /dev/null; ls -la Src/zsh.exe; cd ..; tar -cf zsh-build.tar zsh-5.9"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: zsh-build
-          path: zsh-build.tar
           retention-days: 3
 
   windows:
@@ -122,10 +103,12 @@ jobs:
           if-no-files-found: ignore
 
   zsh-suite:
-    needs: [build, zsh-build]
+    needs: build
     runs-on: windows-latest
     timeout-minutes: 60
     env:
+      # The Test/ scripts of the zsh termindows runs on Windows (MSYS2's), against that zsh.
+      ZSH_SUITE_EXE: /usr/bin/zsh
       ZSH_TEST_TIMEOUT: "150"
       # Real symlinks (the runner is an administrator): MSYS2's default copies the target, so
       # `ln -s` to a file that does not exist yet fails, which B13whence relies on.
@@ -139,15 +122,15 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          pattern: "*-build"
-          merge-multiple: true
+          name: win-build
 
-      - name: Unpack the builds, MSYS2 packages
+      - name: Unpack the build; MSYS2's zsh and the test scripts of its exact sources
         shell: pwsh
         run: |
-          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh vim less procps-ng util-linux make gcc ncurses-devel libiconv-devel diffutils
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh vim less procps-ng util-linux diffutils zstd
           $env:MSYSTEM = 'MSYS'; $env:CHERE_INVOKING = '1'
-          C:\msys64\usr\bin\bash.exe -lc "tar -xf win-build.tar && tar -xf zsh-build.tar && ls -la target/release/termindows-host.exe zsh-5.9/Src/zsh.exe"
+          # MSYS2's source package for the installed zsh: upstream tarball + MSYS2's patches.
+          C:\msys64\usr\bin\bash.exe -lc "set -e; tar -xf win-build.tar; v=`$(pacman -Q zsh | cut -d' ' -f2); u=`${v%-*}; zsh --version; curl -fsSLO https://repo.msys2.org/msys/sources/zsh-`$v.src.tar.zst; mkdir srcpkg; tar -xf zsh-`$v.src.tar.zst -C srcpkg; tar -xf srcpkg/zsh/zsh-`$u.tar.xz; mv zsh-`$u zsh-src; cd zsh-src; patch -s -p0 -i ../srcpkg/zsh/Makefile.in.patch; for p in add-pwd-W-option msysize zsh-5.0.6-1 msys-symlink-hack fix-no-mmap-fallback; do patch -s -p1 -i ../srcpkg/zsh/`$p.patch; done; ls Test/*.ztst | wc -l"
           $home2 = "C:\msys64\home\$env:USERNAME"
           New-Item -ItemType Directory -Force -Path $home2 | Out-Null
           Set-Content -NoNewline -Path "$home2\.zshrc" -Value "export TW_RC_LOADED=yes`n"
@@ -156,7 +139,7 @@ jobs:
         shell: pwsh
         run: |
           $env:MSYSTEM = 'MSYS'; $env:CHERE_INVOKING = '1'
-          C:\msys64\usr\bin\bash.exe -lc "script -qec 'bash tests/zsh-suite.sh zsh-5.9 ${{ matrix.shard }}/10' /dev/null 2>&1 | tee suite-outside.log"
+          C:\msys64\usr\bin\bash.exe -lc "script -qec 'bash tests/zsh-suite.sh zsh-src ${{ matrix.shard }}/10' /dev/null 2>&1 | tee suite-outside.log"
 
       - name: zsh's test suite, part ${{ matrix.shard }} of 10, inside termindows (ConPTY)
         shell: bash
@@ -165,7 +148,7 @@ jobs:
           npx playwright install chromium
           ./target/release/termindows-serve.exe . 8765 &
           sleep 2
-          ZSH_SUITE_SHARD=${{ matrix.shard }}/10 ZSH_SRC=$PWD/zsh-5.9 ZSH_SUITE_REF=$PWD/suite-outside.log node tests/realzsh.js http://127.0.0.1:8765 tests/out-realzsh suite
+          ZSH_SUITE_SHARD=${{ matrix.shard }}/10 ZSH_SRC=$PWD/zsh-src ZSH_SUITE_REF=$PWD/suite-outside.log node tests/realzsh.js http://127.0.0.1:8765 tests/out-realzsh suite
 
       - uses: actions/upload-artifact@v4
         if: always()
