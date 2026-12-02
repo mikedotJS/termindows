@@ -1,4 +1,5 @@
-//! Auto-update (Windows). A few seconds after start, the app asks GitHub for the latest release
+//! Auto-update (Windows). A few seconds after start, and every 30 minutes after that, the app asks
+//! GitHub for the latest release
 //! of termindows; when it is newer than this build, it downloads that release's installer in the
 //! background and tells the page, which offers "Restart to update". Restarting runs the installer
 //! silently (`/S /RUN`: it relaunches the app when done) and closes the app.
@@ -56,28 +57,41 @@ pub fn start(notify: impl Fn(String) + Send + 'static) {
         return;
     }
     std::thread::spawn(move || {
+        // A few seconds after start, then every 30 minutes while the app stays open.
         std::thread::sleep(std::time::Duration::from_secs(5));
-        let url = std::env::var("TERMINDOWS_UPDATE_URL").unwrap_or_else(|_| LATEST.to_string());
-        let Ok(out) = curl().arg(&url).output() else { return };
-        if !out.status.success() {
-            return;
+        loop {
+            if check(&notify) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_secs(30 * 60));
         }
-        let Ok(rel) = serde_json::from_slice::<Value>(&out.stdout) else { return };
-        let tag = rel["tag_name"].as_str().unwrap_or("");
-        if !newer(tag, env!("CARGO_PKG_VERSION")) {
-            return;
-        }
-        let Some(dl) = rel["assets"].as_array().and_then(|a| a.iter().find(|x| x["name"] == ASSET)).and_then(|x| x["browser_download_url"].as_str()) else { return };
-        let version = tag.trim_start_matches('v').to_string();
-        let file = std::env::temp_dir().join(format!("termindows-setup-{version}.exe"));
-        let ok = curl().arg("-o").arg(&file).arg(dl).status().map(|s| s.success()).unwrap_or(false);
-        if !ok || std::fs::metadata(&file).map(|m| m.len() < 100_000).unwrap_or(true) {
-            let _ = std::fs::remove_file(&file);
-            return;
-        }
-        *READY.lock().unwrap() = Some(file);
-        notify(json!({ "t": "update", "version": version }).to_string());
     });
+}
+
+/// One look at the latest release; true once an update is downloaded and announced.
+#[cfg(windows)]
+fn check(notify: &impl Fn(String)) -> bool {
+    let url = std::env::var("TERMINDOWS_UPDATE_URL").unwrap_or_else(|_| LATEST.to_string());
+    let Ok(out) = curl().arg(&url).output() else { return false };
+    if !out.status.success() {
+        return false;
+    }
+    let Ok(rel) = serde_json::from_slice::<Value>(&out.stdout) else { return false };
+    let tag = rel["tag_name"].as_str().unwrap_or("");
+    if !newer(tag, env!("CARGO_PKG_VERSION")) {
+        return false;
+    }
+    let Some(dl) = rel["assets"].as_array().and_then(|a| a.iter().find(|x| x["name"] == ASSET)).and_then(|x| x["browser_download_url"].as_str()) else { return false };
+    let version = tag.trim_start_matches('v').to_string();
+    let file = std::env::temp_dir().join(format!("termindows-setup-{version}.exe"));
+    let ok = curl().arg("-o").arg(&file).arg(dl).status().map(|s| s.success()).unwrap_or(false);
+    if !ok || std::fs::metadata(&file).map(|m| m.len() < 100_000).unwrap_or(true) {
+        let _ = std::fs::remove_file(&file);
+        return false;
+    }
+    *READY.lock().unwrap() = Some(file);
+    notify(json!({ "t": "update", "version": version }).to_string());
+    true
 }
 
 #[cfg(not(windows))]
