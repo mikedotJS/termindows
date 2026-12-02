@@ -142,7 +142,7 @@ jobs:
       - name: Unpack the builds, MSYS2 packages
         shell: pwsh
         run: |
-          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh vim less procps-ng util-linux make gcc ncurses-devel libiconv-devel
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh vim less procps-ng util-linux make gcc ncurses-devel libiconv-devel diffutils
           $env:MSYSTEM = 'MSYS'; $env:CHERE_INVOKING = '1'
           C:\msys64\usr\bin\bash.exe -lc "tar -xf win-build.tar && tar -xf zsh-build.tar && ls -la target/release/termindows-host.exe zsh-5.9/Src/zsh.exe"
           $home2 = "C:\msys64\home\$env:USERNAME"

@@ -497,8 +497,11 @@ async function suite(browser) {
   for (const k of diff) console.log(`  differs: ${k} outside=${outside.get(k) || '-'} inside=${inside.get(k) || '-'}`);
   if (!inside.size) console.log('last lines inside:\n' + text.split('\n').slice(-30).join('\n'));
   const same = outside.size > 0 && diff.length === 0;
+  // A script that timed out tested nothing: matching TIMEOUTs are not a passing comparison.
+  const stuck = [...new Set([...outside].concat([...inside]).filter(([, v]) => v === 'TIMEOUT').map(([k]) => k))];
+  if (stuck.length) console.log(`  timed out (not a valid comparison): ${stuck.join(' ')}`);
   console.log(same ? `\nzsh test suite: same result for all ${outside.size} scripts inside and outside termindows` : '\nzsh test suite: results differ');
-  return same ? 0 : 1;
+  return same && !stuck.length ? 0 : 1;
 }
 
 (async () => {
