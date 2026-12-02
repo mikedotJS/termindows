@@ -172,11 +172,17 @@ Section "Claude Code" SecClaude
     Return
   ${EndIf}
   DetailPrint "Installing Claude Code"
-  ; The 64-bit PowerShell (Sysnative: this installer is a 32-bit process, whose plain powershell
-  ; is the 32-bit one, which Claude Code's script refuses).
-  ; Its output goes to %TEMP%\termindows-claude-install.log (a silent install shows nothing).
-  nsExec::ExecToLog `"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "& { $$ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol='Tls12'; [Environment]::Is64BitProcess; irm https://claude.ai/install.ps1 | iex } *> '$TEMP\termindows-claude-install.log'"`
-  Pop $0
+  ; Anthropic's script, saved to a file and run by the 64-bit PowerShell (Sysnative: this
+  ; installer is a 32-bit process, and the script refuses 32-bit PowerShell). Its output goes to
+  ; %TEMP%\termindows-claude-install.log: a silent install shows nothing.
+  StrCpy $0 "https://claude.ai/install.ps1"
+  StrCpy $1 "$TEMP\claude-install.ps1"
+  Call Download
+  ${If} $0 == 0
+    nsExec::ExecToLog `"$SYSDIR\cmd.exe" /C ""$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$1" > "$TEMP\termindows-claude-install.log" 2>&1"`
+    Pop $0
+    Delete "$1"
+  ${EndIf}
   ${If} ${FileExists} "$PROFILE\.local\bin\claude.exe"
     DetailPrint "Claude Code installed"
   ${Else}
