@@ -172,7 +172,9 @@ Section "Claude Code" SecClaude
     Return
   ${EndIf}
   DetailPrint "Installing Claude Code"
-  nsExec::ExecToLog `powershell -NoProfile -ExecutionPolicy Bypass -Command "$$ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol='Tls12'; irm https://claude.ai/install.ps1 | iex"`
+  ; The 64-bit PowerShell (Sysnative: this installer is a 32-bit process, whose plain powershell
+  ; is the 32-bit one, which Claude Code's script refuses).
+  nsExec::ExecToLog `"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "$$ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol='Tls12'; irm https://claude.ai/install.ps1 | iex"`
   Pop $0
   ${If} ${FileExists} "$PROFILE\.local\bin\claude.exe"
     DetailPrint "Claude Code installed"

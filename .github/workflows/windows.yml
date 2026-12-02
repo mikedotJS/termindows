@@ -166,14 +166,6 @@ jobs:
           $p = Start-Process -FilePath .\termindows-setup.exe -ArgumentList '/S' -Wait -PassThru
           Write-Host "installer exit code $($p.ExitCode)"
           $dir = "$env:ProgramFiles\Termindows"
-          # Where Claude Code landed (and, if it did not, what its own installer says).
-          Get-ChildItem "$env:USERPROFILE\.local\bin", "$env:USERPROFILE\.claude" -ErrorAction SilentlyContinue | Format-Table -AutoSize | Out-String | Write-Host
-          if (-not (Test-Path "$env:USERPROFILE\.local\bin\claude.exe")) {
-            Write-Host "--- Claude Code missing; running its installer directly:"
-            powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex" 2>&1 | Write-Host
-            Get-ChildItem "$env:USERPROFILE\.local\bin" -ErrorAction SilentlyContinue | Out-String | Write-Host
-            where.exe claude 2>&1 | Write-Host
-          }
           foreach ($f in @("$dir\termindows.exe", "$dir\uninstall.exe", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Termindows.lnk", "C:\msys64\usr\bin\zsh.exe", "$env:USERPROFILE\.local\bin\claude.exe")) {
             if (-not (Test-Path $f)) { throw "missing after install: $f" }
             Write-Host "present: $f"
