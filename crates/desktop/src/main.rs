@@ -10,6 +10,7 @@
 mod config;
 mod host;
 mod pty;
+mod setup;
 mod shell;
 mod update;
 
@@ -68,6 +69,13 @@ fn window_icon(_large: bool) -> Option<tao::window::Icon> {
 }
 
 fn main() -> wry::Result<()> {
+    // `termindows --cwd <folder>` (Explorer's "Open in Termindows"): the first pane starts there.
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--cwd") {
+        if let Some(d) = args.get(i + 1) {
+            std::env::set_var("TERMINDOWS_START_DIR", d);
+        }
+    }
     let event_loop = EventLoopBuilder::<Cmd>::with_user_event().build();
     let proxy = event_loop.create_proxy();
     let page = std::sync::Mutex::new(proxy.clone());

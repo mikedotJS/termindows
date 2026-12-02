@@ -41,6 +41,10 @@ impl App {
             i: 0,
             done: false,
         });
+        if dom::is_app() {
+            self.setup_found = None;
+            crate::host::send_pub(serde_json::json!({ "t": "setup-detect" }));
+        }
         dom::set_hidden(&id("ob"), false);
         self.ob_render();
         if let Some(b) = dom::q_in(&id("ob"), ".acc") {
@@ -49,6 +53,9 @@ impl App {
     }
 
     fn ob_body(&self) -> String {
+        if dom::is_app() {
+            return self.ob_body_app();
+        }
         let o = self.ob.as_ref().unwrap();
         match o.step {
             0 => format!(
@@ -101,13 +108,20 @@ impl App {
                     ob_card("power", "Launch on machine startup", "", &ob_tog("login", o.login))
                 )
             }
-            _ => {
+            _ => self.ob_progress(),
+        }
+    }
+
+    /// Step 4: the tasks, as they run.
+    fn ob_progress(&self) -> String {
+        let o = self.ob.as_ref().unwrap();
+        {
                 let cnt = o.tasks.iter().filter(|x| x.st == "done").count();
                 let pc = if o.tasks.is_empty() { 0.0 } else { js_round(cnt as f64 / o.tasks.len() as f64 * 100.0) };
                 format!(
                     "<h1>{}</h1><p class=\"lead\">{}</p><div class=\"pbar\" role=\"progressbar\" aria-valuenow=\"{pc}\" aria-valuemin=\"0\" aria-valuemax=\"100\"><i style=\"width:{pc}%\"></i></div>\n<div class=\"tasks\">{}</div>\n{}",
-                    if o.done { "You’re all set" } else { "Setting things up" },
-                    if o.done { "Termindows is ready. Here are a few things worth knowing." } else { "This takes a few seconds. Nothing leaves your PC except the downloads listed below." },
+                    if o.done && o.tasks.iter().any(|x| x.st == "fail") { "Done, with problems" } else if o.done { "You’re all set" } else { "Setting things up" },
+                    if o.done && o.tasks.iter().any(|x| x.st == "fail") { "Some steps did not work: what each one said is under it. You can run setup again from Settings." } else if o.done { "Termindows is ready. Here are a few things worth knowing." } else { "This takes a few seconds. Nothing leaves your PC except the downloads listed below." },
                     o.tasks
                         .iter()
                         .map(|x| format!(
@@ -116,12 +130,13 @@ impl App {
                             match x.st {
                                 "done" => format!(r#"<span class="ok">{CHECK}</span>"#),
                                 "run" => r#"<span class="ring"></span>"#.into(),
+                                "fail" => r#"<span class="okf">✕</span>"#.into(),
                                 _ => r#"<span class="dotw"></span>"#.into(),
                             },
                             esc(&x.t),
                             if x.d.is_empty() { String::new() } else { format!("<small>{}</small>", esc(&x.d)) },
                             match x.st {
-                                "done" => format!("{} s", fixed(x.ms / 1000.0, 1)),
+                                "done" | "fail" => format!("{} s", fixed(x.ms / 1000.0, 1)),
                                 "run" => "…".into(),
                                 _ => String::new(),
                             }
@@ -139,7 +154,81 @@ impl App {
                         String::new()
                     }
                 )
+        }
+    }
+
+    /// The desktop app's wizard: what is really on this PC, and only steps it really runs.
+    fn ob_body_app(&self) -> String {
+        let o = self.ob.as_ref().unwrap();
+        let f = self.setup_found.as_ref();
+        let n = |k: &str| f.and_then(|f| f[k].as_u64()).unwrap_or(0);
+        let windows = f.and_then(|f| f["windows"].as_bool()).unwrap_or(false);
+        match o.step {
+            0 => {
+                let (hero, found) = match f {
+                    None => (r#"<span style="color:var(--o1)">Looking at this PC…</span>"#.to_string(), r#"<div><span class="ring"></span><span>Looking for your tools<small>shell, git, PowerShell, editors</small></span></div>"#.to_string()),
+                    Some(f) => (
+                        format!(
+                            "<span style=\"color:var(--mauve);font-weight:700\">❯</span> <span style=\"color:var(--green)\">$SHELL</span> <span style=\"color:var(--sky)\">--version</span>\n{}",
+                            esc(f["shellVersion"].as_str().unwrap_or(""))
+                        ),
+                        f["found"].as_array().map(|a| a.iter().map(|x| format!("<div>{CHECK}<span>{}<small>{}</small></span></div>", esc(x["name"].as_str().unwrap_or("")), esc(x["detail"].as_str().unwrap_or("")))).collect::<String>()).unwrap_or_default(),
+                    ),
+                };
+                format!(
+                    "<h1>Welcome to Termindows</h1><p class=\"lead\">zsh, running natively on Windows. No WSL and no virtual machine: your C:\\ drive is right there under <code style=\"font:13px var(--mono)\">/c/</code>.</p>\n<div class=\"hero\">{hero}</div>\n<h2>Found on this PC</h2><div class=\"found\">{found}</div>"
+                )
             }
+            1 => {
+                let mut bring = String::new();
+                if n("hist") > 0 {
+                    bring += &ob_card("restore", "Command history", &format!("{} commands from PowerShell, added to zsh's history. Press ↑ to reach them.", n("hist")), &ob_tog("hist", o.hist));
+                }
+                let al = f.and_then(|f| f["aliases"].as_array().cloned()).unwrap_or_default();
+                if !al.is_empty() {
+                    let names: Vec<String> = al.iter().take(4).map(|a| format!("{} → {}", a[0].as_str().unwrap_or(""), a[1].as_str().unwrap_or(""))).collect();
+                    bring += &ob_card("tag", "Aliases from $PROFILE", &format!("{} aliases that run programs: {}", al.len(), esc(&names.join(", "))), &ob_tog("alias", o.alias));
+                }
+                format!(
+                    "<h1>Set up your shell</h1><p class=\"lead\">This writes a section of ~/.zshrc that Termindows manages (your own lines stay, and the file is backed up first).</p><div class=\"opts\" role=\"radiogroup\">{}</div>{}",
+                    [
+                        ("full", "oh-my-zsh", "Its git, z and colored-man-pages plugins: aliases, functions and completions. Termindows draws the prompt, suggestions and highlighting itself.", "Recommended"),
+                        ("minimal", "Minimal", "Plain zsh and the fastest startup. Add plugins whenever you like.", ""),
+                        ("own", "Bring your own .zshrc", "Clones your dotfiles repository to ~/.dotfiles and sources its .zshrc.", ""),
+                    ]
+                    .iter()
+                    .map(|(v, t, d, b)| format!(
+                        r#"<button class="optc" role="radio" aria-checked="{}" data-obk="setup" data-v="{v}"><span class="rd"></span><span><b>{t}</b>{}<small>{d}</small>{}</span></button>"#,
+                        o.setup == *v,
+                        if b.is_empty() { String::new() } else { format!(r#"<span class="badge">{b}</span>"#) },
+                        if *v == "own" && o.setup == "own" { format!(r#"<input class="ctl" id="obdot" placeholder="https://github.com/you/dotfiles" value="{}" spellcheck="false" aria-label="Dotfiles repository">"#, esc(&o.dot)) } else { String::new() }
+                    ))
+                    .collect::<String>(),
+                    if bring.is_empty() { String::new() } else { format!("\n<h2>Bring over from PowerShell</h2><div class=\"cards\">{bring}</div>") }
+                )
+            }
+            2 => {
+                let t = [
+                    ("system", "System", "linear-gradient(135deg,#eff1f5 0 50%,#1e1e2e 50% 100%)", "#1e66f5", "#89b4fa"),
+                    ("light", "Light", "#eff1f5", "#1e66f5", "#1e66f5"),
+                    ("dark", "Dark", "#1e1e2e", "#89b4fa", "#89b4fa"),
+                ];
+                format!(
+                    "<h1>Make it yours</h1><p class=\"lead\">Pick a look and how Termindows fits into {}.</p><div class=\"tiles\" role=\"radiogroup\">{}</div>\n<h2>Text</h2><div class=\"cards\">{}</div>\n<h2>{}</h2><div class=\"cards\">{}{}</div>",
+                    if windows { "Windows" } else { "your desktop" },
+                    t.iter().map(|(v, l, bg, a1, a2)| tile(v, l, bg, a1, a2, o.theme == *v, r#"data-obk="theme""#)).collect::<String>(),
+                    ob_card(
+                        "size",
+                        "Font size",
+                        "Cascadia Code. Rows stay on a 4px grid.",
+                        &format!(r#"<div class="segc" role="radiogroup">{}</div>"#, [13.0, 14.0, 16.0].iter().map(|v| format!(r#"<button role="radio" aria-checked="{}" data-obk="fs" data-v="{}">{}</button>"#, o.fs == *v, num(*v), num(*v))).collect::<String>())
+                    ),
+                    if windows { "Windows" } else { "Desktop" },
+                    if windows { ob_card("folder", "Add “Open in Termindows” to File Explorer", "Right-click any folder to open zsh there.", &ob_tog("explorer", o.explorer)) } else { String::new() },
+                    ob_card("power", "Launch when you sign in", "", &ob_tog("login", o.login))
+                )
+            }
+            _ => self.ob_progress(),
         }
     }
 
@@ -173,6 +262,10 @@ impl App {
     }
 
     pub fn ob_start(&mut self) {
+        if dom::is_app() {
+            self.ob_start_app();
+            return;
+        }
         let o = self.ob.as_mut().unwrap();
         let mut t: Vec<(String, String, f64)> = vec![("Install zsh 5.9".into(), "From the MSYS2 package mirror".into(), 900.0)];
         if o.setup == "full" {
@@ -202,7 +295,67 @@ impl App {
         ob_tick(self, gen);
     }
 
+    /// Desktop app: the steps the host really runs; their progress comes back as `setup-task`.
+    fn ob_start_app(&mut self) {
+        let f = self.setup_found.clone().unwrap_or_default();
+        let windows = f["windows"].as_bool().unwrap_or(false);
+        let hist_n = f["hist"].as_u64().unwrap_or(0);
+        let al_n = f["aliases"].as_array().map(|a| a.len()).unwrap_or(0);
+        let o = self.ob.as_mut().unwrap();
+        let mut steps: Vec<(serde_json::Value, String, String)> = vec![(serde_json::json!({ "id": "shell" }), "Check the shell".into(), f["shellVersion"].as_str().unwrap_or("").into())];
+        if o.setup == "full" {
+            steps.push((serde_json::json!({ "id": "omz" }), "Install oh-my-zsh".into(), "github.com/ohmyzsh/ohmyzsh".into()));
+        }
+        if o.setup == "own" {
+            steps.push((serde_json::json!({ "id": "dotfiles", "url": o.dot }), "Clone your dotfiles".into(), if o.dot.is_empty() { "No repository given".into() } else { o.dot.clone() }));
+        }
+        if o.hist && hist_n > 0 {
+            steps.push((serde_json::json!({ "id": "hist" }), "Import PowerShell history".into(), format!("{hist_n} commands")));
+        }
+        let aliases = o.alias && al_n > 0;
+        steps.push((
+            serde_json::json!({ "id": "zshrc", "setup": o.setup, "dotfiles": o.setup == "own", "aliases": aliases }),
+            "Write ~/.zshrc".into(),
+            if aliases { format!("Termindows section, {al_n} aliases from PowerShell") } else { "Termindows section".into() },
+        ));
+        if o.explorer && windows {
+            steps.push((serde_json::json!({ "id": "explorer" }), "Add File Explorer entry".into(), "Open in Termindows".into()));
+        }
+        if o.login {
+            steps.push((serde_json::json!({ "id": "startup" }), "Launch when you sign in".into(), String::new()));
+        }
+        o.tasks = steps.iter().map(|(_, t, d)| ObTask { t: t.clone(), d: d.clone(), ms: 0.0, st: "wait" }).collect();
+        o.i = 0;
+        o.done = false;
+        crate::host::send_pub(serde_json::json!({ "t": "setup-run", "steps": steps.into_iter().map(|(v, _, _)| v).collect::<Vec<_>>() }));
+        self.ob_render();
+    }
+
     pub fn ob_finish(&mut self) {
+        if dom::is_app() {
+            let o = self.ob.take().unwrap();
+            self.cfg.set("fontSize", Val::N(o.fs));
+            self.cfg.set("startOnLogin", Val::B(o.login));
+            self.cfg.set("theme", Val::S(o.theme.clone()));
+            self.cfg.save();
+            self.apply_cfg();
+            dom::storage_set("termindows-setup", "done");
+            dom::set_hidden(&id("ob"), true);
+            // The shells running now started before ~/.zshrc changed: tabs nobody has used yet
+            // are replaced by fresh ones that load it.
+            let unused: Vec<usize> = (0..self.tabs.len()).filter(|&i| matches!(self.tabs[i], Tab::Term { .. }) && self.tab_leaves(i).iter().all(|&x| self.sess(x).blocks.is_empty() && self.sess(x).cc.is_none())).collect();
+            if !unused.is_empty() {
+                self.add_tab();
+                for i in unused.into_iter().rev() {
+                    self.close_tab(i);
+                }
+                self.cur = self.tabs.len() - 1;
+            }
+            self.render_all();
+            self.focus_kb();
+            self.toast("Termindows is ready");
+            return;
+        }
         let o = self.ob.take().unwrap();
         self.cfg.set("fontSize", Val::N(o.fs));
         self.cfg.set("autosuggest", Val::B(o.setup != "minimal"));

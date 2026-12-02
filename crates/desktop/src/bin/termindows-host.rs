@@ -8,6 +8,8 @@ mod config;
 mod host;
 #[path = "../pty.rs"]
 mod pty;
+#[path = "../setup.rs"]
+mod setup;
 #[path = "../shell.rs"]
 mod shell;
 

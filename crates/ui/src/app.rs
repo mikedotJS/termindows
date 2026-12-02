@@ -186,6 +186,8 @@ pub struct App {
     pub out_cache: Option<(u32, String, Vec<String>)>,
     /// A newer version whose installer the desktop app has downloaded (auto-update).
     pub update: Option<String>,
+    /// Desktop app: what the setup wizard found on this PC (the host's `setup-found`).
+    pub setup_found: Option<serde_json::Value>,
     pub exp_open: HashSet<String>,
     pub pal_sel: usize,
     pub pal_items: Vec<usize>,
@@ -250,6 +252,7 @@ impl App {
             cw_cache: 0.0,
             out_cache: None,
             update: None,
+            setup_found: None,
             exp_open: HashSet::new(),
             pal_sel: 0,
             pal_items: vec![],

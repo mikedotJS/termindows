@@ -143,6 +143,11 @@ pub fn real_known(c: &str) -> Option<bool> {
 }
 
 /// The welcome line once the real shell is known (replaces the simulated "Last login").
+/// A message for the desktop app's host.
+pub fn send_pub(v: Value) {
+    send(v);
+}
+
 /// Desktop app: writes the settings to settings.json (the host does; nothing in the browser).
 pub fn save_settings_file(json: &str) {
     if dom::is_app() {
@@ -586,6 +591,39 @@ impl App {
                     let typed = std::mem::take(&mut s.hist);
                     s.hist = lines;
                     s.hist.extend(typed);
+                }
+            }
+            Some("setup-found") => {
+                self.setup_found = Some(m.clone());
+                if self.ob.is_some() {
+                    self.ob_render();
+                }
+            }
+            Some("setup-task") => {
+                let Some(o) = self.ob.as_mut() else { return };
+                let i = m["i"].as_u64().unwrap_or(0) as usize;
+                if let Some(t) = o.tasks.get_mut(i) {
+                    t.st = match m["st"].as_str() {
+                        Some("run") => "run",
+                        Some("done") => "done",
+                        _ => "fail",
+                    };
+                    if let Some(ms) = m["ms"].as_f64() {
+                        t.ms = ms;
+                    }
+                    if let Some(msg) = m["msg"].as_str().filter(|x| !x.is_empty()) {
+                        t.d = msg.to_string();
+                    }
+                }
+                self.ob_render();
+            }
+            Some("setup-done") => {
+                if let Some(o) = self.ob.as_mut() {
+                    o.done = true;
+                }
+                self.ob_render();
+                if let Some(b) = dom::q_in(&dom::id("ob"), "[data-ob=finish]") {
+                    dom::focus(&b);
                 }
             }
             Some("cfg-file") => {

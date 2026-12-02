@@ -2,7 +2,7 @@
 // (crates/desktop/src/bin/termindows-host.rs), which runs zsh on real pseudo-terminals with
 // termindows' shell integration, exactly as the desktop app does.
 //
-//   node tests/realzsh.js [baseUrl] [outDir] [pixel|func|all|suite]
+//   node tests/realzsh.js [baseUrl] [outDir] [pixel|func|setup|all|suite]
 //
 // pixel: the simulated mock-up (page A) and a real zsh (page B) run the same commands in a HOME
 //        holding the mock-up's files; the terminal areas must be identical pixel for pixel.
@@ -472,11 +472,15 @@ async function func(browser) {
     await p.keyboard.press('Control+Shift+Digit3');
     let txt = '';
     if (WIN) {
-      for (const t0 = Date.now(); Date.now() - t0 < 15000 && !/>\s*$/m.test(txt); await sleep(300)) txt = await p.evaluate(() => document.getElementById('out').innerText);
+      // cmd's banner and prompt first (the previous tab's text is not this one's), then `ver`
+      // prints the version line a second time.
+      const vers = (t) => (t.match(/Microsoft Windows \[Version/g) || []).length;
+      for (const t0 = Date.now(); Date.now() - t0 < 20000 && !(vers(txt) === 1 && />\s*$/.test(txt.trimEnd() + ' ') ); await sleep(300)) txt = await p.evaluate(() => document.getElementById('out').innerText);
+      await sleep(500);
       await p.keyboard.type('ver'); await p.keyboard.press('Enter');
-      for (const t0 = Date.now(); Date.now() - t0 < 15000 && !/Microsoft Windows/.test(txt); await sleep(300)) txt = await p.evaluate(() => document.getElementById('out').innerText);
-      const title = await p.evaluate(() => document.querySelector('#tabs .tab.on').innerText.trim());
-      await ok('Command Prompt profile runs cmd.exe (ver)', /Microsoft Windows/.test(txt) && title === 'Command Prompt', `${title}: ${txt.slice(-200)}`);
+      for (const t0 = Date.now(); Date.now() - t0 < 15000 && vers(txt) < 2; await sleep(300)) txt = await p.evaluate(() => document.getElementById('out').innerText);
+      const title = await p.evaluate(() => document.querySelector('#tabs .tab.on .t').textContent.trim());
+      await ok('Command Prompt profile runs cmd.exe in its folder (ver)', vers(txt) >= 2 && title === 'Command Prompt' && /Users\\[^>]+>/.test(txt), `${title}: ${txt.slice(-300)}`);
       await p.keyboard.type('exit'); await p.keyboard.press('Enter');
     } else {
       for (const t0 = Date.now(); Date.now() - t0 < 15000 && !/not found, running/.test(txt); await sleep(300)) txt = await p.evaluate(() => document.getElementById('out').innerText);
@@ -505,6 +509,67 @@ async function func(browser) {
 const RESULT = /^zsh-suite: (\S+) (ok|FAIL|skip|TIMEOUT)(?: \(\d+s\))?$/gm;
 const TOTAL = /^zsh-suite: \d+ ok, \d+ failed, \d+ skipped, \d+ timed out$/m;
 const results = text => new Map([...text.matchAll(RESULT)].map(m => [m[1], m[2]]));
+// ── setup: the first-launch wizard, for real, in a throwaway home ──
+// PowerShell history and profile are planted where PowerShell keeps them; the wizard must find
+// them, clone oh-my-zsh, import the history, convert the alias that runs a program (not the one
+// that names a cmdlet), keep the user's own .zshrc lines, and add the startup (and, on Windows,
+// File Explorer) entries.
+async function setupCheck(browser) {
+  let fails = 0, n = 0;
+  const ok = async (label, cond, detail) => { n++; if (cond) console.log(`✓ ${label}`); else { fails++; console.log(`✗ ${label}${detail ? ': ' + JSON.stringify(detail).slice(0, 300) : ''}`); } };
+  const W = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-setup-'));
+  const home = path.join(W, 'home'), up = path.join(W, 'profile');
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(path.join(home, '.zshrc'), 'export TW_MINE=kept\n');
+  const histFile = WIN ? path.join(W, 'appdata', 'Microsoft', 'Windows', 'PowerShell', 'PSReadLine', 'ConsoleHost_history.txt') : path.join(home, '.local/share/powershell/PSReadLine/ConsoleHost_history.txt');
+  const profFile = WIN ? path.join(up, 'Documents', 'PowerShell', 'Microsoft.PowerShell_profile.ps1') : path.join(home, '.config/powershell/Microsoft.PowerShell_profile.ps1');
+  for (const f of [histFile, profFile]) fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(histFile, 'echo from-powershell-1\necho from-powershell-2\n');
+  fs.writeFileSync(profFile, 'Set-Alias gg git\nSet-Alias -Name ll -Value Get-ChildItem\n');
+  const env = { HOME: shPath(home), XDG_CONFIG_HOME: path.join(home, '.config'), TERMINDOWS_SKIP_SETUP: null, ...(WIN ? { APPDATA: path.join(W, 'appdata'), USERPROFILE: up, OneDrive: null } : {}) };
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  const host = await bridge(page, env);
+  await page.goto(BASE + '/dist/index.html');
+  await page.waitForSelector('#ob:not([hidden])', { timeout: 30000 });
+  let found = '';
+  for (const t0 = Date.now(); Date.now() - t0 < 30000; await sleep(300)) { found = await page.evaluate(() => (document.querySelector('.found') || {}).innerText || ''); if (/Git/.test(found) && !/Looking/.test(found)) break; }
+  await ok('wizard finds the shell and git on this machine', /zsh/.test(found) && /git version/.test(found), found);
+  await page.click('[data-ob=next]'); await sleep(300);
+  const s2 = await page.evaluate(() => document.querySelector('.obin').innerText);
+  await ok('wizard finds the PowerShell history and the one alias zsh can use', /2 commands from PowerShell/.test(s2) && /1 aliases that run programs: gg → git/.test(s2), s2.slice(-400));
+  await page.click('[data-ob=next]'); await sleep(300);
+  await page.click('[data-obk=login]'); await sleep(200);
+  await page.click('[data-ob=next]');
+  await page.waitForSelector('[data-ob=finish]:not([disabled])', { timeout: 240000 });
+  const tasks = await page.evaluate(() => document.querySelector('.obin').innerText);
+  await ok('every setup step succeeded', /You’re all set/.test(tasks) && !/✕/.test(tasks), tasks.slice(0, 600));
+  await page.click('[data-ob=finish]');
+  await sleep(1500);
+  await waitPrompt(page, { timeout: 60000 });
+  await page.keyboard.type('gg --version; echo $TW_MINE $+functions[omz]; fc -ln 1 | grep -c from-powershell'); await page.keyboard.press('Enter');
+  let out = '';
+  for (const t0 = Date.now(); Date.now() - t0 < 30000; await sleep(300)) { out = await page.evaluate(() => document.getElementById('out').innerText); if (/kept 1\s+2/.test(out)) break; }
+  await ok('the new tab has oh-my-zsh, the converted alias, the user\'s own lines and the imported history', /git version/.test(out) && /kept 1\s+2/.test(out), out.slice(-300));
+  const rc = fs.readFileSync(path.join(home, '.zshrc'), 'utf8');
+  await ok('~/.zshrc keeps the user\'s lines, gets the termindows section, and was backed up', rc.startsWith('export TW_MINE=kept') && /# >>> termindows setup >>>[\s\S]*alias gg='git'[\s\S]*# <<< termindows setup <<</.test(rc) && !/alias ll=/.test(rc) && fs.existsSync(path.join(home, '.zshrc.termindows-backup')), rc);
+  if (WIN) {
+    const { execSync } = require('child_process');
+    const q = (k, v) => { try { return execSync(`reg query "${k}"${v ? ` /v ${v}` : ''}`, { encoding: 'utf8' }); } catch (e) { return ''; } };
+    const ex = q('HKCU\\Software\\Classes\\Directory\\shell\\Termindows\\command');
+    const run = q('HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', 'Termindows');
+    await ok('File Explorer entry and startup entry are in the registry', /--cwd "%V"/.test(ex) && /Termindows/.test(run), ex + run);
+    for (const k of ['HKCU\\Software\\Classes\\Directory\\shell\\Termindows', 'HKCU\\Software\\Classes\\Directory\\Background\\shell\\Termindows']) try { execSync(`reg delete "${k}" /f`); } catch (e) {}
+    try { execSync('reg delete "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v Termindows /f'); } catch (e) {}
+  } else {
+    await ok('startup entry written', fs.existsSync(path.join(home, '.config/autostart/termindows.desktop')));
+  }
+  host.kill();
+  await ctx.close();
+  console.log(`\n${n - fails}/${n} setup checks passed`);
+  return fails;
+}
+
 async function suite(browser) {
   const src = process.env.ZSH_SRC, ref = process.env.ZSH_SUITE_REF;
   if (!src || !ref) throw new Error('suite needs ZSH_SRC (built zsh sources) and ZSH_SUITE_REF (log of tests/zsh-suite.sh outside termindows)');
@@ -551,6 +616,7 @@ async function suite(browser) {
   let fails = 0;
   if (MODE === 'pixel' || MODE === 'all') fails += await pixel(browser);
   if (MODE === 'func' || MODE === 'all') fails += await func(browser);
+  if (MODE === 'setup' || MODE === 'all') fails += await setupCheck(browser);
   if (MODE === 'suite') fails += await suite(browser);
   await browser.close();
   process.exit(fails ? 1 : 0);

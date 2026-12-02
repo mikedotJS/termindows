@@ -2,7 +2,7 @@
 //! UI and answering with JSON messages for it. The desktop app routes them through the WebView's
 //! IPC; `termindows-host` (src/bin) speaks the same protocol over stdin/stdout, for tests.
 
-use crate::{config, pty, shell};
+use crate::{config, pty, setup, shell};
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -49,6 +49,20 @@ pub fn on_message(body: &str, out: &Sender) {
             let o = proxy.clone();
             WATCH.call_once(move || config::watch(move |m| o(m)));
         }
+        Some("setup-detect") => {
+            let (o, sh) = (proxy.clone(), sh.clone());
+            std::thread::spawn(move || o(setup::detect(&sh).to_string()));
+        }
+        Some("setup-run") => {
+            let o = proxy.clone();
+            setup::run(sh.clone(), msg["steps"].as_array().cloned().unwrap_or_default(), move |m| o(m));
+        }
+        Some("startup") => {
+            let on = msg["on"].as_bool().unwrap_or(false);
+            if let Err(e) = setup::set_startup(on) {
+                send(proxy, json!({ "t": "cfg-file", "error": format!("Launch on startup: {e}") }));
+            }
+        }
         Some("cfg-save") => {
             if let Err(e) = config::write(&msg["settings"]) {
                 send(proxy, json!({ "t": "cfg-file", "error": format!("cannot write {}: {e}", config::path().display()) }));
@@ -71,10 +85,14 @@ pub fn on_message(body: &str, out: &Sender) {
         Some("open") => {
             let rows = msg["rows"].as_u64().unwrap_or(24) as u16;
             let cols = msg["cols"].as_u64().unwrap_or(80) as u16;
-            // The pane's folder (a split keeps its pane's), else the profile's, else home.
+            // The pane's folder (a split keeps its pane's), else the folder the app was opened on
+            // (--cwd: Explorer's "Open in Termindows") for the first pane, else the profile's, else home.
+            static START_DIR_USED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            let start_dir = std::env::var_os("TERMINDOWS_START_DIR").filter(|_| !START_DIR_USED.swap(true, std::sync::atomic::Ordering::SeqCst));
             let cwd = msg["cwd"]
                 .as_str()
                 .map(std::path::PathBuf::from)
+                .or_else(|| start_dir.map(std::path::PathBuf::from))
                 .filter(|p| p.is_dir())
                 .or_else(|| msg["dir"].as_str().map(|d| std::path::PathBuf::from(shell::expand(d))).filter(|p| p.is_dir()))
                 .unwrap_or_else(shell::home);
