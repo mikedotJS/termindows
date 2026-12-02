@@ -2,7 +2,7 @@
 // (crates/desktop/src/bin/termindows-host.rs), which runs zsh on real pseudo-terminals with
 // termindows' shell integration, exactly as the desktop app does.
 //
-//   node tests/realzsh.js [baseUrl] [outDir] [pixel|func|all]
+//   node tests/realzsh.js [baseUrl] [outDir] [pixel|func|all|suite]
 //
 // pixel: the simulated mock-up (page A) and a real zsh (page B) run the same commands in a HOME
 //        holding the mock-up's files; the terminal areas must be identical pixel for pixel.
@@ -433,12 +433,36 @@ async function func(browser) {
   return fails;
 }
 
+// ── suite: zsh's own test suite, inside termindows, against a run outside it ──
+async function suite(browser) {
+  const src = process.env.ZSH_SRC, ref = process.env.ZSH_SUITE_REF;
+  if (!src || !ref) throw new Error('suite needs ZSH_SRC (zsh sources) and ZSH_SUITE_REF (results outside termindows)');
+  const B = await open(browser, { real: true, env: {}, clock: false });
+  const p = B.page;
+  const inside = path.join(OUT, 'suite-inside.txt');
+  const script = path.join(__dirname, 'zsh-suite.zsh');
+  await p.keyboard.type(`zsh -f ${shPath(script)} ${shPath(src)} ${shPath(inside)}`);
+  await p.keyboard.press('Enter');
+  const done = await waitPrompt(p, { timeout: 40 * 60 * 1000 });
+  B.host.kill();
+  const a = fs.readFileSync(ref, 'utf8').trim().split('\n'), b = fs.existsSync(inside) ? fs.readFileSync(inside, 'utf8').trim().split('\n') : [];
+  const count = (l, k) => l.filter((x) => x.endsWith(' ' + k)).length;
+  console.log(`outside termindows: ${count(a, 'pass')} passed, ${count(a, 'fail')} failed, ${count(a, 'skip')} skipped (${a.length} files)`);
+  console.log(`inside termindows:  ${count(b, 'pass')} passed, ${count(b, 'fail')} failed, ${count(b, 'skip')} skipped (${b.length} files)`);
+  const diffs = a.filter((x, i) => x !== b[i]).concat(b.slice(a.length));
+  for (const d of diffs) console.log(`✗ differs: outside "${d}", inside "${b[a.indexOf(d)] ?? '(missing)'}"`);
+  const same = done && diffs.length === 0 && a.length > 0 && a.length === b.length;
+  console.log(same ? `\nzsh test suite: identical inside and outside termindows (${a.length} files)` : '\nzsh test suite: results differ');
+  return same ? 0 : 1;
+}
+
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ args: ARGS });
   let fails = 0;
   if (MODE === 'pixel' || MODE === 'all') fails += await pixel(browser);
   if (MODE === 'func' || MODE === 'all') fails += await func(browser);
+  if (MODE === 'suite') fails += await suite(browser);
   await browser.close();
   process.exit(fails ? 1 : 0);
 })();
