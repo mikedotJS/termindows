@@ -175,6 +175,7 @@ pub fn commands(shell: &Shell) -> Vec<String> {
                 let low = name.to_lowercase();
                 if let Some(x) = exts.iter().find(|x| low.ends_with(*x)) {
                     v.push(name[..name.len() - x.len()].to_string());
+                    v.push(name.clone());
                 }
             } else {
                 #[cfg(unix)]
@@ -270,6 +271,8 @@ __tw_precmd() {
   if [[ $names != $__tw_names ]]; then __tw_names=$names; __tw_mark "N;$names"; fi
   __tw_mark "D;$c;$ms;$HOME;$PWD"
 }
+# Lines arrive as a bracketed paste: no paste highlighting.
+zle_highlight=(${zle_highlight:#paste:*} paste:none)
 precmd_functions=(__tw_precmd ${precmd_functions:#__tw_precmd})
 preexec_functions=(${preexec_functions:#__tw_preexec} __tw_preexec)
 "#;
@@ -310,6 +313,8 @@ pub fn launch(shell: &Shell) -> (Vec<OsString>, Vec<(OsString, OsString)>) {
     if cfg!(windows) && shell.kind != Kind::Other {
         // Start in the folder we give, not in $HOME (MSYS2's login profile cds otherwise).
         env.push(("CHERE_INVOKING".into(), "1".into()));
+        // Keep the Windows PATH after MSYS2's login profile (git, node, cargo… as in any terminal).
+        env.push(("MSYS2_PATH_TYPE".into(), "inherit".into()));
         // A shell started from a GUI app does not get its own bin folders on PATH.
         if let Some(root) = msys_root(shell) {
             let rest = std::env::var_os("PATH").unwrap_or_default();

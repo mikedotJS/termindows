@@ -131,8 +131,9 @@ pub struct Screen {
     /// Lines dropped from the front of `lines`, so absolute line numbers stay valid.
     dropped: usize,
     tabs: Vec<bool>,
-    /// Highest (smallest) absolute line a character was printed on since `reset_touched`.
-    touched: usize,
+    /// Top line of the screen when it was last erased whole (ED 2, or ED 0 from home) since
+    /// `reset_marks`: a program redrawing the whole screen (top, watch) starts its output there.
+    cleared: Option<usize>,
 }
 
 impl Screen {
@@ -148,7 +149,7 @@ impl Screen {
             max_scrollback,
             dropped: 0,
             tabs: vec![],
-            touched: usize::MAX,
+            cleared: None,
         };
         for _ in 0..rows {
             s.lines.push_back(Line::default());
@@ -190,13 +191,12 @@ impl Screen {
     pub fn line_abs(&self, abs: usize) -> Option<&Line> {
         abs.checked_sub(self.dropped).and_then(|i| self.lines.get(i))
     }
-    /// The topmost line printed on since the last [`reset_touched`](Self::reset_touched), if any:
-    /// a program that redraws the whole screen (top, watch) starts its output there.
-    pub fn touched(&self) -> Option<usize> {
-        (self.touched != usize::MAX).then_some(self.touched)
+    /// Top of the screen when it was last erased whole since [`reset_marks`](Self::reset_marks).
+    pub fn cleared(&self) -> Option<usize> {
+        self.cleared
     }
-    pub fn reset_touched(&mut self) {
-        self.touched = usize::MAX;
+    pub fn reset_marks(&mut self) {
+        self.cleared = None;
     }
     /// Forgets scrollback lines before absolute line `abs`.
     pub fn trim_before(&mut self, abs: usize) {
@@ -590,8 +590,6 @@ impl Terminal {
         }
         let s = self.sc();
         let (row, col, cols, style) = (s.cur.row, s.cur.col, s.cols, s.cur.style);
-        let abs = s.dropped + s.base() + row;
-        s.touched = s.touched.min(abs);
         let line = s.vis(row);
         if insert {
             if line.cells.len() > col {
@@ -882,6 +880,9 @@ impl Terminal {
                         for r in row + 1..rows {
                             erase_line(s.vis(r), 0, usize::MAX, bg);
                         }
+                        if row == 0 && col == 0 {
+                            s.cleared = Some(s.dropped + s.base());
+                        }
                     }
                     1 => {
                         for r in 0..row {
@@ -893,6 +894,7 @@ impl Terminal {
                         for r in 0..rows {
                             erase_line(s.vis(r), 0, usize::MAX, bg);
                         }
+                        s.cleared = Some(s.dropped + s.base());
                     }
                     3 => {
                         let b = s.base();
@@ -1254,13 +1256,14 @@ mod tests {
         assert_eq!((n + m, ev), (s.len(), None));
     }
     #[test]
-    fn touched_rows() {
+    fn cleared_screen() {
         let mut t = Terminal::new(4, 10, 10);
         t.feed("a\r\nb\r\nc\r\n");
-        t.primary_mut().reset_touched();
-        assert_eq!(t.primary().touched(), None);
-        t.feed("\x1b[2J\x1b[1;1Htop");
-        assert_eq!(t.primary().touched(), Some(t.primary().end_abs() - 4));
+        t.primary_mut().reset_marks();
+        t.feed("\x1b[1;1Hredraw of a line");
+        assert_eq!(t.primary().cleared(), None);
+        t.feed("\x1b[H\x1b[2Jtop");
+        assert_eq!(t.primary().cleared(), Some(t.primary().end_abs() - 4));
     }
     #[test]
     fn tabs_and_backspace() {

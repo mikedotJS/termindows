@@ -22,6 +22,7 @@ function Keys([string]$k, [int]$ms = 600) { Focus-App; [System.Windows.Forms.Sen
 function Run([string]$line, [int]$ms = 2500) { Keys (Esc-Keys $line) 100; Keys "{ENTER}" $ms }
 
 $env:TERMINDOWS_SKIP_SETUP = "1"
+$env:TERMINDOWS_PTY_LOG = (Join-Path (Resolve-Path $Out) "pty.log")
 $proc = Start-Process -FilePath $Exe -PassThru
 Start-Sleep -Seconds 12
 if ($proc.HasExited) { throw "termindows.exe exited with code $($proc.ExitCode)" }
@@ -37,6 +38,7 @@ Run 'export FOO=persisted'
 Run 'echo FOO=$FOO'
 Run "cd $ws && git log --oneline -2"
 Run 'll | head -5'
+Run 'git --version; where git'
 Shot "02-zshrc-and-commands"
 Run 'printf "\e[1;31mred\e[0m \e[38;5;208morange\e[0m \e[32mgreen\e[0m\n"; false'
 Run 'sleep 30' 1500
@@ -50,7 +52,7 @@ Shot "03-signals-jobs-cd"
 Run 'cd ~ && vim -u NONE .zshrc' 3000
 Shot "04-vim"
 Keys ":q!{ENTER}" 2500
-Run 'cmd.exe /c ver'
+Run 'cmd.exe //c ver'
 Run 'echo after vim'
 Shot "05-after-vim"
 

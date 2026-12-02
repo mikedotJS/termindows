@@ -14,6 +14,8 @@ pub struct Block {
     pub out: String,
     /// Real terminal (desktop app): the running command's id and the prompt it started under.
     pub run_id: Option<u64>,
+    /// Real terminal: the command's id, kept after it ends (0 in the simulation).
+    pub real_id: u64,
     pub snap: Option<Snap>,
 }
 

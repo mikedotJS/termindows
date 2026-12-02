@@ -37,6 +37,16 @@ pub enum Phase {
     Running,
 }
 
+/// Where a finished command's output lies, kept until the next command: a terminal that paints
+/// late (ConPTY) can still fill it in.
+#[derive(Clone, Copy)]
+pub struct Done {
+    run: u64,
+    from: usize,
+    row: usize,
+    col: usize,
+}
+
 pub struct TermState {
     pub vt: Terminal,
     pub phase: Phase,
@@ -53,16 +63,22 @@ pub struct TermState {
     /// Host-side path of the working directory (completion, new panes).
     pub native_cwd: Option<String>,
     paint_due: bool,
+    done: Option<Done>,
 }
 
 impl TermState {
     /// Where the running command's output starts: where the shell said, or higher when the
     /// program drew above it (full redraws on the main screen, like top or watch).
     fn out_start(&self) -> usize {
-        match (self.phase, self.vt.primary().touched()) {
-            (Phase::Running, Some(t)) => self.start.min(t),
-            _ => self.start,
+        match self.vt.primary().cleared() {
+            Some(t) => self.start.min(t),
+            None => self.start,
         }
+    }
+    /// The finished command's output: from its start to where the cursor was when the shell
+    /// reported the end (the prompt is drawn from there).
+    fn done_html(&self, d: &Done) -> String {
+        lines_html(self.vt.primary(), d.from, d.row + 1, None, Some(d.col))
     }
 }
 
@@ -238,12 +254,24 @@ fn line_html(l: &Line, cursor: Option<usize>, pad_to: usize) -> String {
 /// Lines `from..to` (absolute) of a screen, trailing empty lines dropped. Lines the terminal
 /// wrapped itself are joined again, so the page wraps them at word boundaries like the mock-up's
 /// blocks (and copying gives the original line).
-fn lines_html(sc: &Screen, from: usize, to: usize, cursor: Option<(usize, usize)>) -> String {
+fn lines_html(sc: &Screen, from: usize, to: usize, cursor: Option<(usize, usize)>, last_cols: Option<usize>) -> String {
     let mut lines: Vec<String> = vec![];
     let mut last_non_empty = 0;
     let mut joining = false;
     for abs in from..to {
         let Some(l) = sc.line_abs(abs) else { continue };
+        // The last line may end where the next prompt begins.
+        let cut;
+        let l = match last_cols {
+            Some(c) if abs + 1 == to => {
+                let mut x = l.clone();
+                x.cells.truncate(c);
+                x.wrapped = false;
+                cut = x;
+                &cut
+            }
+            _ => l,
+        };
         let cur = cursor.filter(|(r, _)| *r == abs).map(|(_, c)| c);
         let h = line_html(l, cur, if l.wrapped { sc.cols() } else { 0 });
         if joining {
@@ -320,6 +348,7 @@ impl App {
             exited: None,
             native_cwd: cwd.clone(),
             paint_due: false,
+            done: None,
         }));
         send(json!({ "t": "open", "sid": sid, "rows": rows, "cols": cols, "cwd": cwd }));
     }
@@ -391,11 +420,16 @@ impl App {
             prompt,
             out: String::new(),
             run_id: Some(run_id),
+            real_id: run_id,
             snap: Some(Snap { cwd: snap_cwd, branch: snap_branch, t: now }),
         });
         let t = self.term_mut(id).unwrap();
         t.phase = Phase::Sent;
         t.run = Some(run_id);
+        // The previous block is final now; what scrolled away is in the blocks already.
+        t.done = None;
+        let keep = t.vt.primary().cursor_abs();
+        t.vt.primary_mut().trim_before(keep);
         // Until the shell says where the output starts, assume the line after the prompt
         // (a parse error or a continuation prompt shows there).
         t.start = t.vt.primary().cursor_abs() + 1;
@@ -491,7 +525,22 @@ impl App {
                 Some(Event::Title(_)) | Some(Event::Bell) | None => {}
             }
         }
+        self.repaint_done(sid);
         self.schedule_paint(sid);
+    }
+
+    /// Output that lands in a finished block after the fact (a terminal painting late).
+    fn repaint_done(&mut self, sid: u32) {
+        let Some(t) = self.term(sid) else { return };
+        let Some(d) = t.done.filter(|_| t.phase == Phase::Prompt) else { return };
+        let out = t.done_html(&d);
+        let s = self.sess_mut(sid);
+        if let Some(b) = s.blocks.iter_mut().find(|b| b.real_id == d.run) {
+            if b.out != out {
+                b.out = out;
+                self.refresh_session(sid);
+            }
+        }
     }
 
     /// Marks from the shell integration.
@@ -503,7 +552,7 @@ impl App {
                 if t.phase == Phase::Sent {
                     t.phase = Phase::Running;
                     t.start = t.vt.primary().cursor_abs();
-                    t.vt.primary_mut().reset_touched();
+                    t.vt.primary_mut().reset_marks();
                 }
             }
             Some("D") => {
@@ -524,9 +573,6 @@ impl App {
                 }
                 let t = self.term_mut(sid).unwrap();
                 t.phase = Phase::Prompt;
-                // What scrolled away is in the blocks already.
-                let keep = t.vt.primary().cursor_abs();
-                t.vt.primary_mut().trim_before(keep);
                 send(json!({ "t": "place", "sid": sid, "pwd": pwd }));
                 if let Some(next) = self.term_mut(sid).unwrap().queue.pop_front() {
                     let (cwd, b) = (self.sess(sid).cwd.clone(), self.sess(sid).branch.clone());
@@ -564,7 +610,10 @@ impl App {
     fn finish_command(&mut self, sid: u32, code: i32, ms: Option<i32>) {
         let Some(t) = self.term_mut(sid) else { return };
         let Some(run) = t.run.take() else { return };
-        let out = lines_html(t.vt.primary(), t.out_start(), t.vt.primary().end_abs(), None);
+        let (row, col) = (t.vt.primary().cursor_abs(), t.vt.primary().cursor().1);
+        let done = Done { run, from: t.out_start(), row, col };
+        t.done = Some(done);
+        let out = t.done_html(&done);
         let Some(bi) = self.sess(sid).blocks.iter().position(|b| b.run_id == Some(run)) else { return };
         let (cmd, snap) = {
             let b = &self.sess(sid).blocks[bi];
@@ -599,7 +648,7 @@ impl App {
             let cur_abs = t.vt.primary().cursor_abs();
             let _ = row;
             let cursor = t.vt.cursor_visible.then_some((cur_abs, col));
-            let out = lines_html(t.vt.primary(), t.out_start(), t.vt.primary().end_abs(), cursor);
+            let out = lines_html(t.vt.primary(), t.out_start(), t.vt.primary().end_abs(), cursor, None);
             if let Some(run) = t.run {
                 if let Some(b) = self.sess_mut(sid).blocks.iter_mut().find(|b| b.run_id == Some(run)) {
                     b.out = out;

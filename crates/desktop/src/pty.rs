@@ -219,7 +219,14 @@ mod sys {
                 return Err(std::io::Error::last_os_error());
             }
             let mut hpc: HPCON = 0;
-            let hr = CreatePseudoConsole(COORD { X: sp.cols as i16, Y: sp.rows as i16 }, in_r, out_w, 0, &mut hpc);
+            // Passthrough (Windows 11 24H2+): the program's VT output comes through as written,
+            // in order, instead of being re-rendered by conhost. Older systems refuse the flag.
+            const PSEUDOCONSOLE_PASSTHROUGH_MODE: u32 = 0x8;
+            let size = COORD { X: sp.cols as i16, Y: sp.rows as i16 };
+            let mut hr = if std::env::var_os("TERMINDOWS_NO_PASSTHROUGH").is_some() { -1 } else { CreatePseudoConsole(size, in_r, out_w, PSEUDOCONSOLE_PASSTHROUGH_MODE, &mut hpc) };
+            if hr < 0 {
+                hr = CreatePseudoConsole(size, in_r, out_w, 0, &mut hpc);
+            }
             CloseHandle(in_r);
             CloseHandle(out_w);
             if hr < 0 {

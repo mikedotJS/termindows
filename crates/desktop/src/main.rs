@@ -156,6 +156,13 @@ fn on_message(body: &str, proxy: &tao::event_loop::EventLoopProxy<Cmd>) {
             let res = pty::Pty::spawn(
                 &spawn,
                 move |data| {
+                    // TERMINDOWS_PTY_LOG=<file>: every byte the terminal receives, for debugging.
+                    if let Some(path) = std::env::var_os("TERMINDOWS_PTY_LOG") {
+                        use std::io::Write;
+                        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                            let _ = writeln!(f, "[{sid}] {:?}", data);
+                        }
+                    }
                     let _ = p1.send_event(Cmd::ToPage(json!({ "t": "pty", "sid": sid, "data": data }).to_string()));
                 },
                 move |code| {
