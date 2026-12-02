@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- C: command blocks. Two finished blocks (one green, one red) and the live prompt. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2a3c"/><stop offset="1" stop-color="#1e1e2e"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
+  <rect x="8.5" y="8.5" width="239" height="239" rx="55.5" fill="none" stroke="#ffffff" stroke-opacity=".08"/>
+  <rect x="44" y="52" width="168" height="44" rx="12" fill="#313244"/>
+  <rect x="58" y="66" width="44" height="16" rx="8" fill="#89b4fa"/>
+  <rect x="110" y="66" width="56" height="16" rx="8" fill="#585b70"/>
+  <circle cx="190" cy="74" r="8" fill="#a6e3a1"/>
+  <rect x="44" y="106" width="168" height="44" rx="12" fill="#313244"/>
+  <rect x="44" y="106" width="6" height="44" rx="3" fill="#f38ba8"/>
+  <rect x="58" y="120" width="44" height="16" rx="8" fill="#89b4fa"/>
+  <rect x="110" y="120" width="36" height="16" rx="8" fill="#585b70"/>
+  <circle cx="190" cy="128" r="8" fill="#f38ba8"/>
+  <path d="M52 170l24 18-24 18" fill="none" stroke="#cba6f7" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="92" y="196" width="40" height="12" rx="6" fill="#f5e0dc"/>
+</svg>
