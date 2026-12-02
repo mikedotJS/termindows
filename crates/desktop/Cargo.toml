@@ -1,6 +1,6 @@
 [package]
 name = "termindows"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 description = "termindows desktop app: the Rust/WASM UI in a native window (WebView2 on Windows)"
 
@@ -8,6 +8,8 @@ description = "termindows desktop app: the Rust/WASM UI in a native window (WebV
 tao = "0.38"
 wry = "0.58"
 serde_json = "1"
+# The system clipboard, for Paste (the page can write it, reading needs permission prompts).
+arboard = { version = "3", default-features = false }
 
 [build-dependencies]
 embed-resource = "3"

@@ -162,6 +162,40 @@ impl App {
             );
         }
         dom::set_html(&id("tabs"), &h);
+        self.save_tabs();
+        // Ctrl+Tab's most-recently-used order.
+        if let Some(k) = self.tab_key(self.cur) {
+            self.mru.retain(|x| *x != k);
+            self.mru.insert(0, k);
+        }
+        let _ = dom::root().class_list().toggle_with_force("onetab", self.tabs.len() == 1 && !self.cfg.b("alwaysTabs"));
+    }
+    /// A tab's identity across reorders: its session id (0 for Settings).
+    pub fn tab_key(&self, i: usize) -> Option<u32> {
+        match self.tabs.get(i)? {
+            Tab::Term { sid, .. } => Some(*sid),
+            Tab::Set { .. } => Some(0),
+        }
+    }
+    /// Ctrl+Tab / Ctrl+Shift+Tab: tab order, or most recently used first (settings' tab switcher).
+    pub fn switch_tab(&mut self, back: bool) {
+        let n = self.tabs.len();
+        if n < 2 {
+            return;
+        }
+        let next = if self.cfg.s("tabSwitcher") == "mru" {
+            let keys: Vec<Option<u32>> = (0..n).map(|i| self.tab_key(i)).collect();
+            let order: Vec<usize> = self.mru.iter().filter_map(|k| keys.iter().position(|x| *x == Some(*k))).collect();
+            let pos = if back { order.len().saturating_sub(1) } else { 1 };
+            order.get(pos).copied().unwrap_or((self.cur + 1) % n)
+        } else if back {
+            (self.cur + n - 1) % n
+        } else {
+            (self.cur + 1) % n
+        };
+        self.cur = next;
+        self.render_all();
+        self.focus_kb();
     }
 
     pub fn char_w(&mut self) -> f64 {
@@ -323,12 +357,27 @@ impl App {
         }
         self.toast_t = Some(dom::set_timeout(1800.0, || dom::set_hidden(&id("toast"), true)));
     }
+    /// Paste: in the desktop app the system clipboard (the host reads it and answers `clip`);
+    /// in the browser, what was copied in the page.
+    pub fn paste_clipboard(&mut self) {
+        if dom::is_app() {
+            crate::host::send_pub(serde_json::json!({ "t": "clip-read" }));
+        } else {
+            let c = self.clip.clone();
+            self.paste_text(&c);
+        }
+    }
     pub fn copy_text(&mut self, t: &str, label: Option<&str>) {
         if t.is_empty() {
             return;
         }
         self.clip = t.to_string();
-        dom::clipboard_write(t);
+        // "Text and HTML": a copy of the selection keeps its colors where HTML is pasted.
+        if self.cfg.s("copyFormat") != "text" && dom::selection_text() == t {
+            dom::clipboard_write_html(t);
+        } else {
+            dom::clipboard_write(t);
+        }
         let n = t.split('\n').count();
         let m = match label {
             Some(l) => l.to_string(),

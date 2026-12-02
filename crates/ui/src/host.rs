@@ -149,11 +149,62 @@ pub fn send_pub(v: Value) {
 }
 
 /// Desktop app: writes the settings to settings.json (the host does; nothing in the browser).
+/// The mock-up's settings that mean nothing in the desktop app (kept for the web demo).
+pub const APP_UNUSED: &[&str] = &["defTerm", "windowing", "acrylicTabs", "renderer", "fullRepaint"];
+
 pub fn save_settings_file(json: &str) {
     if dom::is_app() {
-        if let Ok(v) = serde_json::from_str::<Value>(json) {
+        if let Ok(mut v) = serde_json::from_str::<Value>(json) {
+            if let Some(m) = v.as_object_mut() {
+                for k in APP_UNUSED {
+                    m.remove(*k);
+                }
+            }
             send(json!({ "t": "cfg-save", "settings": v }));
         }
+    }
+}
+
+thread_local! {
+    static INITED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// The tabs of this window (profile and folder of each), for "open tabs from the previous session".
+pub const TABS_KEY: &str = "termindows-tabs";
+
+impl App {
+    /// Remembers the open tabs: profile and real folder of each tab's focused pane.
+    pub fn save_tabs(&self) {
+        if self.real.is_none() {
+            return;
+        }
+        let list: Vec<Value> = (0..self.tabs.len())
+            .filter_map(|i| match &self.tabs[i] {
+                Tab::Term { sid, fp, .. } => {
+                    let s = self.sess(fp.unwrap_or(*sid));
+                    Some(json!({ "p": s.profile, "d": s.rcwd }))
+                }
+                _ => None,
+            })
+            .collect();
+        dom::storage_set(TABS_KEY, &Value::Array(list).to_string());
+    }
+    /// The launch size (columns × rows of the terminal) and centering, measured in the page: the
+    /// window grows or shrinks by the difference.
+    pub fn fit_launch_size(&mut self) {
+        if self.cfg.s("launchMode") != "default" || self.tabs.is_empty() || self.is_set() {
+            return;
+        }
+        let term = dom::id("term");
+        let (w, h) = (term.client_width() as f64, term.client_height() as f64);
+        if w <= 0.0 || h <= 0.0 {
+            return;
+        }
+        let cw = self.char_w();
+        let rowh = if self.cfg.n("fontSize") >= 16.0 { 24.0 } else { 20.0 };
+        // Inverse of pane_size(): cols = (w - 12 - 32) / cw, rows = (h - 8) / rowh.
+        let want_w = self.cfg.n("cols").clamp(10.0, 300.0) * cw + 44.0 + 0.5;
+        let want_h = self.cfg.n("rows").clamp(5.0, 120.0) * rowh + 8.0 + 0.5;
+        dom::ipc(&json!({ "t": "win-fit", "dw": (want_w - w).round(), "dh": (want_h - h).round(), "center": self.cfg.b("center") }).to_string());
     }
 }
 
@@ -593,6 +644,12 @@ impl App {
                     s.hist.extend(typed);
                 }
             }
+            Some("clip") => {
+                let t = m["text"].as_str().unwrap_or("").to_string();
+                if !t.is_empty() {
+                    self.paste_text(&t);
+                }
+            }
             Some("setup-found") => {
                 self.setup_found = Some(m.clone());
                 if self.ob.is_some() {
@@ -633,7 +690,9 @@ impl App {
                     return;
                 }
                 let dirty = self.is_dirty();
+                let was = self.cfg.b("startOnLogin");
                 self.cfg = crate::cfg::Cfg::from_value(&m["settings"]);
+                self.sync_startup(was);
                 dom::storage_set(crate::cfg::KEY, &self.cfg.to_json());
                 if self.draft.is_some() && !dirty {
                     self.draft = Some(self.cfg.clone());
@@ -942,13 +1001,37 @@ impl App {
             dom::set_hidden(&dom::id("ob"), true);
         }
         self.real = Some(real);
-        let ids: Vec<u32> = self.sessions.keys().copied().collect();
-        for sid in ids {
-            let s = self.sess_mut(sid);
-            s.hist.clear();
-            s.motd = motd.clone();
-            s.cwd = vec!["~".to_string()];
-            self.open_term(sid, None);
+        let first = !INITED.with(|i| i.replace(true));
+        // "Open tabs from the previous session": the tabs saved last time (profile and folder of
+        // each) replace the default tab, whose shell has not started yet.
+        let saved: Vec<Value> = if first && self.cfg.s("firstWindow") == "persistedWindowLayout" && EARLY.with(|e| e.borrow().is_empty()) {
+            dom::storage_get(TABS_KEY).and_then(|t| serde_json::from_str::<Vec<Value>>(&t).ok()).unwrap_or_default()
+        } else {
+            vec![]
+        };
+        if !saved.is_empty() {
+            self.tabs.clear();
+            self.sessions.clear();
+            for t in &saved {
+                self.next_term_profile = t["p"].as_str().filter(|p| crate::settings::PROFS.contains(p)).map(str::to_string);
+                self.next_term_cwd = t["d"].as_str().map(str::to_string);
+                self.new_session(None);
+            }
+            self.cur = 0;
+        } else {
+            let ids: Vec<u32> = self.sessions.keys().copied().collect();
+            for sid in ids {
+                let profile = self.default_profile();
+                let s = self.sess_mut(sid);
+                s.hist.clear();
+                s.motd = motd.clone();
+                s.cwd = vec!["~".to_string()];
+                s.profile = profile;
+                self.open_term(sid, None);
+            }
+        }
+        if first {
+            self.fit_launch_size();
         }
         for (sid, line) in EARLY.with(|e| std::mem::take(&mut *e.borrow_mut())) {
             if let Some(t) = self.term_mut(sid) {

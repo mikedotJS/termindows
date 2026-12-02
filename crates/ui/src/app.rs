@@ -188,6 +188,8 @@ pub struct App {
     pub update: Option<String>,
     /// Desktop app: what the setup wizard found on this PC (the host's `setup-found`).
     pub setup_found: Option<serde_json::Value>,
+    /// Tabs (by `tab_key`) most recently used first, for Ctrl+Tab.
+    pub mru: Vec<u32>,
     pub exp_open: HashSet<String>,
     pub pal_sel: usize,
     pub pal_items: Vec<usize>,
@@ -253,6 +255,7 @@ impl App {
             out_cache: None,
             update: None,
             setup_found: None,
+            mru: vec![],
             exp_open: HashSet::new(),
             pal_sel: 0,
             pal_items: vec![],

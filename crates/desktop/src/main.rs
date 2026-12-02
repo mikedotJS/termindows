@@ -49,6 +49,11 @@ enum Cmd {
     Close,
     /// Close and run the downloaded update's installer.
     Update,
+    /// F11: full screen on / off.
+    ToggleFullscreen,
+    /// Grow or shrink the window by (dw, dh) logical pixels (the launch size in columns and
+    /// rows, measured by the page), and center it when asked.
+    Fit(f64, f64, bool),
     /// A message for the page: `window.__termindowsHost(<json>)`.
     ToPage(String),
 }
@@ -86,8 +91,18 @@ fn main() -> wry::Result<()> {
         let out = out.clone();
         update::start(move |s| out(s));
     }
+    // Settings that act before the page exists: launch mode, software rendering.
+    let settings = config::read().ok().flatten().unwrap_or_default();
+    let launch = settings["launchMode"].as_str().unwrap_or("default").to_string();
+    let software = settings["warp"].as_bool().unwrap_or(false);
+    if software && !cfg!(windows) {
+        // WebKitGTK: no GPU compositing.
+        std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
+    }
     let window = WindowBuilder::new()
         .with_title("Termindows")
+        .with_maximized(launch == "maximized")
+        .with_fullscreen((launch == "fullscreen").then_some(tao::window::Fullscreen::Borderless(None)))
         .with_inner_size(LogicalSize::new(1040.0, 664.0))
         .with_min_inner_size(LogicalSize::new(480.0, 320.0))
         .with_decorations(false)
@@ -111,7 +126,14 @@ fn main() -> wry::Result<()> {
         None
     };
     let mut web_context = wry::WebContext::new(data_dir);
-    let builder = WebViewBuilder::new_with_web_context(&mut web_context)
+    let builder = WebViewBuilder::new_with_web_context(&mut web_context);
+    #[cfg(windows)]
+    let builder = {
+        // Software rendering: WebView2 without the GPU.
+        use wry::WebViewBuilderExtWindows;
+        if software { builder.with_additional_browser_args("--disable-gpu --disable-gpu-compositing") } else { builder }
+    };
+    let builder = builder
         .with_url(url)
         .with_devtools(cfg!(debug_assertions))
         .with_custom_protocol("termindows".into(), |_id, req: Request<Vec<u8>>| {
@@ -129,6 +151,11 @@ fn main() -> wry::Result<()> {
                 "max" => Cmd::ToggleMaximize,
                 "close" => Cmd::Close,
                 "update" => Cmd::Update,
+                "fullscreen" => Cmd::ToggleFullscreen,
+                _ if body.starts_with(r#"{"t":"win-fit""#) => {
+                    let v: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
+                    Cmd::Fit(v["dw"].as_f64().unwrap_or(0.0), v["dh"].as_f64().unwrap_or(0.0), v["center"].as_bool().unwrap_or(false))
+                }
                 _ => {
                     host::on_message(body, &out);
                     return;
@@ -162,6 +189,26 @@ fn main() -> wry::Result<()> {
                 if update::apply() {
                     host::kill_all();
                     *control_flow = ControlFlow::Exit
+                }
+            }
+            Event::UserEvent(Cmd::ToggleFullscreen) => {
+                window.set_fullscreen(if window.fullscreen().is_some() { None } else { Some(tao::window::Fullscreen::Borderless(None)) });
+            }
+            Event::UserEvent(Cmd::Fit(dw, dh, center)) => {
+                if !window.is_maximized() && window.fullscreen().is_none() {
+                    let sf = window.scale_factor();
+                    let cur = window.inner_size().to_logical::<f64>(sf);
+                    let size = LogicalSize::new((cur.width + dw).max(480.0), (cur.height + dh).max(320.0));
+                    window.set_inner_size(size);
+                    if center {
+                        if let Some(m) = window.current_monitor() {
+                            let (mp, ms) = (m.position(), m.size());
+                            let outer = window.outer_size();
+                            let x = mp.x + (ms.width as i32 - outer.width as i32).max(0) / 2;
+                            let y = mp.y + (ms.height as i32 - outer.height as i32).max(0) / 2;
+                            window.set_outer_position(tao::dpi::PhysicalPosition::new(x, y));
+                        }
+                    }
                 }
             }
             Event::UserEvent(Cmd::ToPage(json)) => {

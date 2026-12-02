@@ -196,7 +196,7 @@ impl App {
         if let Some(r) = &self.real {
             // Desktop app: the file itself, as saved (Ctrl+S writes it; edits to it apply at once).
             let v: serde_json::Value = serde_json::from_str(&self.cfg.to_json()).unwrap_or_default();
-            let sorted: std::collections::BTreeMap<String, serde_json::Value> = v.as_object().map(|m| m.clone().into_iter().collect()).unwrap_or_default();
+            let sorted: std::collections::BTreeMap<String, serde_json::Value> = v.as_object().map(|m| m.clone().into_iter().filter(|(k, _)| !crate::host::APP_UNUSED.contains(&k.as_str())).collect()).unwrap_or_default();
             let pretty = serde_json::to_string_pretty(&sorted).unwrap_or_default();
             return format!(
                 r#"<div class="json"><button class="btn" data-openjson="{}">Open in editor</button>{}</div>"#,
@@ -279,25 +279,33 @@ impl App {
 
     fn pages(&self) -> Vec<Page> {
         let d = self.d();
+        // The desktop app lists only settings that do something there (the web demo keeps the
+        // mock-up's full set); those read at launch say so.
+        let app = self.real.is_some();
+        const NEXT: &str = " Applies the next time Termindows starts.";
         let name = |k: &str| d.s(&format!("{k}Name"));
-        let mut startup = vec![
-            card("user", "Default profile", "Opened at launch and with the + button.", self.sel("defaultProfile", &[("zsh", name("zsh")), ("ps", name("ps")), ("cmd", name("cmd"))])),
-            card("window", "Default terminal application", "Used when a command-line program is launched on its own.", self.sel_s("defTerm", &[("wt", "Termindows"), ("conhost", "Windows Console Host"), ("auto", "Let Windows decide")])),
-            card("power", "Launch on machine startup", "", self.tog("startOnLogin")),
-            card("restore", "When Termindows starts", "", self.sel_s("firstWindow", &[("defaultProfile", "Open a tab with the default profile"), ("persistedWindowLayout", "Open tabs from the previous session")])),
-            card("max", "Launch mode", "How the window appears when it opens.", self.sel_s("launchMode", &[("default", "Default"), ("maximized", "Maximized"), ("fullscreen", "Full screen"), ("focus", "Focus"), ("maximizedFocus", "Maximized focus")])),
-            card("stack", "New instance behavior", "", self.sel_s("windowing", &[("useNew", "Create a new window"), ("useExisting", "Attach to the most recent window"), ("useAnyExisting", "Attach to the most recent window on any desktop")])),
-        ];
+        let mut startup = vec![card("user", "Default profile", "Opened at launch and with the + button.", self.sel("defaultProfile", &[("zsh", name("zsh")), ("ps", name("ps")), ("cmd", name("cmd"))]))];
+        if !app {
+            startup.push(card("window", "Default terminal application", "Used when a command-line program is launched on its own.", self.sel_s("defTerm", &[("wt", "Termindows"), ("conhost", "Windows Console Host"), ("auto", "Let Windows decide")])));
+        }
+        startup.push(card("power", if app { "Launch when you sign in" } else { "Launch on machine startup" }, "", self.tog("startOnLogin")));
+        startup.push(card("restore", "When Termindows starts", "", self.sel_s("firstWindow", &[("defaultProfile", "Open a tab with the default profile"), ("persistedWindowLayout", "Open tabs from the previous session")])));
+        if app {
+            startup.push(card("max", "Launch mode", &format!("How the window appears when it opens.{NEXT}"), self.sel_s("launchMode", &[("default", "Default"), ("maximized", "Maximized"), ("fullscreen", "Full screen")])));
+        } else {
+            startup.push(card("max", "Launch mode", "How the window appears when it opens.", self.sel_s("launchMode", &[("default", "Default"), ("maximized", "Maximized"), ("fullscreen", "Full screen"), ("focus", "Focus"), ("maximizedFocus", "Maximized focus")])));
+            startup.push(card("stack", "New instance behavior", "", self.sel_s("windowing", &[("useNew", "Create a new window"), ("useExisting", "Attach to the most recent window"), ("useAnyExisting", "Attach to the most recent window on any desktop")])));
+        }
         startup.push(Card {
             ic: "grid",
             t: "Launch size".into(),
-            d: format!("{} columns · {} rows", d.s("cols"), d.s("rows")),
+            d: format!("{} columns · {} rows{}", d.s("cols"), d.s("rows"), if app { NEXT } else { "" }),
             c: Ctl::None,
             col: false,
             raw: None,
             exp: Some(vec![("Columns".into(), self.numc("cols", 10, 300)), ("Rows".into(), self.numc("rows", 5, 120))]),
         });
-        startup.push(card("center", "Center on launch", "", self.tog("center")));
+        startup.push(card("center", "Center on launch", if app { NEXT.trim() } else { "" }, self.tog("center")));
         startup.push(card("restore", "First-launch setup", "Walk through shell, theme and Windows integration again.", r#"<button class="btn" data-runsetup>Run setup</button>"#.into()));
         let actions: Vec<Card> = [
             ("New tab", &["Ctrl", "Shift", "T"][..]),
@@ -328,7 +336,7 @@ impl App {
                 card("hide", "Hide from the dropdown", "", self.tog(&format!("{k}Hidden"))),
             ]
         };
-        vec![
+        let mut pages = vec![
             Page { id: "startup", t: "Startup".into(), ic: "power", prof: None, g: vec![grp("", startup)] },
             Page {
                 id: "interact",
@@ -338,7 +346,7 @@ impl App {
                 g: vec![
                     grp("Selection", vec![
                         card("copy", "Automatically copy selection to clipboard", "Text you select with the mouse is copied right away.", self.tog("copyOnSelect")),
-                        card("doc", "Text format when copying", "", self.sel_s("copyFormat", &[("text", "Plain text only"), ("html", "HTML"), ("all", "All formats")])),
+                        if app { card("doc", "Text format when copying", "", self.sel_s("copyFormat", &[("text", "Plain text only"), ("html", "Text and HTML (keeps colors)")])) } else { card("doc", "Text format when copying", "", self.sel_s("copyFormat", &[("text", "Plain text only"), ("html", "HTML"), ("all", "All formats")])) },
                         card("text", "Word delimiters", "Characters that stop a double-click selection.", self.txt("wordDelims", "mono")),
                     ]),
                     grp("Pasting", vec![
@@ -348,7 +356,7 @@ impl App {
                     ]),
                     grp("Tabs", vec![
                         card("alert", "Warn when closing more than one tab", "Before closing a window that holds several tabs.", self.tog("confirmClose")),
-                        card("tabs", "Tab switcher (Ctrl+Tab)", "", self.sel_s("tabSwitcher", &[("mru", "Most recently used order"), ("inOrder", "Tab order"), ("disabled", "Disabled")])),
+                        if app { card("tabs", "Ctrl+Tab order", "", self.sel_s("tabSwitcher", &[("mru", "Most recently used"), ("inOrder", "Tab order")])) } else { card("tabs", "Tab switcher (Ctrl+Tab)", "", self.sel_s("tabSwitcher", &[("mru", "Most recently used order"), ("inOrder", "Tab order"), ("disabled", "Disabled")])) },
                     ]),
                 ],
             },
@@ -403,7 +411,19 @@ impl App {
             Page { id: "p-ps", t: name("ps"), ic: "", prof: Some("ps"), g: vec![grp("General", general("ps"))] },
             Page { id: "p-cmd", t: name("cmd"), ic: "", prof: Some("cmd"), g: vec![grp("General", general("cmd"))] },
             Page { id: "json", t: "settings.json".into(), ic: "braces", prof: None, g: vec![grp("", vec![raw(self.json_html())])] },
-        ]
+        ];
+        if app {
+            for pg in pages.iter_mut() {
+                for g in pg.g.iter_mut() {
+                    g.c.retain(|c| c.t != "Acrylic in tab row");
+                }
+                if pg.id == "render" {
+                    // The page is drawn by the system's web view: its GPU use is the one choice.
+                    pg.g = vec![grp("", vec![card("monitor", "Software rendering", &format!("Draw without the GPU, for machines whose graphics driver misbehaves.{NEXT}"), self.tog("warp"))])];
+                }
+            }
+        }
+        pages
     }
 
     pub fn render_settings(&mut self, keep_focus: bool) {
@@ -516,10 +536,20 @@ impl App {
     }
     pub fn save_settings(&mut self) {
         let Some(d) = self.draft.clone() else { return };
+        let was = self.cfg.b("startOnLogin");
         self.cfg = d;
+        self.sync_startup(was);
         self.cfg.save();
         self.apply_cfg();
         self.render_all();
+    }
+    /// Desktop app: "Launch when you sign in" is a system entry (Run key / XDG autostart): it
+    /// changes when the setting does.
+    pub fn sync_startup(&self, was: bool) {
+        let now = self.cfg.b("startOnLogin");
+        if self.real.is_some() && now != was {
+            crate::host::send_pub(serde_json::json!({ "t": "startup", "on": now }));
+        }
     }
     pub fn discard_settings(&mut self) {
         if self.draft.is_none() {

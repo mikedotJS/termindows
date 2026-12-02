@@ -96,8 +96,12 @@ impl App {
                 self.close_tab(c)
             }
             Act::NextTab => {
-                self.cur = (self.cur + 1) % self.tabs.len();
-                self.render_all();
+                if self.real.is_some() {
+                    self.switch_tab(false);
+                } else {
+                    self.cur = (self.cur + 1) % self.tabs.len();
+                    self.render_all();
+                }
             }
             Act::Clear => {
                 if self.is_set() {
@@ -112,10 +116,7 @@ impl App {
             Act::Max => toggle_max(),
             Act::Split(d) => self.split_pane(d),
             Act::ClosePane => self.close_pane(),
-            Act::Paste => {
-                let c = self.clip.clone();
-                self.paste_text(&c);
-            }
+            Act::Paste => self.paste_clipboard(),
             Act::SelectAll => crate::clip::select_all(self),
             Act::Setup => self.open_setup(),
             Act::Theme(t) => self.set_theme(t),

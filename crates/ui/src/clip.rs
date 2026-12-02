@@ -191,10 +191,7 @@ impl App {
                 self.focus_kb();
             }
             "copy" => self.copy_text(&d.sel, None),
-            "paste" => {
-                let c = self.clip.clone();
-                self.paste_text(&c);
-            }
+            "paste" => self.paste_clipboard(),
             "all" => select_all(self),
             "right" => self.split_pane('v'),
             "down" => self.split_pane('h'),

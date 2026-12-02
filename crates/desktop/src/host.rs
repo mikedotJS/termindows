@@ -63,6 +63,11 @@ pub fn on_message(body: &str, out: &Sender) {
                 send(proxy, json!({ "t": "cfg-file", "error": format!("Launch on startup: {e}") }));
             }
         }
+        Some("clip-read") => {
+            // Paste: the system clipboard's text (what another program copied).
+            let text = arboard::Clipboard::new().and_then(|mut c| c.get_text()).unwrap_or_default();
+            send(proxy, json!({ "t": "clip", "text": text }));
+        }
         Some("cfg-save") => {
             if let Err(e) = config::write(&msg["settings"]) {
                 send(proxy, json!({ "t": "cfg-file", "error": format!("cannot write {}: {e}", config::path().display()) }));

@@ -131,6 +131,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:defa
 .status button:hover{background:var(--hover);color:var(--text)}
 .status .sp{flex:1;padding:0}
 .task2 .okf{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;color:var(--red);font-weight:700}
+/* "Always show tabs" off and a single tab: the tab strip goes, the caption buttons stay. */
+:root.onetab #tabs{visibility:hidden}
 .status .upd{background:var(--blue);color:var(--base);font-weight:600}
 .status .upd:hover{background:var(--blue);color:var(--base);filter:brightness(1.08)}
 .status .tsw{display:flex;gap:2px;height:20px;padding:2px;border-radius:4px;background:var(--hover)}

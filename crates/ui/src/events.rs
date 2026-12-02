@@ -33,6 +33,10 @@ fn zsh_key(a: &mut App, e: &KeyboardEvent) {
     if e.ctrl_key() && e.shift_key() {
         return;
     }
+    // Ctrl+Tab switches tabs (window handler): not a completion, not a key for the program.
+    if e.ctrl_key() && k == "Tab" {
+        return;
+    }
     if a.raw_keys(sid) {
         // A program is running: keys go to the terminal. Plain characters arrive via `input`.
         let printable = k.chars().count() == 1 && !e.ctrl_key() && !e.alt_key() && !e.meta_key();
@@ -216,6 +220,22 @@ pub fn wire() {
             }
         })
     });
+    // Double-click selects a word as settings' word delimiters define it.
+    listen(&id("term"), "dblclick", |e: MouseEvent| {
+        let (x, y) = dom::client_xy(&e);
+        with(|a| {
+            if a.is_set() {
+                return;
+            }
+            let delims = a.cfg.s("wordDelims");
+            if dom::select_word_at(x, y, &delims) {
+                let sel = dom::selection_text();
+                if !sel.is_empty() && a.cfg.b("copyOnSelect") {
+                    a.copy_text(&sel, None);
+                }
+            }
+        })
+    });
     listen(&kb, "focus", |_: Event| {
         let _ = id("term").class_list().add_1("focus");
     });
@@ -347,9 +367,12 @@ pub fn wire() {
             } else if e.ctrl_key() && e.shift_key() && k == "w" {
                 e.prevent_default();
                 a.close_pane();
+            } else if e.ctrl_key() && e.key() == "Tab" {
+                e.prevent_default();
+                a.switch_tab(e.shift_key());
             } else if e.key() == "F11" {
                 e.prevent_default();
-                toggle_max();
+                if dom::is_app() { dom::ipc("fullscreen") } else { toggle_max() }
             }
         })
     });
@@ -712,8 +735,7 @@ pub fn wire() {
                 a.copy_text(&dom::selection_text(), None);
             } else if ctrl && shift && code == "KeyV" {
                 e.prevent_default();
-                let c = a.clip.clone();
-                a.paste_text(&c);
+                a.paste_clipboard();
             } else if ctrl && shift && code == "KeyA" {
                 e.prevent_default();
                 crate::clip::select_all(a);

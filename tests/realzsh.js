@@ -297,6 +297,8 @@ async function func(browser) {
   env.TERMINDOWS_PTY_LOG = path.join(OUT, 'func-pty.log');
   const cfgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-cfg-'));
   env.TERMINDOWS_CONFIG_DIR = cfgDir;
+  const xdg = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-xdg-'));
+  if (!WIN) env.XDG_CONFIG_HOME = xdg;
   const B = await open(browser, { real: true, env, clock: false });
   const p = B.page;
   await p.click('#term').catch(() => {});
@@ -465,6 +467,37 @@ async function func(browser) {
     for (const t0 = Date.now(); Date.now() - t0 < 8000; await sleep(200)) if ((await p.evaluate(() => document.documentElement.getAttribute('data-tt'))) === theme0) break;
     await sleep(1500);
   }
+  // Settings that act: launch at sign-in (system entry), word delimiters for double-click,
+  // Ctrl+Tab in most-recently-used order, "always show tabs" off.
+  {
+    const file = path.join(cfgDir, 'settings.json');
+    const base = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const startupOn = () => {
+      if (!WIN) return fs.existsSync(path.join(xdg, 'autostart', 'termindows.desktop'));
+      try { return /Termindows/.test(require('child_process').execSync('reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v Termindows', { encoding: 'utf8' })); } catch (e) { return false; }
+    };
+    const until = async (f, ms = 8000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(200)) if (await f()) return true; return false; };
+    fs.writeFileSync(file, JSON.stringify({ ...base, startOnLogin: true, wordDelims: ' ', tabSwitcher: 'mru', alwaysTabs: false }, null, 2));
+    await ok('"Launch when you sign in" on creates the system entry', await until(startupOn));
+    await ok('"Always show tabs" off hides the strip with one tab', await until(() => p.evaluate(() => document.documentElement.classList.contains('onetab'))));
+    await run('echo pre foo-bar.baz/qux post');
+    const box = await p.evaluate(() => { const b = [...document.querySelectorAll('#out .blk')].pop(); const pre = b.querySelector('pre.out'); const n = pre.firstChild && pre.firstChild.nodeType === 3 ? pre.firstChild : document.createTreeWalker(pre, NodeFilter.SHOW_TEXT).nextNode(); const i = n.data.indexOf('bar'); const r = document.createRange(); r.setStart(n, i + 1); r.setEnd(n, i + 2); const q = r.getBoundingClientRect(); return { x: q.x + q.width / 2, y: q.y + q.height / 2 }; });
+    await p.mouse.dblclick(box.x, box.y);
+    const sel = await p.evaluate(() => getSelection().toString());
+    await ok('double-click selects up to the configured delimiters', sel === 'foo-bar.baz/qux', sel);
+    await p.evaluate(() => getSelection().removeAllRanges());
+    await p.keyboard.press('Control+Shift+KeyT'); await waitPrompt(p);
+    await p.keyboard.press('Control+Shift+KeyT'); await waitPrompt(p);
+    await p.click('#tabs .tab[data-i="0"]'); await sleep(300);
+    await p.keyboard.press('Control+Tab'); await sleep(300);
+    const cur = await p.evaluate(() => document.querySelector('#tabs .tab.on').dataset.i);
+    await ok('Ctrl+Tab goes to the most recently used tab', cur === '2', cur);
+    for (let i = 0; i < 2; i++) { await p.click('#tabs .tab[data-i="1"] [data-x]').catch(() => {}); await sleep(400); }
+    fs.writeFileSync(file, JSON.stringify(base, null, 2));
+    await ok('"Launch when you sign in" off removes it', await until(async () => !startupOn()));
+    await p.click('#tabs .tab[data-i="0"]').catch(() => {});
+    await sleep(800);
+  }
   // Profiles run their own command in their own folder: Command Prompt is the real cmd.exe on
   // Windows; elsewhere, where there is no cmd.exe, the tab says so and runs zsh.
   {
@@ -493,7 +526,7 @@ async function func(browser) {
   }
   // termindows' own commands still work.
   await run('clear');
-  await ok('clear empties the pane', await p.evaluate(() => document.querySelectorAll('#out .blk').length === 0));
+  await ok('clear empties the pane', await p.evaluate(() => document.querySelectorAll('#out .blk').length === 0), await p.evaluate(() => [document.querySelectorAll('#tabs .tab').length, document.querySelector('#tabs .tab.on').innerText, document.querySelectorAll('#out .blk').length, document.activeElement.id, document.getElementById('out').innerText.slice(-300)].join(' / ')));
   // exit ends the shell; the last tab is replaced by a fresh one that loads .zshrc again.
   await p.keyboard.type('exit'); await p.keyboard.press('Enter'); await sleep(1500); await waitPrompt(p);
   await expect('echo $TW_RC_LOADED-again', /^yes-again$/m);

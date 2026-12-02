@@ -178,6 +178,50 @@ pub fn clipboard_write(t: &str) {
     let _ = p.catch(&noop);
     noop.forget();
 }
+/// Copies `t` as plain text and, alongside, the current selection as HTML whose colors and weights
+/// are the ones on screen (inlined, since the page's CSS variables mean nothing elsewhere).
+pub fn clipboard_write_html(t: &str) {
+    const JS: &str = r#"
+const s = getSelection(); let h = '';
+if (s.rangeCount) {
+  const r = s.getRangeAt(0); const root = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentNode;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  while (w.nextNode()) {
+    const n = w.currentNode; if (!r.intersectsNode(n)) continue;
+    let a = 0, b = n.data.length; if (n === r.startContainer) a = r.startOffset; if (n === r.endContainer) b = r.endOffset;
+    const c = getComputedStyle(n.parentElement);
+    h += '<span style="color:' + c.color + ';font-weight:' + c.fontWeight + '">' + esc(n.data.slice(a, b)) + '</span>';
+  }
+}
+const bg = getComputedStyle(document.getElementById('term') || document.body).backgroundColor;
+const html = '<pre style="font-family:' + getComputedStyle(document.body).getPropertyValue('--mono') + ';background:' + bg + '">' + h + '</pre>';
+const item = new ClipboardItem({ 'text/plain': new Blob([t], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) });
+navigator.clipboard.write([item]).catch(() => navigator.clipboard.writeText(t).catch(() => {}));
+"#;
+    let f = js_sys::Function::new_with_args("t", JS);
+    if f.call1(&JsValue::NULL, &JsValue::from_str(t)).is_err() {
+        clipboard_write(t);
+    }
+}
+/// Selects the word under (x, y): the characters around it up to one of `delims` (or a space).
+pub fn select_word_at(x: f64, y: f64, delims: &str) -> bool {
+    const JS: &str = r#"
+const r = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
+if (!r || r.startContainer.nodeType !== 3) return false;
+const n = r.startContainer, t = n.data, stop = (c) => c === undefined || /\s/.test(c) || d.includes(c);
+let a = r.startOffset, b = r.startOffset;
+if (stop(t[a]) && a > 0 && !stop(t[a - 1])) a--, b--;
+if (stop(t[a])) return false;
+while (a > 0 && !stop(t[a - 1])) a--;
+while (b < t.length && !stop(t[b])) b++;
+const s = getSelection(), w = document.createRange();
+w.setStart(n, a); w.setEnd(n, b); s.removeAllRanges(); s.addRange(w);
+return true;
+"#;
+    let f = js_sys::Function::new_with_args("x,y,d", JS);
+    f.call3(&JsValue::NULL, &JsValue::from_f64(x), &JsValue::from_f64(y), &JsValue::from_str(delims)).map(|v| v.as_bool() == Some(true)).unwrap_or(false)
+}
 /// `navigator.clipboard.writeText(t).then(done,done)`.
 pub fn clipboard_write_then(t: &str, done: impl FnOnce() + 'static) {
     let cb: web_sys::Clipboard = win().navigator().clipboard();
