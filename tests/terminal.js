@@ -218,7 +218,14 @@ const STEPS = [
   console.log(`terminal area: sim ${sizes[0]}, real ${sizes[1]}`);
   if (sizes[0] !== sizes[1]) throw new Error('terminal areas differ');
   let fails = 0, n = 0;
-  const freeze = (page, t) => page.evaluate((t) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = t; } }, t);
+  // The sample is the newest block's entrance; every other animation is finished first (a re-render
+  // restarts them all, and how far they got in real time differs between the two pages).
+  const freeze = (page, t) => page.evaluate((t) => {
+    const last = [...document.querySelectorAll('#out .blk')].pop();
+    for (const a of document.getAnimations()) {
+      if (a.effect && a.effect.target === last) { a.pause(); a.currentTime = t; } else { try { a.finish(); } catch (_) { a.pause(); a.currentTime = 0; } }
+    }
+  }, t);
   const check = async (label, frozen) => {
     const [a, b] = await Promise.all([stable(A.page, A.page.locator('#term'), frozen), stable(B.page, B.page.locator('#term'), frozen)]);
     const d = diff(a, b);

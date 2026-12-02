@@ -223,7 +223,14 @@ async function pixel(browser) {
     else { fails++; console.log(`✗ ${label.slice(0, 70)}: ${d.n === -1 ? d.size : d.n + ' px, box ' + d.box.join(',')}`); }
     if (d.n !== 0 || process.env.SAVE) { fs.writeFileSync(path.join(OUT, 'px-' + tag + '-sim.png'), a); fs.writeFileSync(path.join(OUT, 'px-' + tag + '-real.png'), b); }
   };
-  const freeze = (page, t) => page.evaluate((t) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = t; } }, t);
+  // The sample is the newest block's entrance; every other animation is finished first (a re-render
+  // restarts them all, and how far they got in real time differs between the two pages).
+  const freeze = (page, t) => page.evaluate((t) => {
+    const last = [...document.querySelectorAll('#out .blk')].pop();
+    for (const a of document.getAnimations()) {
+      if (a.effect && a.effect.target === last) { a.pause(); a.currentTime = t; } else { try { a.finish(); } catch (_) { a.pause(); a.currentTime = 0; } }
+    }
+  }, t);
   const command = async (line, frames) => {
     await A.page.keyboard.type(line);
     await B.page.keyboard.type(line);
