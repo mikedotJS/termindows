@@ -14,27 +14,32 @@ src=${1:?usage: zsh-suite.sh <zsh source tree> [<i>/<n>]}
 shard=${2:-0/1}; si=${shard%/*}; sn=${shard#*/}
 limit=${ZSH_TEST_TIMEOUT:-300}
 ok=0 failed=0 skipped=0 timedout=0
+log=$(mktemp); trap 'rm -f "$log"' EXIT
 k=-1
 for f in "$src"/Test/*.ztst; do
   k=$((k + 1)); [ $((k % sn)) -eq "$si" ] || continue
   name=$(basename "$f" .ztst)
   t0=$(date +%s)
+  echo "zsh-suite: start $name"
   # --foreground: the tests run interactive zsh with job control on the terminal; in timeout's own
   # (background) process group they would be stopped by SIGTTOU. Stdin stays the terminal, as
-  # under make check.
-  log=$(timeout --foreground -k 10 "$limit" make -s -C "$src" check TESTNUM="$name" 2>&1)
+  # under make check. The output goes to a file, not $(...): a command substitution would wait
+  # for every process holding the pipe, including a hung test's zsh that timeout does not kill.
+  timeout --foreground -k 10 "$limit" make -s -C "$src" check TESTNUM="$name" > "$log" 2>&1
   code=$?
   if [ $code -eq 124 ] || [ $code -eq 137 ]; then
     r=TIMEOUT; timedout=$((timedout + 1))
-    # --foreground only kills make: end the test's own zsh processes too.
-    pkill -KILL -f "$src/Src/zsh" 2>/dev/null
-  elif printf '%s\n' "$log" | grep -q '^1 successful test script, 0 failures, 0 skipped'; then
+    echo "    still running:"; ps -ef 2>/dev/null | grep -E 'Src/zsh|make' | grep -v grep | sed 's/^/    /' | head -n 10
+    tail -n 15 "$log" | sed 's/^/    /'
+    # --foreground only kills make: end the test's own zsh processes (../Src/zsh) too.
+    pkill -KILL -f 'Src/zsh' 2>/dev/null
+  elif grep -q '^1 successful test script, 0 failures, 0 skipped' "$log"; then
     r=ok; ok=$((ok + 1))
-  elif printf '%s\n' "$log" | grep -q '^0 successful test scripts, 0 failures, 1 skipped'; then
+  elif grep -q '^0 successful test scripts, 0 failures, 1 skipped' "$log"; then
     r=skip; skipped=$((skipped + 1))
   else
     r=FAIL; failed=$((failed + 1))
-    printf '%s\n' "$log" | tail -n 15 | sed 's/^/    /'
+    tail -n 15 "$log" | sed 's/^/    /'
   fi
   echo "zsh-suite: $name $r ($(( $(date +%s) - t0 ))s)"
 done
