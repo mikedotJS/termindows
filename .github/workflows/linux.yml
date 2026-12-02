@@ -1,5 +1,5 @@
-# Linux: emulator unit tests, the pixel suites (web build vs reference, real terminal vs mock-up
-# with canned bytes and with a real zsh) and the real-zsh functional checks.
+# Linux: emulator unit tests, the real-zsh checks (functional, setup wizard), the web build on a
+# real shell, and zsh's own test suite outside and inside termindows.
 name: linux
 
 on:
@@ -43,15 +43,12 @@ jobs:
           ./build.sh
           cargo build --release -p termindows -p termindows-serve
 
-      - name: Pixel suites and real-zsh checks
+      - name: Real-zsh checks and the web build on a real shell
         run: |
           npm install --no-save playwright@1.63.0
           npx playwright install --with-deps chromium
           ./target/release/termindows-serve . 8765 &
           sleep 2
-          node tests/pixel.js http://127.0.0.1:8765 tests/out
-          node tests/terminal.js http://127.0.0.1:8765 tests/out-terminal
-          CONPTY=1 node tests/terminal.js http://127.0.0.1:8765 tests/out-terminal-conpty
           node tests/realzsh.js http://127.0.0.1:8765 tests/out-realzsh all
           node tests/web.js
 

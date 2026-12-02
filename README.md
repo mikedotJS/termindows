@@ -1,6 +1,6 @@
 # termindows
 
-A **zsh terminal for Windows**, built from a pixel-perfect mock-up and kept identical to it: a Windows 11 / Windows Terminal window, Catppuccin Mocha (dark) and Latte (light) themes, Warp-style command blocks, a rounded powerline prompt, autosuggestions, syntax highlighting, Tab completion, a command palette, a Settings page, the real Claude Code in a tab, split panes, a right-click menu with paste safety, and a first-launch setup wizard.
+A **zsh terminal for Windows**: a Windows 11 / Windows Terminal style window, Catppuccin Mocha (dark) and Latte (light) themes, Warp-style command blocks, a rounded powerline prompt, autosuggestions, syntax highlighting, Tab completion, a command palette, a Settings page, the real Claude Code in a tab, split panes, a right-click menu with paste safety, and a first-launch setup wizard.
 
 Grid: every size is a multiple of 4px. Shell rows are 20px (Cascadia Code 14/20) and the chrome uses 12/16. Tab row 40px, tabs 32px, caption buttons 46px, status bar 24px, taskbar 48px. Settings cards follow the WinUI SettingsCard defaults (min height 68px, padding 16px, 20px icon with a 20px gap, 4px between cards).
 
@@ -14,9 +14,8 @@ crates/serve   termindows-serve: serves the web build and connects each browser 
 crates/desktop termindows: the desktop app (native frameless window, system WebView, dist/ embedded)
 crates/vt      termindows-vt: the terminal emulator (from scratch, no dependencies)
 web/           index.html (head + module loader) and style.css
-reference/     the original HTML/JS mock-up, kept as the pixel reference
-tests/pixel.js pixel + motion parity harness (Playwright)
-tests/terminal.js the real terminal against the mock-up, pixel for pixel
+tests/realzsh.js the UI against a real zsh: functional checks, the setup wizard, zsh's own test suite
+tests/web.js   the web build on a real shell through termindows-serve
 ```
 
 Build and run (needs the `wasm32-unknown-unknown` target and `wasm-bindgen-cli` matching `Cargo.lock`):
@@ -24,18 +23,18 @@ Build and run (needs the `wasm32-unknown-unknown` target and `wasm-bindgen-cli` 
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
-./build.sh                                     # → dist/ (the UI) and dist-mockup/ (test-only, see below)
+./build.sh                                     # → dist/
 cargo build --release -p termindows -p termindows-serve
 ./target/release/termindows-serve dist 8080   # prints http://127.0.0.1:8080/?token=…
 ```
 
 Open the address `termindows-serve` prints: each browser tab runs on a real zsh (the server starts `termindows-host` for it; messages go out as POSTs, the shell's output comes back as server-sent events). The token in the address is the key: without it, or from another site, the server refuses to reach a shell, and the page says that no shell is connected.
 
-**Nothing is simulated in what ships**, in the browser or in the app. The mock-up's scripted session (fake files and commands, a scripted Claude Code, a setup wizard on timers) survives only as a test fixture: `./build.sh` also builds the UI with the `mockup` feature into `dist-mockup/`, which the pixel tests compare with the original mock-up (`reference/`) and the real UI with.
+**Nothing is simulated**, in the browser or in the app: every command runs in a real shell. The page opened without a shell behind it says so.
 
 ### Desktop app (Windows .exe)
 
-`crates/desktop` wraps the same UI in a native window with [tao](https://crates.io/crates/tao) and [wry](https://crates.io/crates/wry): WebView2 (Chromium) on Windows, WebKitGTK on Linux. `dist/` is embedded in the binary and served through a custom protocol, so there is no server or port. In the app the mock desktop and taskbar are gone: the window is frameless, the tab row is the title bar (drag, double-click to maximize) and the caption buttons minimize, maximize and close the real window.
+`crates/desktop` wraps the same UI in a native window with [tao](https://crates.io/crates/tao) and [wry](https://crates.io/crates/wry): WebView2 (Chromium) on Windows, WebKitGTK on Linux. `dist/` is embedded in the binary and served through a custom protocol, so there is no server or port. The window is frameless: the tab row is the title bar (drag, double-click to maximize) and the caption buttons minimize, maximize and close the real window.
 
 ```sh
 ./build-desktop.sh            # native binary: target/release/termindows
@@ -44,7 +43,7 @@ Open the address `termindows-serve` prints: each browser tab runs on a real zsh 
 
 **Install on Windows:** run `termindows-setup.exe` (built by `./build-desktop.sh windows`, and by the Windows CI as the `termindows-setup` artifact). It installs Termindows in Program Files with a Start menu entry (desktop shortcut optional) and an uninstaller in Settings > Apps, installs the WebView2 runtime if it is missing, and, when zsh is not there yet, downloads MSYS2 into `C:\msys64` and installs zsh in it. CI runs it silently (`/S`) on a machine without MSYS2, then the installed app, then the uninstaller. The app keeps its WebView2 profile in `%LOCALAPPDATA%\Termindows`.
 
-**Nothing in the desktop app is a mock-up.** Each tab runs its profile's command line in its folder (zsh with the integration; PowerShell, cmd or anything else on its own screen; a program that is missing says so). Settings live in a real `settings.json` (`%LOCALAPPDATA%\Termindows`, or the XDG config folder), read at start, written on save, and applied at once when edited elsewhere. The setup wizard finds what is really installed and runs real steps (oh-my-zsh, dotfiles, PowerShell history and aliases, a managed section of `~/.zshrc`, File Explorer's "Open in Termindows", launch at sign-in). Every setting acts: launch at sign-in (Run key / XDG autostart), tabs from the previous session, launch mode, launch size and centering, copy as text or text + HTML with colors, double-click word delimiters, Ctrl+Tab in most-recently-used or tab order, always show tabs, software rendering, F11 full screen, paste from the system clipboard. The mock-up's settings with nothing real behind them (default terminal, new-instance behavior, acrylic tab row, graphics API, full repaint, focus mode) are not offered in the app; the mock-up build used by the tests keeps them.
+**Nothing in the desktop app is simulated.** Each tab runs its profile's command line in its folder (zsh with the integration; PowerShell, cmd or anything else on its own screen; a program that is missing says so). Settings live in a real `settings.json` (`%LOCALAPPDATA%\Termindows`, or the XDG config folder), read at start, written on save, and applied at once when edited elsewhere. The setup wizard finds what is really installed and runs real steps (oh-my-zsh, dotfiles, PowerShell history and aliases, a managed section of `~/.zshrc`, File Explorer's "Open in Termindows", launch at sign-in). Every setting acts: launch at sign-in (Run key / XDG autostart), tabs from the previous session, launch mode, launch size and centering, copy as text or text + HTML with colors, double-click word delimiters, Ctrl+Tab in most-recently-used or tab order, always show tabs, software rendering, F11 full screen, paste from the system clipboard. Settings that nothing real could stand behind (default terminal, new-instance behavior, acrylic tab row, graphics API, full repaint, focus mode) are not offered.
 
 **Releases and auto-update:** when the version in `crates/desktop/Cargo.toml` has no GitHub release yet, the Windows CI publishes `v<version>` with the installer it tested. The installed app checks the latest release a few seconds after it starts (`crates/desktop/src/update.rs`, through Windows' own `curl.exe`); when it is newer, it downloads the installer in the background and the status bar offers **Restart to update**, which runs the installer silently (`/S /RUN`) and starts the new version. `TERMINDOWS_NO_UPDATE=1` turns the check off. CI tests the whole loop: a newer release announced, the download, the silent install, the restart.
 
@@ -60,27 +59,16 @@ In the app every terminal pane is a real terminal, written from scratch for term
 - `crates/desktop/src/pty.rs`: the pseudo-terminal, straight on the OS: `openpty` + `setsid` on Linux/macOS, ConPTY (`CreatePseudoConsole`) on Windows.
 - `crates/desktop/src/shell.rs`: one interactive login zsh per pane (`C:\msys64\usr\bin\zsh.exe` on Windows, then MSYS2 or Git bash; `TERMINDOWS_SHELL` overrides). `ZDOTDIR` points at termindows' startup files, which load the user's own `.zshenv`, `.zprofile`, `.zshrc` and `.zlogin` first (plugins, aliases, functions, options, history file), then add two hooks that print private OSC marks (`6973;C` when a command starts, `6973;D;code;ms;home;pwd` before the next prompt).
 
-The UI keeps the mock-up's line editor, prompt and blocks: Enter sends the line to zsh (as a bracketed paste), the marks cut zsh's output into the block under the prompt, with the real exit code, duration, folder and git branch. While a command runs the keyboard goes to it (Ctrl+C, Ctrl+Z, `read`, REPLs, passwords); full-screen programs (vim, less, htop) get the whole pane; lines the terminal wrapped are joined so the page wraps them like the mock-up. Shell state lives in the shell, so `export`, `alias`, functions, `cd -`, `!!`, jobs and `fg` all behave as in any terminal.
+The UI has its own line editor, prompt and blocks: Enter sends the line to zsh (as a bracketed paste), the marks cut zsh's output into the block under the prompt, with the real exit code, duration, folder and git branch. While a command runs the keyboard goes to it (Ctrl+C, Ctrl+Z, `read`, REPLs, passwords); full-screen programs (vim, less, htop) get the whole pane; lines the terminal wrapped are joined so the page wraps them like the mock-up. Shell state lives in the shell, so `export`, `alias`, functions, `cd -`, `!!`, jobs and `fg` all behave as in any terminal.
 
-Tab runs zsh's own completion system (compsys): a zle widget lets `compadd` collect the matches and sends them back, and the mock-up's menu shows them. zsh's own prompt is left empty on purpose: termindows draws the mock-up's prompt, and the line editor's cursor tells where each command's output ends whatever order ConPTY delivers bytes in. If a startup file stops to ask something, the pane shows the terminal screen after 2.5 s so it can be answered.
+Tab runs zsh's own completion system (compsys): a zle widget lets `compadd` collect the matches and sends them back, and the UI's menu shows them. zsh's own prompt is left empty on purpose: termindows draws its own prompt, and the line editor's cursor tells where each command's output ends whatever order ConPTY delivers bytes in. If a startup file stops to ask something, the pane shows the terminal screen after 2.5 s so it can be answered.
 
-`tests/realzsh.js` runs the UI against a **real zsh** through `termindows-host` (the same host over stdin/stdout): `pixel` compares the mock-up with a real zsh in a HOME holding the mock-up's files (24/24 identical, motion frames included; only the duration is pinned to the simulation's 3 ms), `func` drives 49 real commands (builtins, expansions, history, heredocs, `read`, signals and jobs, colours, long output, Tab completion, vim, less, top, nano, man, a Python REPL, `exit`). Both run in CI on Linux and on Windows (MSYS2 zsh under ConPTY). Both jobs also run **zsh's own test suite** (64 `.ztst` scripts covering the grammar, every builtin, expansions, jobs, zle and modules). `tests/zsh-suite.sh` runs each script on its own under a time limit, once in a plain pseudo-terminal and once typed into termindows; every script must get the same result in both, and a script that times out fails the job.
+`tests/realzsh.js` runs the UI against a **real zsh** through `termindows-host` (the same host over stdin/stdout): `func` drives 49 real commands (builtins, expansions, history, heredocs, `read`, signals and jobs, colours, long output, Tab completion, vim, less, top, nano, man, a Python REPL, `exit`). Both run in CI on Linux and on Windows (MSYS2 zsh under ConPTY). Both jobs also run **zsh's own test suite** (64 `.ztst` scripts covering the grammar, every builtin, expansions, jobs, zle and modules). `tests/zsh-suite.sh` runs each script on its own under a time limit, once in a plain pseudo-terminal and once typed into termindows; every script must get the same result in both, and a script that times out fails the job.
 
 - Linux: Ubuntu's zsh 5.9 built from its sources, `make check` per script. 64 ok, 0 failed, 0 skipped, in both.
-- Windows: MSYS2's own zsh 5.9.2 (the shell termindows runs there) against the Test/ scripts of its source package (upstream 5.9.2 + MSYS2's patches), split over 20 parallel jobs; the reference run outside termindows is cached per zsh version. Every script gets the same result inside and outside termindows: 44 ok, 13 failed, 3 skipped, 5 timed out, in both. The failures and hangs are zsh's own under MSYS2/Cygwin (Windows permission bits for `chmod`/setgid tests, job-control and `zpty` behaviour, a module lookup from the copied binary), present without termindows too; the 5 `zpty` hangs keep that job red.
+- Windows: MSYS2's own zsh 5.9.2 (the shell termindows runs there) against the Test/ scripts of its source package (upstream 5.9.2 + MSYS2's patches), split over 20 parallel jobs; the reference run outside termindows is cached per zsh version. Every script gets the same result inside and outside termindows: 49 ok, 9 failed, 2 skipped, 5 timed out, in both. The failures and hangs are zsh's own under MSYS2/Cygwin (Windows permission bits for `chmod`/setgid tests, job-control and `zpty` behaviour, a module lookup from the copied binary), present without termindows too; the 5 `zpty` hangs keep that job red.
 
-`tests/terminal.js` checks that this rendering does not drift from the mock-up: page A runs the simulation, page B the same build in app mode with a fake host that plays the bytes zsh and the integration write; after every command (and at six instants of the block's entrance animation) the two terminal areas must be identical, pixel for pixel. The Windows workflow (`.github/workflows/windows.yml`) builds natively, runs both pixel suites on Windows, then starts `termindows.exe` with MSYS2 zsh and a `.zshrc`, types into it and keeps screenshots.
-
-### Pixel and motion parity
-
-`tests/pixel.js` plays the same scenarios on `reference/index.html` and on the Rust build, under a frozen clock (`page.clock`) and a seeded `Math.random`, and compares every capture pixel by pixel: the opening window, the Claude Code flow tick by tick (spinner every 120 ms, permission prompts, background pane), zsh editing, every Settings page, the palette, menus and panes, the paste guard (lines sent 350 ms apart), the setup wizard's install steps, CSS transitions frozen mid-flight, light theme and phone width. It also compares the timer schedule (every `setTimeout`/`setInterval`, its delay and the random draw it follows) and the scroll/focus state after each step.
-
-```sh
-cargo run -p termindows-serve --release -- . 8765 &   # serves reference/ and dist/
-node tests/pixel.js                                    # PROBE=1 / TRACE=1 for state and timer traces
-```
-
-The harness is strict: every frame must match on its first capture. Web fonts are served from an in-process cache so both pages get the same bytes at the same moment, Chromium runs with deterministic software raster, and a warm-up page is thrown away first. `SELF=1` compares the reference with itself and `RR=1` the Rust build with itself; `RETRY=1` replays a failing scenario once on an overloaded machine.
+The Windows workflow (`.github/workflows/windows.yml`) builds natively, runs the real-zsh checks and the web build on Windows, then starts `termindows.exe` with MSYS2 zsh and a `.zshrc`, types into it and keeps screenshots.
 
 ## Using it
 
@@ -98,4 +86,4 @@ Open the app, then type `help`.
 
 **`claude` is the real Claude Code**: it runs in the pane's real zsh like any program (the tab takes the Claude icon and title while it runs), with your login, projects, permissions and slash commands. The installer can install it (Anthropic's Windows installer, `claude.exe` in `%USERPROFILE%\.local\bin`, which termindows puts on the shell's PATH; without Git for Windows, Claude Code's Bash tool uses MSYS2's bash).
 
-The mock-up build (`dist-mockup/`, tests only) still plays the original scripted session: the reference for the pixel tests.
+

@@ -191,123 +191,34 @@ impl App {
             if hlp { "sky" } else { "text" }
         )
     }
+    /// settings.json as saved (Ctrl+S writes it; edits made to it elsewhere apply at once).
     fn json_html(&self) -> String {
-        use serde_json::json;
-        if !crate::MOCKUP || self.real.is_some() {
-            let path = self.real.as_ref().map(|r| r.settings_path.clone()).unwrap_or_else(|| "settings.json".into());
-            let r = &crate::app::Real { settings_path: path, shell: String::new(), home: String::new(), home_disp: vec![], integrated: false };
-            // Desktop app: the file itself, as saved (Ctrl+S writes it; edits to it apply at once).
-            let v: serde_json::Value = serde_json::from_str(&self.cfg.to_json()).unwrap_or_default();
-            let sorted: std::collections::BTreeMap<String, serde_json::Value> = v.as_object().map(|m| m.clone().into_iter().filter(|(k, _)| !crate::host::APP_UNUSED.contains(&k.as_str())).collect()).unwrap_or_default();
-            let pretty = serde_json::to_string_pretty(&sorted).unwrap_or_default();
-            return format!(
-                r#"<div class="json"><button class="btn" data-openjson="{}">Open in editor</button>{}</div>"#,
-                esc(&r.settings_path),
-                highlight_json(&esc(&pretty))
-            );
-        }
-        let d = self.d();
-        let g = |k: &str| match k {
-            "zsh" => "{9e1c2b4a-7f3d-4c1e-9a2b-6d5e4f3c2b1a}",
-            "ps" => "{574e775e-4f2a-5b96-ac1e-a2962a402336}",
-            _ => "{0caa0dad-35be-5f56-a8ff-afceeeaa6101}",
-        };
-        let numv = |k: &str| {
-            let n = d.n(k);
-            if n == n.trunc() { json!(n as i64) } else { json!(n) }
-        };
-        let fsz = d.n("fontSize") * 0.75;
-        let fsize = if fsz == fsz.trunc() { json!(fsz as i64) } else { json!(fsz) };
-        // Built as an ordered list of entries so the key order matches JSON.stringify.
-        let mut parts: Vec<(String, serde_json::Value)> = vec![
-            ("$schema".into(), json!("https://aka.ms/terminal-profiles-schema")),
-            ("defaultProfile".into(), json!(g(&d.s("defaultProfile")))),
-            ("startOnUserLogin".into(), json!(d.b("startOnLogin"))),
-            ("firstWindowPreference".into(), json!(d.s("firstWindow"))),
-            ("launchMode".into(), json!(d.s("launchMode"))),
-            ("windowingBehavior".into(), json!(d.s("windowing"))),
-            ("initialCols".into(), numv("cols")),
-            ("initialRows".into(), numv("rows")),
-            ("centerOnLaunch".into(), json!(d.b("center"))),
-            ("copyOnSelect".into(), json!(d.b("copyOnSelect"))),
-            ("copyFormatting".into(), json!(if d.s("copyFormat") == "text" { "none" } else { "all" })),
-            ("wordDelimiters".into(), json!(d.s("wordDelims"))),
-            ("confirmCloseAllTabs".into(), json!(d.b("confirmClose"))),
-            ("multiLinePasteWarning".into(), json!(d.b("warnMultiPaste"))),
-            ("largePasteWarning".into(), json!(d.b("warnLargePaste"))),
-            ("tabSwitcherMode".into(), json!(d.s("tabSwitcher"))),
-            ("alwaysShowTabs".into(), json!(d.b("alwaysTabs"))),
-            ("tabWidthMode".into(), json!(d.s("tabWidth"))),
-            ("useAcrylicInTabRow".into(), json!(d.b("acrylicTabs"))),
-            ("disableAnimations".into(), json!(!d.b("anim"))),
-            ("theme".into(), json!(d.s("theme"))),
-            ("rendering.graphicsAPI".into(), json!(if d.s("renderer") == "atlas" { "direct3d11" } else { "direct2d" })),
-            ("rendering.software".into(), json!(d.b("warp"))),
-            ("rendering.forceFullRepaint".into(), json!(d.b("fullRepaint"))),
-        ];
-        let cursor = match d.s("cursor").as_str() {
-            "bar" => "bar",
-            "block" => "filledBox",
-            _ => "underscore",
-        };
-        let profiles = format!(
-            "{{\"defaults\":{{}},\"list\":[{},{},{}]}}",
-            obj(&[
-                ("guid", json!(g("zsh"))),
-                ("name", json!(d.s("zshName"))),
-                ("commandline", json!(d.s("zshCmd"))),
-                ("startingDirectory", json!(d.s("zshDir"))),
-                ("hidden", json!(d.b("zshHidden"))),
-                ("font", serde_json::Value::String(format!("\u{0}{}", obj(&[("face", json!(d.s("font"))), ("size", fsize)])))),
-                ("cursorShape", json!(cursor)),
-                ("colorScheme", serde_json::Value::String(format!("\u{0}{}", obj(&[("dark", json!("Catppuccin Mocha")), ("light", json!("Catppuccin Latte"))])))),
-            ]),
-            obj(&[("guid", json!(g("ps"))), ("name", json!(d.s("psName"))), ("commandline", json!(d.s("psCmd"))), ("startingDirectory", json!(d.s("psDir"))), ("hidden", json!(d.b("psHidden")))]),
-            obj(&[("guid", json!(g("cmd"))), ("name", json!(d.s("cmdName"))), ("commandline", json!(d.s("cmdCmd"))), ("startingDirectory", json!(d.s("cmdDir"))), ("hidden", json!(d.b("cmdHidden")))]),
-        );
-        parts.push(("profiles".into(), serde_json::Value::String(format!("\u{0}{profiles}"))));
-        parts.push((
-            "termindows".into(),
-            serde_json::Value::String(format!(
-                "\u{0}{}",
-                obj(&[("riskyPasteWarning", json!(d.b("warnRiskyPaste"))), ("statusBar", json!(d.b("statusBar"))), ("autosuggestions", json!(d.b("autosuggest"))), ("syntaxHighlighting", json!(d.b("highlight")))])
-            )),
-        ));
-        let compact = obj(&parts.iter().map(|(k, v)| (k.as_str(), v.clone())).collect::<Vec<_>>());
-        let pretty = pretty_json(&compact);
-        let js = highlight_json(&esc(&pretty));
-        format!(r#"<div class="json"><button class="btn" data-copyjson>Copy</button>{js}</div>"#)
+        let path = self.real.as_ref().map(|r| r.settings_path.clone()).unwrap_or_else(|| "settings.json".into());
+        let v: serde_json::Value = serde_json::from_str(&self.cfg.to_json()).unwrap_or_default();
+        let sorted: std::collections::BTreeMap<String, serde_json::Value> = v.as_object().map(|m| m.clone().into_iter().collect()).unwrap_or_default();
+        let pretty = serde_json::to_string_pretty(&sorted).unwrap_or_default();
+        format!(r#"<div class="json"><button class="btn" data-openjson="{}">Open in editor</button>{}</div>"#, esc(&path), highlight_json(&esc(&pretty)))
     }
 
     fn pages(&self) -> Vec<Page> {
         let d = self.d();
-        // The desktop app lists only settings that do something there (the web demo keeps the
-        // mock-up's full set); those read at launch say so.
-        let app = !crate::MOCKUP || self.real.is_some();
+        // Only settings that do something; those read at launch say so.
         const NEXT: &str = " Applies the next time Termindows starts.";
         let name = |k: &str| d.s(&format!("{k}Name"));
         let mut startup = vec![card("user", "Default profile", "Opened at launch and with the + button.", self.sel("defaultProfile", &[("zsh", name("zsh")), ("ps", name("ps")), ("cmd", name("cmd"))]))];
-        if !app {
-            startup.push(card("window", "Default terminal application", "Used when a command-line program is launched on its own.", self.sel_s("defTerm", &[("wt", "Termindows"), ("conhost", "Windows Console Host"), ("auto", "Let Windows decide")])));
-        }
-        startup.push(card("power", if app { "Launch when you sign in" } else { "Launch on machine startup" }, "", self.tog("startOnLogin")));
+        startup.push(card("power", "Launch when you sign in", "", self.tog("startOnLogin")));
         startup.push(card("restore", "When Termindows starts", "", self.sel_s("firstWindow", &[("defaultProfile", "Open a tab with the default profile"), ("persistedWindowLayout", "Open tabs from the previous session")])));
-        if app {
-            startup.push(card("max", "Launch mode", &format!("How the window appears when it opens.{NEXT}"), self.sel_s("launchMode", &[("default", "Default"), ("maximized", "Maximized"), ("fullscreen", "Full screen")])));
-        } else {
-            startup.push(card("max", "Launch mode", "How the window appears when it opens.", self.sel_s("launchMode", &[("default", "Default"), ("maximized", "Maximized"), ("fullscreen", "Full screen"), ("focus", "Focus"), ("maximizedFocus", "Maximized focus")])));
-            startup.push(card("stack", "New instance behavior", "", self.sel_s("windowing", &[("useNew", "Create a new window"), ("useExisting", "Attach to the most recent window"), ("useAnyExisting", "Attach to the most recent window on any desktop")])));
-        }
+        startup.push(card("max", "Launch mode", &format!("How the window appears when it opens.{NEXT}"), self.sel_s("launchMode", &[("default", "Default"), ("maximized", "Maximized"), ("fullscreen", "Full screen")])));
         startup.push(Card {
             ic: "grid",
             t: "Launch size".into(),
-            d: format!("{} columns · {} rows{}", d.s("cols"), d.s("rows"), if app { NEXT } else { "" }),
+            d: format!("{} columns · {} rows{}", d.s("cols"), d.s("rows"), NEXT),
             c: Ctl::None,
             col: false,
             raw: None,
             exp: Some(vec![("Columns".into(), self.numc("cols", 10, 300)), ("Rows".into(), self.numc("rows", 5, 120))]),
         });
-        startup.push(card("center", "Center on launch", if app { NEXT.trim() } else { "" }, self.tog("center")));
+        startup.push(card("center", "Center on launch", NEXT.trim(), self.tog("center")));
         startup.push(card("restore", "First-launch setup", "Walk through shell, theme and Windows integration again.", r#"<button class="btn" data-runsetup>Run setup</button>"#.into()));
         let actions: Vec<Card> = [
             ("New tab", &["Ctrl", "Shift", "T"][..]),
@@ -338,7 +249,7 @@ impl App {
                 card("hide", "Hide from the dropdown", "", self.tog(&format!("{k}Hidden"))),
             ]
         };
-        let mut pages = vec![
+        let pages = vec![
             Page { id: "startup", t: "Startup".into(), ic: "power", prof: None, g: vec![grp("", startup)] },
             Page {
                 id: "interact",
@@ -348,7 +259,7 @@ impl App {
                 g: vec![
                     grp("Selection", vec![
                         card("copy", "Automatically copy selection to clipboard", "Text you select with the mouse is copied right away.", self.tog("copyOnSelect")),
-                        if app { card("doc", "Text format when copying", "", self.sel_s("copyFormat", &[("text", "Plain text only"), ("html", "Text and HTML (keeps colors)")])) } else { card("doc", "Text format when copying", "", self.sel_s("copyFormat", &[("text", "Plain text only"), ("html", "HTML"), ("all", "All formats")])) },
+                        card("doc", "Text format when copying", "", self.sel_s("copyFormat", &[("text", "Plain text only"), ("html", "Text and HTML (keeps colors)")])),
                         card("text", "Word delimiters", "Characters that stop a double-click selection.", self.txt("wordDelims", "mono")),
                     ]),
                     grp("Pasting", vec![
@@ -358,7 +269,7 @@ impl App {
                     ]),
                     grp("Tabs", vec![
                         card("alert", "Warn when closing more than one tab", "Before closing a window that holds several tabs.", self.tog("confirmClose")),
-                        if app { card("tabs", "Ctrl+Tab order", "", self.sel_s("tabSwitcher", &[("mru", "Most recently used"), ("inOrder", "Tab order")])) } else { card("tabs", "Tab switcher (Ctrl+Tab)", "", self.sel_s("tabSwitcher", &[("mru", "Most recently used order"), ("inOrder", "Tab order"), ("disabled", "Disabled")])) },
+                        card("tabs", "Ctrl+Tab order", "", self.sel_s("tabSwitcher", &[("mru", "Most recently used"), ("inOrder", "Tab order")])),
                     ]),
                 ],
             },
@@ -373,7 +284,6 @@ impl App {
                         card("tabs", "Always show tabs", "", self.tog("alwaysTabs")),
                         card("tabs", "Tab width mode", "", self.sel_s("tabWidth", &[("equal", "Equal"), ("titleLength", "Size to title"), ("compact", "Compact")])),
                         card("status", "Status bar", "Shell, git branch, path, encoding and size.", self.tog("statusBar")),
-                        card("blur", "Acrylic in tab row", "", self.tog("acrylicTabs")),
                         card("motion", "Animations", "Tabs, command blocks and theme changes.", self.tog("anim")),
                     ]),
                 ],
@@ -385,9 +295,8 @@ impl App {
                 ic: "chip",
                 prof: None,
                 g: vec![grp("", vec![
-                    card("chip", "Graphics API", "", self.sel_s("renderer", &[("atlas", "Atlas · Direct3D 11"), ("d2d", "Direct2D")])),
-                    card("monitor", "Use software rendering (WARP)", "For machines without a supported GPU.", self.tog("warp")),
-                    card("film", "Redraw entire screen every frame", "A diagnostic option, and slower.", self.tog("fullRepaint")),
+                    // The page is drawn by the system's web view: its GPU use is the one choice.
+                    card("monitor", "Software rendering", &format!("Draw without the GPU, for machines whose graphics driver misbehaves.{NEXT}"), self.tog("warp")),
                 ])],
             },
             Page { id: "actions", t: "Actions".into(), ic: "keyboard", prof: None, g: vec![grp("", actions)] },
@@ -414,17 +323,6 @@ impl App {
             Page { id: "p-cmd", t: name("cmd"), ic: "", prof: Some("cmd"), g: vec![grp("General", general("cmd"))] },
             Page { id: "json", t: "settings.json".into(), ic: "braces", prof: None, g: vec![grp("", vec![raw(self.json_html())])] },
         ];
-        if app {
-            for pg in pages.iter_mut() {
-                for g in pg.g.iter_mut() {
-                    g.c.retain(|c| c.t != "Acrylic in tab row");
-                }
-                if pg.id == "render" {
-                    // The page is drawn by the system's web view: its GPU use is the one choice.
-                    pg.g = vec![grp("", vec![card("monitor", "Software rendering", &format!("Draw without the GPU, for machines whose graphics driver misbehaves.{NEXT}"), self.tog("warp"))])];
-                }
-            }
-        }
         pages
     }
 
@@ -589,77 +487,7 @@ pub fn tile(v: &str, l: &str, bg: &str, a1: &str, a2: &str, on: bool, attrs: &st
     )
 }
 
-/// Serializes ordered pairs as a compact JSON object; values marked with a leading NUL are raw JSON.
-fn obj(pairs: &[(&str, serde_json::Value)]) -> String {
-    let body: Vec<String> = pairs
-        .iter()
-        .map(|(k, v)| {
-            let val = match v {
-                serde_json::Value::String(s) if s.starts_with('\u{0}') => s[1..].to_string(),
-                other => other.to_string(),
-            };
-            format!("{}:{}", serde_json::Value::String(k.to_string()), val)
-        })
-        .collect();
-    format!("{{{}}}", body.join(","))
-}
 
-/// `JSON.stringify(o,null,2)` from compact JSON text (keeps key order; empty objects stay `{}`).
-fn pretty_json(src: &str) -> String {
-    let mut out = String::new();
-    let mut indent = 0usize;
-    let chars: Vec<char> = src.chars().collect();
-    let mut i = 0;
-    let nl = |out: &mut String, n: usize| {
-        out.push('\n');
-        out.push_str(&"  ".repeat(n));
-    };
-    while i < chars.len() {
-        let c = chars[i];
-        match c {
-            '"' => {
-                out.push(c);
-                i += 1;
-                while i < chars.len() {
-                    let d = chars[i];
-                    out.push(d);
-                    if d == '\\' {
-                        i += 1;
-                        out.push(chars[i]);
-                    } else if d == '"' {
-                        break;
-                    }
-                    i += 1;
-                }
-            }
-            '{' | '[' => {
-                let close = if c == '{' { '}' } else { ']' };
-                if chars.get(i + 1) == Some(&close) {
-                    out.push(c);
-                    out.push(close);
-                    i += 1;
-                } else {
-                    out.push(c);
-                    indent += 1;
-                    nl(&mut out, indent);
-                }
-            }
-            '}' | ']' => {
-                indent -= 1;
-                nl(&mut out, indent);
-                out.push(c);
-            }
-            ',' => {
-                out.push(c);
-                nl(&mut out, indent);
-            }
-            ':' => out.push_str(": "),
-            _ => out.push(c),
-        }
-        i += 1;
-    }
-    out
-}
 
 fn re_json_str() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();

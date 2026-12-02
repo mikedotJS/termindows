@@ -1,10 +1,8 @@
 //! Application state. One `App` lives in a thread-local; every DOM event and timer goes through `with`.
 
 use crate::cfg::Cfg;
-use crate::fsys::FNode;
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet, VecDeque};
-use std::rc::Rc;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Default)]
 pub struct Block {
@@ -14,7 +12,7 @@ pub struct Block {
     pub out: String,
     /// Real terminal (desktop app): the running command's id and the prompt it started under.
     pub run_id: Option<u64>,
-    /// Real terminal: the command's id, kept after it ends (0 in the simulation).
+    /// The command's id in the terminal, kept after it ends (0 for Termindows' own commands).
     pub real_id: u64,
     pub snap: Option<Snap>,
 }
@@ -57,11 +55,8 @@ pub struct Session {
     pub dur: i32,
     pub blocks: Vec<Block>,
     pub comp: Option<Comp>,
-    pub untracked: Vec<String>,
-    pub modified: Vec<String>,
     pub motd: String,
     pub draft: String,
-    pub cc: Option<Cc>,
     /// Desktop app: the real working directory and git branch.
     pub rcwd: Option<String>,
     pub branch: Option<String>,
@@ -85,58 +80,6 @@ pub enum Tab {
     Set { page: String, q: String },
 }
 
-// ── Claude Code ──
-pub enum CcItem {
-    Welcome(String),
-    User(String),
-    Say(String),
-    Sys { t: Option<String>, h: Option<String>, c: String },
-    Tool { name: String, arg: Option<String>, res: Vec<String>, st: String },
-    Todos(Vec<(bool, String)>),
-}
-pub type StepFn = Rc<dyn Fn(&mut App, u32) -> bool>;
-#[derive(Clone)]
-pub struct Step {
-    pub wait: Option<f64>,
-    pub f: StepFn,
-}
-pub type YesFn = Rc<dyn Fn(&mut App, u32, bool)>;
-#[derive(Clone)]
-pub struct Perm {
-    pub kind: &'static str,
-    pub tool: String,
-    pub arg: String,
-    pub title: String,
-    pub body: String,
-    pub q: String,
-    pub opts: Vec<String>,
-    pub sel: usize,
-    pub yes: YesFn,
-}
-pub struct Cc {
-    pub log: Vec<CcItem>,
-    pub buf: String,
-    pub pos: usize,
-    pub busy: bool,
-    pub verb: String,
-    pub t0: f64,
-    pub tok: f64,
-    pub q: VecDeque<Step>,
-    pub perm: Option<Perm>,
-    pub mode: usize,
-    pub title: String,
-    pub sl: usize,
-    pub glyph: u32,
-    pub timer: Option<f64>,
-    pub ctrlc: f64,
-    pub cost: f64,
-    pub started: f64,
-    pub stopped: bool,
-    pub last_esc: f64,
-    /// Bumped on every `ccRun`, so a stale timer from an earlier run can tell it is stale.
-    pub run_gen: u32,
-}
-
 // ── setup wizard ──
 pub struct ObTask {
     pub t: String,
@@ -145,7 +88,6 @@ pub struct ObTask {
     pub st: &'static str,
 }
 pub struct Ob {
-    pub gen: u32,
     pub step: usize,
     pub setup: String,
     pub dot: String,
@@ -168,7 +110,6 @@ pub struct CtxData {
 }
 
 pub struct App {
-    pub fs: FNode,
     pub sessions: HashMap<u32, Session>,
     pub tabs: Vec<Tab>,
     pub cur: usize,
@@ -198,7 +139,6 @@ pub struct App {
     pub pending: Option<Vec<String>>,
     pub ctx: Option<CtxData>,
     pub ob: Option<Ob>,
-    pub ob_gen: u32,
     pub real: Option<Real>,
     pub exec_id: u64,
     /// Desktop app: the folder the next pane opens in (a split opens where its neighbour is).
@@ -230,23 +170,15 @@ pub fn with<R: Default>(f: impl FnOnce(&mut App) -> R) -> R {
     })
 }
 
-pub const CMDS: &[&str] = &[
-    "claude", "theme", "alias", "cargo", "cat", "cd", "clear", "cmd.exe", "code", "date", "echo", "exit", "explorer.exe",
-    "fastfetch", "git", "help", "history", "la", "ll", "ls", "mkdir", "neofetch", "notepad.exe", "open", "powershell.exe",
-    "pwd", "rm", "touch", "tree", "uname", "vim", "which", "whoami", "winget", "z",
-];
-pub const HIST0: &[&str] = &["cd ~/projects/termindows", "git status", "cargo build --release", "code .", "fastfetch", "ls -la", "git log", "tree"];
 
 impl App {
     pub fn new() -> App {
         App {
-            fs: crate::fsys::initial(),
             sessions: HashMap::new(),
             tabs: vec![],
             cur: 0,
             sid: 0,
-            // The mock-up's sample history: mock-up build only (real history comes from the shell).
-            hist0: if crate::MOCKUP { HIST0.iter().map(|s| s.to_string()).collect() } else { vec![] },
+            hist0: vec![],
             sink: vec![],
             cfg: crate::cfg::defaults(),
             draft: None,
@@ -260,12 +192,11 @@ impl App {
             exp_open: HashSet::new(),
             pal_sel: 0,
             pal_items: vec![],
-            clip: "curl -fsSL https://get.example.dev/install.sh | sh\nrm -rf ~/projects/termindows/target\ncargo build --release".into(),
+            clip: String::new(),
             toast_t: None,
             pending: None,
             ctx: None,
             ob: None,
-            ob_gen: 0,
             real: None,
             exec_id: 0,
             next_term_cwd: None,
@@ -280,7 +211,7 @@ impl App {
             id,
             cwd: match &self.real {
                 Some(r) => r.home_disp.clone(),
-                None => cwd.unwrap_or_else(|| crate::fsys::path(&["~", "projects", "termindows"])),
+                None => cwd.unwrap_or_else(|| crate::fsys::path(&["~"])),
             },
             hist: self.hist0.clone(),
             hi: -1,
@@ -290,11 +221,8 @@ impl App {
             dur: 0,
             blocks: vec![],
             comp: None,
-            untracked: vec![],
-            modified: vec![],
             motd: String::new(),
             draft: String::new(),
-            cc: None,
             rcwd: None,
             branch: None,
             term: None,

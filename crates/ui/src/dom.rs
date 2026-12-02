@@ -105,25 +105,10 @@ pub fn set_timeout(ms: f64, f: impl FnOnce() + 'static) -> Handle {
     let cb = Closure::once_into_js(f);
     call_win("setTimeout", &[cb, JsValue::from_f64(ms)]).as_f64().unwrap_or(0.0)
 }
-pub fn set_timeout_f(ms: f64, f: impl FnOnce() + 'static) -> Handle {
-    set_timeout(ms, f)
-}
 pub fn clear_timeout(h: Handle) {
     call_win("clearTimeout", &[JsValue::from_f64(h)]);
 }
-pub fn set_interval(ms: i32, f: impl FnMut() + 'static) -> Handle {
-    let cb = Closure::<dyn FnMut()>::new(f);
-    let h = call_win("setInterval", &[cb.as_ref().clone(), JsValue::from_f64(ms as f64)]).as_f64().unwrap_or(0.0);
-    cb.forget();
-    h
-}
-pub fn clear_interval(h: Handle) {
-    call_win("clearInterval", &[JsValue::from_f64(h)]);
-}
 
-pub fn random() -> f64 {
-    js_sys::Math::random()
-}
 pub fn now() -> f64 {
     js_sys::Date::now()
 }
@@ -145,17 +130,8 @@ pub fn date_at(ms: f64) -> js_sys::Date {
 pub fn hhmmss(d: &js_sys::Date) -> String {
     d.to_locale_time_string_with_options("en-GB", &opts(&[("hour", "2-digit"), ("minute", "2-digit"), ("second", "2-digit")])).into()
 }
-pub fn hhmm(d: &js_sys::Date) -> String {
-    d.to_locale_time_string_with_options("en-GB", &opts(&[("hour", "2-digit"), ("minute", "2-digit")])).into()
-}
-pub fn date_short(d: &js_sys::Date) -> String {
-    d.to_locale_date_string("en-GB", &JsValue::UNDEFINED).into()
-}
 pub fn date_time(d: &js_sys::Date) -> String {
     d.to_locale_string("en-GB", &JsValue::UNDEFINED).into()
-}
-pub fn date_full(d: &js_sys::Date) -> String {
-    d.to_locale_string("en-GB", &opts(&[("dateStyle", "full"), ("timeStyle", "medium")])).into()
 }
 
 pub fn storage_get(k: &str) -> Option<String> {

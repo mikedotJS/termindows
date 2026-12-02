@@ -9,7 +9,8 @@
 //! terminal; full-screen programs (vim, less, htop) get the whole pane; a shell without the
 //! integration (`cmd.exe`) is shown as a plain terminal screen.
 //!
-//! None of this runs on the web: without the host, `real` stays `None` and the simulation is used.
+//! Without a host (a page opened without termindows-serve's token) `real` stays `None` and the
+//! page says that no shell is connected.
 
 use crate::app::*;
 use crate::dom;
@@ -22,8 +23,8 @@ use wasm_bindgen::closure::Closure;
 use wasm_bindgen::JsValue;
 
 /// Commands the UI keeps for itself even with a real shell behind it.
-// Handled by the UI itself. `claude` is not: in the app it runs the real Claude Code (the mock-up's
-// scripted Claude only plays in the web demo, where there is no shell).
+// Handled by the UI itself. Everything else, `claude` included (the real Claude Code), runs in the
+// pane's shell.
 const UI_BUILTINS: &[&str] = &["theme", "clear"];
 const SCROLLBACK: usize = 5000;
 
@@ -137,29 +138,22 @@ thread_local! {
 }
 
 /// With a real shell: whether `c` is a command it can run (a path, or a name the shell knows).
-/// `None` without one, so the simulation's own list applies.
+/// `None` before the shell has answered.
 pub fn real_known(c: &str) -> Option<bool> {
     CMDS.with(|k| k.borrow().as_ref().map(|set| set.contains(c) || c.contains('/') || c.contains('\\') || c.contains('=') || c.starts_with('$') || c.starts_with('(')))
 }
 
-/// The welcome line once the real shell is known (replaces the simulated "Last login").
+/// The welcome line once the real shell is known.
 /// A message for the desktop app's host.
 pub fn send_pub(v: Value) {
     send(v);
 }
 
 /// Desktop app: writes the settings to settings.json (the host does; nothing in the browser).
-/// The mock-up's settings that mean nothing in the desktop app (kept for the web demo).
-pub const APP_UNUSED: &[&str] = &["defTerm", "windowing", "acrylicTabs", "renderer", "fullRepaint"];
-
 pub fn save_settings_file(json: &str) {
     if dom::is_app() {
-        if let Ok(mut v) = serde_json::from_str::<Value>(json) {
-            if let Some(m) = v.as_object_mut() {
-                for k in APP_UNUSED {
-                    m.remove(*k);
-                }
-            }
+        if let Ok(v) = serde_json::from_str::<Value>(json) {
+
             send(json!({ "t": "cfg-save", "settings": v }));
         }
     }
@@ -446,7 +440,7 @@ impl App {
 
     /// Opens the pseudo-terminal for a new pane (desktop app only).
     pub fn open_term(&mut self, sid: u32, cwd: Option<String>) {
-        if self.real.is_none() || self.term(sid).is_some() || self.sess(sid).cc.is_some() {
+        if self.real.is_none() || self.term(sid).is_some() {
             return;
         }
         // zsh's profile runs the detected shell (integrated when it is zsh or bash); the others
@@ -526,11 +520,11 @@ impl App {
         }
     }
 
-    /// Runs `line` in the pane's real shell. Returns false when the simulation should handle it.
+    /// Runs `line` in the pane's real shell. Returns false for Termindows' own commands.
     pub fn real_exec(&mut self, id: u32, line: &str, snap_cwd: &[String], snap_branch: Option<String>) -> bool {
         if self.term(id).is_none() {
-            // Desktop app, shell not started yet: the line waits for it (never the simulation).
-            if crate::live() && self.real.is_none() && self.sess(id).cc.is_none() {
+            // Shell not started yet: the line waits for it.
+            if self.real.is_none() {
                 let t = crate::util::trim(line);
                 let first = t.split_whitespace().next().unwrap_or("");
                 if !t.is_empty() && !UI_BUILTINS.contains(&first) {
@@ -569,7 +563,7 @@ impl App {
         let run_id = self.exec_id;
         let now = dom::now();
         let body = self.hl(line);
-        let prompt = App::prompt_html(&snap_cwd, snap_branch.as_deref(), 0, 0, &body, &Meta { code: 0, dur: 0, t: now });
+        let prompt = App::prompt_html(&snap_cwd, snap_branch.as_deref(), &body, &Meta { code: 0, dur: 0, t: now });
         self.sess_mut(id).blocks.push(Block {
             cmd: line.to_string(),
             code: 0,
@@ -737,7 +731,7 @@ impl App {
                 let code = m["code"].as_i64().unwrap_or(0) as i32;
                 let Some(t) = self.term_mut(sid) else { return };
                 t.exited = Some(code);
-                // `exit` (or the shell dying) closes the pane, like the simulated `exit`.
+                // `exit` (or the shell dying) closes the pane.
                 self.finish_command(sid, code, None);
                 if self.cur_sid() == Some(sid) {
                     self.sess_mut(sid).term = None;
@@ -929,7 +923,7 @@ impl App {
         };
         let dur = ms.unwrap_or_else(|| (dom::now() - snap.t).round() as i32).max(1);
         let body = self.hl(&cmd);
-        let prompt = App::prompt_html(&snap.cwd, snap.branch.as_deref(), 0, 0, &body, &Meta { code, dur, t: snap.t });
+        let prompt = App::prompt_html(&snap.cwd, snap.branch.as_deref(), &body, &Meta { code, dur, t: snap.t });
         let s = self.sess_mut(sid);
         let b = &mut s.blocks[bi];
         b.code = code;

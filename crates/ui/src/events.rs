@@ -24,12 +24,6 @@ fn ob_open() -> bool {
 fn zsh_key(a: &mut App, e: &KeyboardEvent) {
     let Some(sid) = a.cur_sid() else { return };
     let k = e.key();
-    if a.sess(sid).cc.is_some() {
-        if a.cc_key(&k, e.ctrl_key(), e.shift_key()) {
-            e.prevent_default();
-        }
-        return;
-    }
     if e.ctrl_key() && e.shift_key() {
         return;
     }
@@ -190,10 +184,6 @@ pub fn wire() {
         }
         with(|a| {
             let Some(sid) = a.cur_sid() else { return };
-            if a.sess(sid).cc.is_some() {
-                a.cc_input(&v);
-                return;
-            }
             if a.raw_keys(sid) {
                 a.term_text(sid, &v, false);
                 return;
@@ -566,18 +556,6 @@ pub fn wire() {
                 }
             }
         })
-    });
-
-    // Claude Code permission options
-    listen(&id("ccv"), "click", |e: MouseEvent| {
-        if let Some(o) = closest(&e.target(), "[data-po]") {
-            let i: usize = dom::data(&o, "po").unwrap().parse().unwrap();
-            with(|a| {
-                if let Some(s) = a.cur_sid() {
-                    a.answer(s, i)
-                }
-            });
-        }
     });
 
     // panes

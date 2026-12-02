@@ -4,7 +4,6 @@
 //! session, settings, the paste guard and the setup wizard. The page only carries the stylesheet.
 
 mod app;
-mod cc;
 mod cfg;
 mod clip;
 mod dom;
@@ -20,28 +19,18 @@ mod shell;
 mod util;
 mod view;
 
-use app::{with, App, Block, PNode, Tab};
-use shell::Meta;
+use app::{with, App};
 use wasm_bindgen::prelude::*;
 
 const SKELETON: &str = include_str!("skeleton.html");
 
-/// The test-only mock-up build (feature `mockup`): with no shell behind the page, it plays the
-/// mock-up's scripted session. The shipped build never simulates anything.
-pub const MOCKUP: bool = cfg!(feature = "mockup");
-
-/// Whether the page works on a real shell: always, except in the mock-up build without a host.
-pub fn live() -> bool {
-    dom::is_app() || !MOCKUP
-}
 
 #[wasm_bindgen(start)]
 pub fn start() {
     console_error_panic_hook::set_once();
     dom::doc().body().unwrap().set_inner_html(SKELETON);
-    if dom::is_app() {
-        dom::root().class_list().add_1("app").unwrap();
-    }
+    // The window fills the page: the app's own window, or the browser tab.
+    dom::root().class_list().add_1("app").unwrap();
 
     let mut a = App::new();
     // Theme and settings are read before anything renders, in the reference's order.
@@ -51,16 +40,12 @@ pub fn start() {
     app::install(a);
 
     events::wire();
-    view::tick();
-    dom::set_interval(15000, view::tick);
     with(|a| {
         let t = a.eff();
         dom::root().set_attribute("data-tt", &t).unwrap();
         a.apply_cfg();
         if dom::is_app() {
             app_opening(a);
-        } else if MOCKUP {
-            opening_state(a);
         } else {
             no_shell_opening(a);
         }
@@ -93,49 +78,3 @@ fn app_opening(a: &mut App) {
     }
 }
 
-/// The window as it opens: a session already in use, a Documents tab, and Claude Code split with zsh.
-fn opening_state(a: &mut App) {
-    let s0 = a.new_session(None);
-    a.sess_mut(s0).motd = App::motd();
-    a.cur = 0;
-    a.submit(Some("fastfetch".into()));
-    a.submit(Some("git status".into()));
-    {
-        let s = a.sess_mut(s0);
-        s.buf = "ls".into();
-        s.pos = 2;
-    }
-    let s1 = a.new_session(Some(fsys::path(&["~", "Documents"])));
-    a.sess_mut(s1).motd = App::motd();
-    let body = a.hl("cat notes.md");
-    let prompt = a.prompt_for(s1, &body, &Meta { code: 0, dur: 2, t: dom::now() });
-    let notes = match fsys::node(&a.fs, &fsys::path(&["~", "Documents", "notes.md"])) {
-        Some(fsys::FNode::File(f)) => util::esc(f),
-        _ => String::new(),
-    };
-    a.sess_mut(s1).blocks.push(Block { cmd: "cat notes.md".into(), code: 0, prompt, out: notes, ..Default::default() });
-
-    let s2 = a.new_session(None);
-    a.sess_mut(s2).motd = App::motd();
-    a.cur = 2;
-    a.submit(Some("claude".into()));
-    a.seed_version_flow(s2);
-    let s3 = a.make_session(None);
-    if let Tab::Term { tree, fp, .. } = &mut a.tabs[2] {
-        *tree = Some(PNode::Split { id: 0, d: 'v', r: 0.62, a: Box::new(PNode::Leaf(s2)), b: Box::new(PNode::Leaf(s3)) });
-        *fp = Some(s3);
-    }
-    a.cur = 2;
-    a.submit(Some("git status".into()));
-    a.submit(Some("ls src".into()));
-    if let Tab::Term { fp, .. } = &mut a.tabs[2] {
-        *fp = Some(s2);
-    }
-    a.cur = 2;
-    a.render_all();
-    a.focus_kb();
-    let seen = dom::storage_get("termindows-setup");
-    if seen.is_none() || dom::win().location().hash().unwrap_or_default() == "#setup" {
-        a.open_setup();
-    }
-}

@@ -1,5 +1,5 @@
-# Windows: builds termindows natively, runs the pixel harness and the real-zsh checks (MSYS2 zsh
-# under ConPTY), launches the desktop app (WebView2) and keeps screenshots; then zsh's own test
+# Windows: builds termindows natively, runs the real-zsh checks (MSYS2 zsh under ConPTY) and the
+# web build on a real shell, launches the desktop app (WebView2) and keeps screenshots; then zsh's own test
 # suite (the Test/ scripts of MSYS2's zsh, run against that zsh), outside and inside termindows,
 # split over parallel jobs: process creation under MSYS2 is slow.
 name: windows
@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           cargo build --release -p termindows -p termindows-serve
-          tar -cf win-build.tar dist dist-mockup target/release/*.exe $(ls target/release/*.dll 2>/dev/null)
+          tar -cf win-build.tar dist target/release/*.exe $(ls target/release/*.dll 2>/dev/null)
 
       - name: Build the installer (NSIS)
         shell: bash
@@ -103,16 +103,11 @@ jobs:
           path: ~\AppData\Local\ms-playwright
           key: playwright-1.63.0-${{ runner.os }}
 
-      - name: Pixel and motion parity (Chromium on Windows)
+      - name: Chromium for the browser-driven checks
         shell: bash
         run: |
           npm install --no-save playwright@1.63.0
           npx playwright install chromium
-          ./target/release/termindows-serve.exe . 8765 &
-          sleep 2
-          node tests/pixel.js http://127.0.0.1:8765 tests/out
-          node tests/terminal.js http://127.0.0.1:8765 tests/out-terminal
-          CONPTY=1 node tests/terminal.js http://127.0.0.1:8765 tests/out-terminal-conpty
 
       - name: Install zsh and vim in MSYS2, with a .zshrc
         shell: pwsh
@@ -123,7 +118,7 @@ jobs:
           Set-Content -NoNewline -Path "$home2\.zshrc" -Value "export TW_RC_LOADED=yes`nalias ll='ls -la --color=always'`ngreet() { echo `"hello from .zshrc, `$1`" }`nHISTFILE=~/.zsh_history`nSAVEHIST=1000`nHISTSIZE=1000`nsetopt inc_append_history`n"
           Get-Content "$home2\.zshrc"
 
-      - name: Real zsh (MSYS2, ConPTY) behind the UI, pixel and functional checks
+      - name: Real zsh (MSYS2, ConPTY) behind the UI, and the web build on a real shell
         shell: bash
         run: |
           ./target/release/termindows-serve.exe . 8765 &

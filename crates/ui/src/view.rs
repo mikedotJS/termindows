@@ -34,17 +34,7 @@ impl App {
         }
         self.render_panes();
         let sid = self.cur_sid().unwrap();
-        if self.sess(sid).cc.is_some() {
-            dom::set_hidden(&id("out"), true);
-            dom::set_hidden(&id("live"), true);
-            dom::set_hidden(&id("ccv"), false);
-            self.render_cc();
-            self.render_tabs();
-            self.render_status();
-            return;
-        }
         dom::set_hidden(&id("out"), false);
-        dom::set_hidden(&id("ccv"), true);
         if self.screen_mode(sid) {
             // Full-screen program (or a shell without integration): the terminal screen itself.
             dom::set_hidden(&id("live"), true);
@@ -101,10 +91,6 @@ impl App {
             return;
         }
         let sid = self.cur_sid().unwrap();
-        if self.sess(sid).cc.is_some() {
-            self.render_cc();
-            return;
-        }
         let g = self.suggestion(sid);
         let s = self.sess(sid);
         let (b, p) = (s.buf.clone(), s.pos);
@@ -144,15 +130,14 @@ impl App {
                 Tab::Set { .. } => (gear(), "Settings".to_string(), if dirty { r#"<span class="run" style="background:var(--peach)" title="Unsaved"></span>"# } else { "" }),
                 Tab::Term { sid, fp, .. } => {
                     let s = self.sess(fp.unwrap_or(*sid));
-                    match &s.cc {
-                        Some(_) => (CCICO.to_string(), esc(&self.cc_title(s.id)), if !on && !s.blocks.is_empty() { r#"<span class="run" title="Activity"></span>"# } else { "" }),
-                        // The real Claude Code running in the pane: the mock-up's Claude tab look.
-                        None if self.busy(s.id) && s.blocks.last().map(|b| b.cmd.split_whitespace().next() == Some("claude")).unwrap_or(false) => {
+                    match () {
+                        // Claude Code running in the pane: the Claude icon and title.
+                        _ if self.busy(s.id) && s.blocks.last().map(|b| b.cmd.split_whitespace().next() == Some("claude")).unwrap_or(false) => {
                             (CCICO.to_string(), "Claude Code".to_string(), if !on { r#"<span class="run" title="Activity"></span>"# } else { "" })
                         }
                         // A shell without integration (PowerShell, cmd): its folder is unknown, its name is not.
-                        None if s.term.as_ref().map(|t| t.raw).unwrap_or(false) => (crate::icons::profico(&s.profile, 16), esc(&self.cfg.s(&format!("{}Name", s.profile))), ""),
-                        None => (TABICO.to_string(), esc(&fsys::show(&s.cwd)), if !on && !s.blocks.is_empty() { r#"<span class="run" title="Activity"></span>"# } else { "" }),
+                        _ if s.term.as_ref().map(|t| t.raw).unwrap_or(false) => (crate::icons::profico(&s.profile, 16), esc(&self.cfg.s(&format!("{}Name", s.profile))), ""),
+                        _ => (TABICO.to_string(), esc(&fsys::show(&s.cwd)), if !on && !s.blocks.is_empty() { r#"<span class="run" title="Activity"></span>"# } else { "" }),
                     }
                 }
             };
@@ -246,7 +231,6 @@ impl App {
         let rows = ((term.client_height() as f64 - 8.0) / if self.cfg.n("fontSize") >= 16.0 { 24.0 } else { 20.0 }).floor();
         let sid = self.cur_sid().unwrap();
         let s = self.sess(sid);
-        let u = s.untracked.len() + s.modified.len();
         let pane = if self.has_tree() {
             let ls = self.tab_leaves(self.cur);
             format!(r#"<span class="hide-m">Pane {} of {}</span>"#, ls.iter().position(|x| *x == sid).map(|i| i as i64 + 1).unwrap_or(0), ls.len())
@@ -254,31 +238,16 @@ impl App {
             String::new()
         };
         let html = format!(
-            r#"{}{pane}{}<span class="hide-m">{}</span><span class="sp"></span><span class="hide-m">UTF-8</span>{}<span class="hide-m">{}×{}</span>{tail}"#,
-            if s.cc.is_some() {
-                r#"<span><i class="dot" style="background:var(--claude)"></i>claude</span>"#.to_string()
-            } else if let Some(r) = &self.real {
-                format!(r#"<span><i class="dot"></i>{}</span>"#, esc(s.shell_name.as_deref().unwrap_or(&r.shell)))
-            } else if !crate::MOCKUP {
-                r#"<span><i class="dot"></i>no shell</span>"#.to_string()
-            } else {
-                r#"<span><i class="dot"></i>zsh 5.9</span>"#.to_string()
+            r#"{}{pane}{}<span class="hide-m">{}</span><span class="sp"></span><span class="hide-m">UTF-8</span><span class="hide-m">{}×{}</span>{tail}"#,
+            match &self.real {
+                Some(r) => format!(r#"<span><i class="dot"></i>{}</span>"#, esc(s.shell_name.as_deref().unwrap_or(&r.shell))),
+                None => r#"<span><i class="dot"></i>no shell</span>"#.to_string(),
             },
-            if let (Some(_), Some(b)) = (&self.real, &s.branch) {
-                format!("<span>{BR} {}</span>", esc(b))
-            } else if crate::MOCKUP && self.real.is_none() && fsys::in_repo(&s.cwd) {
-                format!("<span>{BR} main{}</span>", if u > 0 { format!(" · {u} changed") } else { String::new() })
-            } else {
-                String::new()
+            match (&self.real, &s.branch) {
+                (Some(_), Some(b)) => format!("<span>{BR} {}</span>", esc(b)),
+                _ => String::new(),
             },
-            esc(&match (&self.real, &s.rcwd) {
-                (Some(_), Some(p)) => p.clone(),
-                (Some(_), None) => String::new(),
-                _ if !crate::MOCKUP => String::new(),
-                _ => fsys::win_path(&s.cwd),
-            }),
-            // A file's line endings mean nothing for a terminal: the mock-up's label, web demo only.
-            if self.real.is_some() || !crate::MOCKUP { "" } else { r#"<span class="hide-m">LF</span>"# },
+            esc(s.rcwd.as_deref().filter(|_| self.real.is_some()).unwrap_or("")),
             num(cols),
             num(rows)
         );
@@ -393,7 +362,3 @@ impl App {
     }
 }
 
-pub fn tick() {
-    let d = dom::date_at(dom::now());
-    dom::set_html(&id("clock"), &format!("{}<br>{}", dom::hhmm(&d), dom::date_short(&d)));
-}

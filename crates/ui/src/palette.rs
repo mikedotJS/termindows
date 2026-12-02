@@ -36,7 +36,7 @@ const fn a(g: &'static str, l: &'static str, k: &'static [&'static str], f: Act)
 const fn r(l: &'static str) -> Action {
     Action { g: "Run", l, k: &[], cmd: true, f: Act::Run(l) }
 }
-pub static ACTIONS: [Action; 28] = [
+pub static ACTIONS: [Action; 22] = [
     a("Actions", "New tab", &["Ctrl", "Shift", "T"], Act::AddTab),
     a("Actions", "Close tab", &["Ctrl", "Shift", "W"], Act::CloseTab),
     a("Actions", "Next tab", &["Ctrl", "Tab"], Act::NextTab),
@@ -56,15 +56,9 @@ pub static ACTIONS: [Action; 28] = [
     a("Theme", "Theme: light", &[], Act::Theme("light")),
     a("Theme", "Theme: dark", &[], Act::Theme("dark")),
     r("claude"),
-    r("fastfetch"),
     r("git status"),
-    r("git log"),
+    r("git log --oneline"),
     r("ls -la"),
-    r("tree"),
-    r("cd ~/Documents"),
-    r("cat README.md"),
-    r("winget search zsh"),
-    r("help"),
 ];
 
 fn fuzzy(q: &str, s: &str) -> bool {
@@ -78,7 +72,7 @@ fn fuzzy(q: &str, s: &str) -> bool {
     i == q.len()
 }
 
-/// Maximize: the real window in the desktop app, the mock window on the web.
+/// Maximize: the window in the desktop app; in a browser tab, the page's window frame.
 pub fn toggle_max() {
     if dom::is_app() {
         dom::ipc("max");

@@ -2,12 +2,8 @@
 // (crates/desktop/src/bin/termindows-host.rs), which runs zsh on real pseudo-terminals with
 // termindows' shell integration, exactly as the desktop app does.
 //
-//   node tests/realzsh.js [baseUrl] [outDir] [pixel|func|setup|all|suite]
+//   node tests/realzsh.js [baseUrl] [outDir] [func|setup|all|suite]
 //
-// pixel: the simulated mock-up (page A) and a real zsh (page B) run the same commands in a HOME
-//        holding the mock-up's files; the terminal areas must be identical pixel for pixel.
-//        The only thing taken from the test rather than from zsh is each command's duration,
-//        rewritten to the simulation's 3 ms (a real duration varies from run to run).
 // func:  zsh commands run for real and their blocks are checked: builtins, expansions, jobs and
 //        signals, heredocs, history, Tab completion (zsh's own), full-screen programs, REPLs.
 
@@ -16,7 +12,6 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const zlib = require('zlib');
 
 const BASE = process.argv[2] || 'http://127.0.0.1:8765';
 const OUT = process.argv[3] || path.join(__dirname, 'out-realzsh');
@@ -29,65 +24,6 @@ const ARGS = ['--disable-gpu', '--disable-gpu-compositing', '--disable-partial-r
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** A path as zsh writes it: `C:\\x\\y` → `/c/x/y` under MSYS2. */
 const shPath = (p) => (WIN && /^[A-Za-z]:/.test(p) ? '/' + p[0].toLowerCase() + p.slice(2).replace(/\\/g, '/') : p.replace(/\\/g, '/'));
-
-function decode(buf) {
-  let p = 8, w, h, ct, idat = [];
-  while (p < buf.length) {
-    const len = buf.readUInt32BE(p), type = buf.toString('ascii', p + 4, p + 8), data = buf.subarray(p + 8, p + 8 + len);
-    if (type === 'IHDR') { w = data.readUInt32BE(0); h = data.readUInt32BE(4); ct = data[9]; }
-    if (type === 'IDAT') idat.push(data);
-    p += 12 + len;
-  }
-  const bpp = ct === 6 ? 4 : 3, raw = zlib.inflateSync(Buffer.concat(idat)), stride = w * bpp, px = Buffer.alloc(h * stride);
-  for (let y = 0; y < h; y++) {
-    const f = raw[y * (stride + 1)], src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)), row = px.subarray(y * stride, (y + 1) * stride), up = y ? px.subarray((y - 1) * stride, y * stride) : null;
-    for (let x = 0; x < stride; x++) {
-      const a = x >= bpp ? row[x - bpp] : 0, b = up ? up[x] : 0, c = up && x >= bpp ? up[x - bpp] : 0;
-      let v = src[x];
-      if (f === 1) v += a; else if (f === 2) v += b; else if (f === 3) v += (a + b) >> 1;
-      else if (f === 4) { const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
-      row[x] = v & 255;
-    }
-  }
-  return { w, h, bpp, px };
-}
-function diff(a, b) {
-  if (a.equals(b)) return { n: 0 };
-  const A = decode(a), B = decode(b);
-  if (A.w !== B.w || A.h !== B.h) return { n: -1, size: `${A.w}x${A.h} vs ${B.w}x${B.h}` };
-  let n = 0, box = [1e9, 1e9, -1, -1];
-  for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) {
-    const i = (y * A.w + x) * A.bpp;
-    if (A.px[i] !== B.px[i] || A.px[i + 1] !== B.px[i + 1] || A.px[i + 2] !== B.px[i + 2]) { n++; box = [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)]; }
-  }
-  return { n, box };
-}
-
-/** The mock-up's files (crates/ui/src/fsys.rs), written to a real folder. */
-function mockFiles(home) {
-  const src = fs.readFileSync(path.join(__dirname, '../crates/ui/src/fsys.rs'), 'utf8');
-  const file = (name) => JSON.parse(src.match(new RegExp(`\\("${name.replace('.', '\\.')}", f\\(("(?:[^"\\\\]|\\\\.)*")\\)\\)`))[1]);
-  // Real text files end with a newline (zsh marks output that does not with a reverse-video %).
-  const put = (rel, body) => { const p = path.join(home, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, body + '\n'); };
-  put('.zshrc', file('.zshrc'));
-  put('Documents/notes.md', file('notes.md'));
-  put('Desktop/todo.txt', file('todo.txt'));
-  fs.mkdirSync(path.join(home, 'projects/termindows'), { recursive: true });
-}
-
-const HIST0 = (() => {
-  const src = fs.readFileSync(path.join(__dirname, '../crates/ui/src/app.rs'), 'utf8');
-  const m = src.match(/const HIST0: &\[&str\] = &\[([\s\S]*?)\];/);
-  return [...m[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => JSON.parse('"' + x[1] + '"'));
-})();
-
-const git = (cwd, ...args) => gitEnv(cwd, {}, ...args);
-function gitEnv(cwd, extra, ...args) {
-  return new Promise((res, rej) => {
-    const p = spawn('git', args, { cwd, stdio: 'ignore', env: { ...process.env, GIT_AUTHOR_NAME: 'user', GIT_AUTHOR_EMAIL: 'u@example.invalid', GIT_COMMITTER_NAME: 'user', GIT_COMMITTER_EMAIL: 'u@example.invalid', ...extra } });
-    p.on('exit', (c) => (c === 0 ? res() : rej(new Error('git ' + args.join(' ')))));
-  });
-}
 
 /** Starts termindows-host and bridges a page's IPC to it. */
 async function bridge(page, env, rewriteMs) {
@@ -135,8 +71,7 @@ async function open(browser, { real, env, rewriteMs, clock = true, early = false
   if (clock) { await page.clock.install({ time: T0 }); await page.clock.pauseAt(T0); }
   await page.addInitScript(() => { localStorage.setItem('termindows-setup', 'done'); });
   const host = real ? await bridge(page, env, rewriteMs) : null;
-  // The simulated mock-up (page A) is the mock-up build; real pages the shipped UI.
-  await page.goto(BASE + (real ? '/dist/index.html' : '/dist-mockup/index.html'));
+  await page.goto(BASE + '/dist/index.html');
   await page.waitForFunction(() => document.querySelector('#tabs .tab'), null, { timeout: 20000 });
   await page.evaluate(() => document.fonts.ready);
   if (real && !early) {
@@ -186,103 +121,6 @@ async function stable(page, el, frozen) {
 }
 
 // ── pixel: mock-up vs real zsh ──
-async function pixel(browser) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-real-'));
-  const home = path.join(tmp, 'home'), rc = path.join(tmp, 'rc');
-  mockFiles(home);
-  fs.mkdirSync(rc);
-  // The real startup file: history = the mock-up's starting history; nothing else.
-  fs.writeFileSync(path.join(rc, '.zshrc'), `HISTFILE=${shPath(rc)}/.zsh_history\nSAVEHIST=100\nHISTSIZE=100\n`);
-  fs.writeFileSync(path.join(rc, '.zsh_history'), HIST0.map((h, i) => `: ${1700000000 + i}:0;${h}`).join('\n') + '\n');
-  const repo = path.join(home, 'projects/termindows');
-  // The mock-up lists main, feat/conpty, fix/unicode-width: oldest tip first.
-  await git(repo, 'init', '-q', '-b', 'main');
-  await git(repo, 'config', 'branch.sort', 'committerdate');
-  const at = (d) => ({ GIT_AUTHOR_DATE: d, GIT_COMMITTER_DATE: d });
-  await gitEnv(repo, at('2026-01-01T00:00:00Z'), 'commit', '-q', '--allow-empty', '-m', 'main');
-  await gitEnv(repo, {}, 'checkout', '-q', '-b', 'feat/conpty');
-  await gitEnv(repo, at('2026-01-02T00:00:00Z'), 'commit', '-q', '--allow-empty', '-m', 'conpty');
-  await gitEnv(repo, {}, 'checkout', '-q', '-b', 'fix/unicode-width', 'main');
-  await gitEnv(repo, at('2026-01-03T00:00:00Z'), 'commit', '-q', '--allow-empty', '-m', 'width');
-  await gitEnv(repo, {}, 'checkout', '-q', 'main');
-  const env = { HOME: home, ZDOTDIR: rc, TERMINDOWS_SHELL: process.env.TERMINDOWS_SHELL || '', LANG: 'C.UTF-8', GIT_CONFIG_NOSYSTEM: '1', XDG_CONFIG_HOME: path.join(tmp, 'xdg') };
-  if (!env.TERMINDOWS_SHELL) delete env.TERMINDOWS_SHELL;
-
-  const warm = await open(browser, {});
-  await warm.ctx.close();
-  const A = await open(browser, {});
-  const B = await open(browser, { real: true, env, rewriteMs: true });
-  // The mock-up's zsh tab is in ~/projects/termindows; the real shell starts in $HOME.
-  await B.page.keyboard.type('cd ~/projects/termindows');
-  await B.page.keyboard.press('Enter');
-  await waitPrompt(B.page);
-  await A.page.click('.tab[data-i="0"]');
-  for (let i = 0; i < 2; i++) await A.page.keyboard.press('Backspace');
-  await Promise.all([A.page.clock.runFor(50), B.page.clock.runFor(50)]);
-  let fails = 0, n = 0;
-  const check = async (label, frozen) => {
-    const [a, b] = await Promise.all([stable(A.page, A.page.locator('#term'), frozen), stable(B.page, B.page.locator('#term'), frozen)]);
-    const d = diff(a, b);
-    n++;
-    const tag = String(n).padStart(2, '0') + '-' + label.replace(/[^a-z0-9]+/gi, '_').slice(0, 30);
-    if (d.n === 0) console.log(`✓ ${label.slice(0, 70)}`);
-    else { fails++; console.log(`✗ ${label.slice(0, 70)}: ${d.n === -1 ? d.size : d.n + ' px, box ' + d.box.join(',')}`); }
-    if (d.n !== 0 || process.env.SAVE) { fs.writeFileSync(path.join(OUT, 'px-' + tag + '-sim.png'), a); fs.writeFileSync(path.join(OUT, 'px-' + tag + '-real.png'), b); }
-  };
-  // The sample is the newest block's entrance; every other animation is finished first (a re-render
-  // restarts them all, and how far they got in real time differs between the two pages).
-  const freeze = (page, t) => page.evaluate((t) => {
-    const last = [...document.querySelectorAll('#out .blk')].pop();
-    for (const a of document.getAnimations()) {
-      if (a.effect && a.effect.target === last) { a.pause(); a.currentTime = t; } else { try { a.finish(); } catch (_) { a.pause(); a.currentTime = 0; } }
-    }
-  }, t);
-  const command = async (line, frames) => {
-    await A.page.keyboard.type(line);
-    await B.page.keyboard.type(line);
-    await A.page.keyboard.press('Enter');
-    await B.page.keyboard.press('Enter');
-    if (frames) {
-      // The block appears when the command starts; its entrance is sampled once the real
-      // command has finished (the animation clock is frozen in both pages).
-      await waitPrompt(B.page);
-      for (const f of frames) { await Promise.all([freeze(A.page, f), freeze(B.page, f)]); await check(`${line} @${f}ms`, true); }
-      for (const { page } of [A, B]) await page.evaluate(() => { for (const a of document.getAnimations()) { try { a.finish(); } catch (_) { a.play(); } } });
-    } else await waitPrompt(B.page);
-    await Promise.all([A.page.clock.runFor(50), B.page.clock.runFor(50)]);
-    await check(line);
-  };
-  const keys = async (label, fn) => {
-    await fn(A.page);
-    await fn(B.page);
-    await sleep(300);
-    await Promise.all([A.page.clock.runFor(50), B.page.clock.runFor(50)]);
-    await check(label);
-  };
-  await command('clear');
-  await command('cd ~');
-  await command('echo hello world');
-  await command('echo motion', [0, 30, 60, 90, 120, 150]);
-  await command('cat Documents/notes.md');
-  await command('cat .zshrc');
-  await command('cat Desktop/todo.txt');
-  await command('echo ' + 'a long line that the terminal has to wrap at its right edge, exactly where the page wraps it '.repeat(2));
-  await command('cd ~/projects/termindows');
-  await command('git branch');
-  await keys('typing with autosuggestion (history from the real HISTFILE)', (p) => p.keyboard.type('git st'));
-  await keys('accept suggestion', (p) => p.keyboard.press('ArrowRight'));
-  await keys('Ctrl+C on a typed line', (p) => p.keyboard.press('Control+c'));
-  await keys('history ↑↑', async (p) => { await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowUp'); });
-  await keys('Ctrl+C', (p) => p.keyboard.press('Control+c'));
-  await command('theme light');
-  await command('cat ~/Desktop/todo.txt');
-  await command('theme dark');
-  B.host.kill();
-  console.log(`\n${n - fails}/${n} identical: mock-up vs real zsh`);
-  return fails;
-}
-
-// ── func: real zsh commands ──
 async function func(browser) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-func-'));
   // On Windows the workflow wrote the .zshrc in the MSYS2 home: let MSYS2 pick its own HOME
@@ -648,7 +486,6 @@ async function suite(browser) {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ args: ARGS });
   let fails = 0;
-  if (MODE === 'pixel' || MODE === 'all') fails += await pixel(browser);
   if (MODE === 'func' || MODE === 'all') fails += await func(browser);
   if (MODE === 'setup' || MODE === 'all') fails += await setupCheck(browser);
   if (MODE === 'suite') fails += await suite(browser);

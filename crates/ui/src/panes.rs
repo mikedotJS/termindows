@@ -68,9 +68,6 @@ fn remove_leaf(n: PNode, p: u32) -> PNode {
 impl App {
     pub fn static_inner(&self, sid: u32) -> String {
         let s = self.sess(sid);
-        if s.cc.is_some() {
-            return format!(r#"<div class="ccv">{}</div>"#, self.cc_html(sid));
-        }
         if self.screen_mode(sid) {
             return self.screen_html(sid);
         }
@@ -175,11 +172,6 @@ impl App {
             return;
         }
         let p = self.cur_sid().unwrap();
-        if let Some(cc) = &self.sess(p).cc {
-            if let Some(h) = cc.timer {
-                dom::clear_interval(h);
-            }
-        }
         self.close_term(p);
         if let Tab::Term { sid, tree, fp } = &mut self.tabs[self.cur] {
             let t = remove_leaf(tree.take().unwrap(), p);
@@ -265,9 +257,6 @@ impl App {
         }
         if matches!(self.tabs[i], Tab::Term { .. }) {
             for x in self.tab_leaves(i) {
-                if let Some(h) = self.sess(x).cc.as_ref().and_then(|c| c.timer) {
-                    dom::clear_interval(h);
-                }
                 self.close_term(x);
             }
         }
@@ -334,28 +323,10 @@ impl App {
         self.submit(Some(c.to_string()));
         self.focus_kb();
     }
+    /// A tab running the profile's own command in its folder.
     pub fn open_profile(&mut self, k: &str) {
-        if self.real.is_some() || !crate::MOCKUP {
-            // A tab running the profile's own command in its folder.
-            self.next_term_profile = Some(k.to_string());
-            self.new_session(None);
-            self.cur = self.tabs.len() - 1;
-            self.close_menu();
-            self.render_all();
-            self.focus_kb();
-            return;
-        }
-        // Web demo (no shell behind it): every profile is the simulated zsh.
-        let s = self.new_session(Some(crate::fsys::path(&["~"])));
-        self.sess_mut(s).motd = if k == "zsh" {
-            App::motd()
-        } else {
-            format!(
-                r#"<div class="motd"><b>{}</b> · {}<br>Mock-up: only zsh is simulated, so this tab runs zsh.</div>"#,
-                crate::util::esc(&self.cfg.s(&format!("{k}Name"))),
-                crate::util::esc(&self.cfg.s(&format!("{k}Cmd")))
-            )
-        };
+        self.next_term_profile = Some(k.to_string());
+        self.new_session(None);
         self.cur = self.tabs.len() - 1;
         self.close_menu();
         self.render_all();

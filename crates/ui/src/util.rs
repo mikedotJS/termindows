@@ -27,21 +27,12 @@ macro_rules! re {
     };
 }
 // JS `\w`, `\s`, `\b` are ASCII-ish; spell them out so Unicode never widens a match.
-re!(re_code, r"`([^`]+)`");
-re!(re_bold, r"\*\*([^*]+)\*\*");
 re!(re_flag, r"(^|[ \t\n\r\f\v])(--?[A-Za-z0-9_-]+)");
 re!(re_str, r"(&quot;.*?&quot;|&#39;.*?&#39;)");
 re!(re_path, r"(^|[ \t\n\r\f\v])((?:~|\.{1,2})?/[A-Za-z0-9_./-]*)");
 re!(re_argv, r#""[^"]*"|'[^']*'|[^ \t\n\r\f\v]+"#);
 re!(re_ws, r"[ \t\n\r\f\v]+");
-re!(re_commit_msg, r#"-m[ \t]+["']?(.*?)["']?$"#);
 
-/// `esc(t).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')`
-pub fn md(t: &str) -> String {
-    let e = esc(t);
-    let e = re_code().replace_all(&e, "<code>$1</code>");
-    re_bold().replace_all(&e, "<b>$1</b>").into_owned()
-}
 
 /// Char-based helpers (JS strings index by UTF-16 unit; everything typed here is BMP).
 pub fn clen(s: &str) -> usize {
@@ -55,14 +46,6 @@ pub fn cfrom(s: &str, a: usize) -> String {
 }
 pub fn cat(s: &str, i: usize) -> Option<char> {
     s.chars().nth(i)
-}
-pub fn pad_start(s: &str, n: usize) -> String {
-    let l = clen(s);
-    if l >= n { s.to_string() } else { format!("{}{}", " ".repeat(n - l), s) }
-}
-pub fn pad_end(s: &str, n: usize) -> String {
-    let l = clen(s);
-    if l >= n { s.to_string() } else { format!("{}{}", s, " ".repeat(n - l)) }
 }
 pub fn is_ws(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c' | '\u{a0}' | '\u{feff}') || c.is_whitespace()

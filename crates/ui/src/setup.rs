@@ -24,9 +24,7 @@ impl App {
     pub fn open_setup(&mut self) {
         self.close_menu();
         self.close_ctx();
-        self.ob_gen += 1;
         self.ob = Some(Ob {
-            gen: self.ob_gen,
             step: 0,
             setup: "full".into(),
             dot: String::new(),
@@ -41,10 +39,9 @@ impl App {
             i: 0,
             done: false,
         });
-        if crate::live() {
-            self.setup_found = None;
-            crate::host::send_pub(serde_json::json!({ "t": "setup-detect" }));
-        }
+        // What is on this PC: the host looks (`setup-found`).
+        self.setup_found = None;
+        crate::host::send_pub(serde_json::json!({ "t": "setup-detect" }));
         dom::set_hidden(&id("ob"), false);
         self.ob_render();
         if let Some(b) = dom::q_in(&id("ob"), ".acc") {
@@ -53,63 +50,7 @@ impl App {
     }
 
     fn ob_body(&self) -> String {
-        if crate::live() {
-            return self.ob_body_app();
-        }
-        let o = self.ob.as_ref().unwrap();
-        match o.step {
-            0 => format!(
-                "<h1>Welcome to Termindows</h1><p class=\"lead\">zsh, running natively on Windows. No WSL and no virtual machine: your C:\\ drive is right there under <code style=\"font:13px var(--mono)\">/c/</code>.</p>\n<div class=\"hero\"><span style=\"color:var(--mauve);font-weight:700\">❯</span> <span style=\"color:var(--green)\">zsh</span> <span style=\"color:var(--sky)\">--version</span>\nzsh 5.9 (x86_64-pc-msys)\n<span style=\"color:var(--mauve);font-weight:700\">❯</span> <span style=\"color:var(--green)\">ls</span> /c/Users/user\n<span style=\"color:var(--blue);font-weight:600\">Desktop  Documents  Downloads  projects</span></div>\n<h2>Found on this PC</h2><div class=\"found\">{}</div>",
-                [
-                    ("Git for Windows", "2.47.0 · provides the MSYS2 runtime"),
-                    ("PowerShell 7.4", "1,284 history entries · 6 aliases"),
-                    ("Cascadia Code", "Installed with Windows Terminal"),
-                    ("Visual Studio Code", "“code .” will open the current folder"),
-                ]
-                .iter()
-                .map(|(a, b)| format!("<div>{CHECK}<span>{a}<small>{b}</small></span></div>"))
-                .collect::<String>()
-            ),
-            1 => format!(
-                "<h1>Set up your shell</h1><p class=\"lead\">You can change all of this later in Settings.</p><div class=\"opts\" role=\"radiogroup\">{}</div>\n<h2>Bring over from PowerShell</h2><div class=\"cards\">{}{}</div>",
-                [
-                    ("full", "oh-my-zsh + powerlevel10k", "Git-aware powerline prompt, autosuggestions, syntax highlighting and the z directory jumper.", "Recommended"),
-                    ("minimal", "Minimal", "Plain zsh with a simple prompt and the fastest startup. Add plugins whenever you like.", ""),
-                    ("own", "Bring your own .zshrc", "Use your dotfiles repository; Termindows links it into your home folder.", ""),
-                ]
-                .iter()
-                .map(|(v, t, d, b)| format!(
-                    r#"<button class="optc" role="radio" aria-checked="{}" data-obk="setup" data-v="{v}"><span class="rd"></span><span><b>{t}</b>{}<small>{d}</small>{}</span></button>"#,
-                    o.setup == *v,
-                    if b.is_empty() { String::new() } else { format!(r#"<span class="badge">{b}</span>"#) },
-                    if *v == "own" && o.setup == "own" { format!(r#"<input class="ctl" id="obdot" placeholder="https://github.com/you/dotfiles" value="{}" spellcheck="false" aria-label="Dotfiles repository">"#, esc(&o.dot)) } else { String::new() }
-                ))
-                .collect::<String>(),
-                ob_card("restore", "Command history", "1,284 commands, newest first. Press ↑ to reach them.", &ob_tog("hist", o.hist)),
-                ob_card("tag", "Aliases from $PROFILE", "6 aliases, converted to zsh syntax.", &ob_tog("alias", o.alias))
-            ),
-            2 => {
-                let t = [
-                    ("system", "System", "linear-gradient(135deg,#eff1f5 0 50%,#1e1e2e 50% 100%)", "#1e66f5", "#89b4fa"),
-                    ("light", "Light", "#eff1f5", "#1e66f5", "#1e66f5"),
-                    ("dark", "Dark", "#1e1e2e", "#89b4fa", "#89b4fa"),
-                ];
-                format!(
-                    "<h1>Make it yours</h1><p class=\"lead\">Pick a look and how Termindows fits into Windows.</p><div class=\"tiles\" role=\"radiogroup\">{}</div>\n<h2>Text</h2><div class=\"cards\">{}</div>\n<h2>Windows</h2><div class=\"cards\">{}{}{}</div>",
-                    t.iter().map(|(v, l, bg, a1, a2)| tile(v, l, bg, a1, a2, o.theme == *v, r#"data-obk="theme""#)).collect::<String>(),
-                    ob_card(
-                        "size",
-                        "Font size",
-                        "Cascadia Code. Rows stay on a 4px grid.",
-                        &format!(r#"<div class="segc" role="radiogroup">{}</div>"#, [13.0, 14.0, 16.0].iter().map(|v| format!(r#"<button role="radio" aria-checked="{}" data-obk="fs" data-v="{}">{}</button>"#, o.fs == *v, num(*v), num(*v))).collect::<String>())
-                    ),
-                    ob_card("window", "Make Termindows the default terminal", "Command-line apps you start from Explorer or Run open here.", &ob_tog("def", o.def)),
-                    ob_card("folder", "Add “Open in Termindows” to File Explorer", "Right-click any folder to open zsh there.", &ob_tog("explorer", o.explorer)),
-                    ob_card("power", "Launch on machine startup", "", &ob_tog("login", o.login))
-                )
-            }
-            _ => self.ob_progress(),
-        }
+        self.ob_body_app()
     }
 
     /// Step 4: the tasks, as they run.
@@ -262,37 +203,7 @@ impl App {
     }
 
     pub fn ob_start(&mut self) {
-        if crate::live() {
-            self.ob_start_app();
-            return;
-        }
-        let o = self.ob.as_mut().unwrap();
-        let mut t: Vec<(String, String, f64)> = vec![("Install zsh 5.9".into(), "From the MSYS2 package mirror".into(), 900.0)];
-        if o.setup == "full" {
-            t.push(("Install oh-my-zsh".into(), "github.com/ohmyzsh/ohmyzsh".into(), 800.0));
-            t.push(("Clone powerlevel10k".into(), "Prompt theme".into(), 700.0));
-            t.push(("Add autosuggestions and syntax highlighting".into(), "2 plugins".into(), 600.0));
-        }
-        if o.setup == "own" {
-            t.push(("Link your dotfiles".into(), if o.dot.is_empty() { "Repository to clone".into() } else { o.dot.clone() }, 900.0));
-        }
-        if o.hist {
-            t.push(("Import PowerShell history".into(), "1,284 commands".into(), 500.0));
-        }
-        if o.alias {
-            t.push(("Convert 6 PowerShell aliases".into(), "ll, gs, gp, ..".into(), 400.0));
-        }
-        if o.def {
-            t.push(("Register as default terminal".into(), "Windows console delegation".into(), 500.0));
-        }
-        if o.explorer {
-            t.push(("Add File Explorer entry".into(), "Open in Termindows".into(), 400.0));
-        }
-        t.push(("Write ~/.zshrc".into(), String::new(), 300.0));
-        o.tasks = t.into_iter().map(|(t, d, ms)| ObTask { t, d, ms, st: "wait" }).collect();
-        o.i = 0;
-        let gen = o.gen;
-        ob_tick(self, gen);
+        self.ob_start_app();
     }
 
     /// Desktop app: the steps the host really runs; their progress comes back as `setup-task`.
@@ -332,52 +243,24 @@ impl App {
     }
 
     pub fn ob_finish(&mut self) {
-        if crate::live() {
-            let o = self.ob.take().unwrap();
-            self.cfg.set("fontSize", Val::N(o.fs));
-            self.cfg.set("startOnLogin", Val::B(o.login));
-            self.cfg.set("theme", Val::S(o.theme.clone()));
-            self.cfg.save();
-            self.apply_cfg();
-            dom::storage_set("termindows-setup", "done");
-            dom::set_hidden(&id("ob"), true);
-            // The shells running now started before ~/.zshrc changed: tabs nobody has used yet
-            // are replaced by fresh ones that load it.
-            let unused: Vec<usize> = (0..self.tabs.len()).filter(|&i| matches!(self.tabs[i], Tab::Term { .. }) && self.tab_leaves(i).iter().all(|&x| self.sess(x).blocks.is_empty() && self.sess(x).cc.is_none())).collect();
-            if !unused.is_empty() {
-                self.add_tab();
-                for i in unused.into_iter().rev() {
-                    self.close_tab(i);
-                }
-                self.cur = self.tabs.len() - 1;
-            }
-            self.render_all();
-            self.focus_kb();
-            self.toast("Termindows is ready");
-            return;
-        }
         let o = self.ob.take().unwrap();
         self.cfg.set("fontSize", Val::N(o.fs));
-        self.cfg.set("autosuggest", Val::B(o.setup != "minimal"));
-        self.cfg.set("highlight", Val::B(o.setup != "minimal"));
         self.cfg.set("startOnLogin", Val::B(o.login));
-        self.cfg.set("defTerm", Val::S(if o.def { "wt" } else { "conhost" }.into()));
         self.cfg.set("theme", Val::S(o.theme.clone()));
-        if o.hist {
-            let ps = ["winget upgrade --all", "npm run dev", "dotnet build -c Release", "ssh deploy@build-01", "code ."];
-            for s in self.sessions.values_mut() {
-                let mut h: Vec<String> = ps.iter().filter(|x| !s.hist.iter().any(|y| y == *x)).map(|x| x.to_string()).collect();
-                h.extend(s.hist.drain(..));
-                s.hist = h;
-            }
-            let mut h: Vec<String> = ps.iter().map(|x| x.to_string()).collect();
-            h.extend(self.hist0.drain(..));
-            self.hist0 = h;
-        }
         self.cfg.save();
         self.apply_cfg();
         dom::storage_set("termindows-setup", "done");
         dom::set_hidden(&id("ob"), true);
+        // The shells running now started before ~/.zshrc changed: tabs nobody has used yet
+        // are replaced by fresh ones that load it.
+        let unused: Vec<usize> = (0..self.tabs.len()).filter(|&i| matches!(self.tabs[i], Tab::Term { .. }) && self.tab_leaves(i).iter().all(|&x| self.sess(x).blocks.is_empty())).collect();
+        if !unused.is_empty() {
+            self.add_tab();
+            for i in unused.into_iter().rev() {
+                self.close_tab(i);
+            }
+            self.cur = self.tabs.len() - 1;
+        }
         self.render_all();
         self.focus_kb();
         self.toast("Termindows is ready");
@@ -444,31 +327,4 @@ impl App {
             }
         }
     }
-}
-
-/// One step of the install animation: mark a task running, wait its duration, mark it done.
-fn ob_tick(a: &mut App, gen: u32) {
-    let Some(o) = a.ob.as_mut().filter(|o| o.gen == gen) else { return };
-    if o.i >= o.tasks.len() {
-        o.done = true;
-        a.ob_render();
-        if let Some(b) = dom::q_in(&id("ob"), "[data-ob=finish]") {
-            dom::focus(&b);
-        }
-        return;
-    }
-    let i = o.i;
-    o.tasks[i].st = "run";
-    let ms = o.tasks[i].ms;
-    a.ob_render();
-    dom::set_timeout(ms, move || {
-        with(|a| {
-            // `x.st='done'` happens even if the wizard was closed meanwhile; only the tick is guarded.
-            if let Some(o) = a.ob.as_mut().filter(|o| o.gen == gen) {
-                o.tasks[i].st = "done";
-                o.i += 1;
-            }
-            ob_tick(a, gen);
-        })
-    });
 }

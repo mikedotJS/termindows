@@ -43,11 +43,10 @@ impl App {
         let risky = rk.iter().any(|r| !r.is_empty());
         if (multi && self.cfg.b("warnMultiPaste")) || (large && self.cfg.b("warnLargePaste")) || (risky && self.cfg.b("warnRiskyPaste")) {
             let n = rk.iter().filter(|r| !r.is_empty()).count();
-            let cc = self.sess(self.cur_sid().unwrap()).cc.is_some();
             id("pastet").set_text_content(Some(&if multi { format!("Paste {} lines?", lines.len()) } else { "Paste this command?".into() }));
             let lead = format!(
                 "{}{}",
-                if multi && !cc { "In zsh, each line runs as its own command as soon as it arrives. " } else if multi { "Claude Code receives this as one message. " } else { "" },
+                if multi { "In zsh, each line runs as its own command as soon as it arrives. " } else { "" },
                 if risky { format!("Termindows flagged {n} line{} that could change or delete things on this PC.", if n > 1 { "s" } else { "" }) } else if large { "This is more than 5 KiB of text.".into() } else { "Check it before it runs.".into() }
             );
             id("pastel").set_text_content(Some(&lead));
@@ -83,15 +82,6 @@ impl App {
 
     pub fn do_paste(&mut self, lines: Vec<String>) {
         let s = self.cur_sid().unwrap();
-        if self.sess(s).cc.is_some() {
-            let ins = if lines.len() > 1 { format!("[Pasted text +{} lines]", lines.len()) } else { lines[0].clone() };
-            let c = self.cc_mut(s);
-            c.buf = format!("{}{}{}", cslice(&c.buf, 0, c.pos), ins, cfrom(&c.buf, c.pos));
-            c.pos += clen(&ins);
-            self.render_cc();
-            self.focus_kb();
-            return;
-        }
         if lines.len() == 1 {
             self.insert_at(s, &lines[0]);
             self.render_live();
@@ -126,7 +116,7 @@ impl App {
     pub fn open_ctx(&mut self, x: f64, y: f64, target: Option<web_sys::Element>) {
         let sel = dom::selection_text();
         let blk = target.as_ref().and_then(|t| t.closest(".blk[data-c]").ok().flatten());
-        let s = self.cur_sid().unwrap();
+        let _ = self.cur_sid().unwrap();
         let n = self.tab_leaves(self.cur).len();
         let cmd = blk.as_ref().and_then(|b| dom::data(b, "c")).unwrap_or_default();
         let out = blk
@@ -142,7 +132,7 @@ impl App {
                 if kb.is_empty() { String::new() } else { format!(r#"<span class="kb">{kb}</span>"#) }
             )
         };
-        let cc = self.sess(s).cc.is_some();
+        let cc = false;
         let mut h = String::new();
         if blk.is_some() && !cc {
             h += &it("ccmd", "term", "Copy command", "", trim(&cmd).is_empty());
@@ -229,8 +219,8 @@ fn paste_next(a: &mut App, s: u32, lines: Vec<String>, i: usize) {
     }
 }
 
-pub fn select_all(a: &App) {
-    let target = if a.cur_sid().map(|s| a.sess(s).cc.is_some()).unwrap_or(false) { id("ccv") } else { id("out") };
+pub fn select_all(_a: &App) {
+    let target = id("out");
     let r = dom::doc().create_range().unwrap();
     r.select_node_contents(&target).unwrap();
     if let Some(g) = dom::win().get_selection().ok().flatten() {
