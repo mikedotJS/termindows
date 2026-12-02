@@ -2,12 +2,14 @@
 ;   makensis -DAPPDIR=<folder with termindows.exe [+ WebView2Loader.dll]> -DOUTFILE=<setup.exe> installer/termindows.nsi
 ; Installs the app in Program Files with Start menu (and optional desktop) shortcuts and an entry
 ; in Settings > Apps; makes sure WebView2 is there; installs MSYS2 and zsh in C:\msys64 when zsh
-; is missing (the shell termindows runs). Silent install: /S. Silent uninstall: uninstall.exe /S.
+; is missing (the shell termindows runs). Silent install: /S (the app's auto-update runs
+; `/S /RUN`: install over the running version, then start the app). Silent uninstall: uninstall.exe /S.
 
 Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
 
 !ifndef VERSION
   !define VERSION "0.1.0"
@@ -75,7 +77,13 @@ Section "${APP}" SecApp
   SectionIn RO
   SetShellVarContext all
   SetOutPath "$INSTDIR"
+  ; An update starts while the app is closing: give it a moment, then make sure it is gone.
+  Sleep 1000
+  nsExec::Exec 'taskkill /F /IM termindows.exe'
+  Pop $0
+  SetOverwrite try
   File "${APPDIR}\termindows.exe"
+  SetOverwrite on
   File /nonfatal "${APPDIR}\WebView2Loader.dll"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\termindows.exe" "" "$INSTDIR\termindows.exe" 0
@@ -164,12 +172,29 @@ LangString DESC_Zsh ${LANG_ENGLISH} "MSYS2 and zsh in C:\msys64, the shell Termi
   !insertmacro MUI_DESCRIPTION_TEXT ${SecZsh} $(DESC_Zsh)
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
+Function .onInstSuccess
+  ; /RUN: started by the app's auto-update, start the new version once installed.
+  ${GetParameters} $1
+  ClearErrors
+  ${GetOptions} $1 "/RUN" $0
+  ${IfNot} ${Errors}
+    Exec '"$WINDIR\explorer.exe" "$INSTDIR\termindows.exe"'
+  ${EndIf}
+FunctionEnd
+
 Function .onInit
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP|MB_OK "Termindows needs 64-bit Windows." /SD IDOK
     Abort
   ${EndIf}
   SetRegView 64
+  ; A silent install over an existing one (an update) keeps the user's choice of shortcuts.
+  SetShellVarContext all
+  ${If} ${Silent}
+  ${AndIf} ${FileExists} "$PROGRAMFILES64\${APP}\termindows.exe"
+  ${AndIfNot} ${FileExists} "$DESKTOP\${APP}.lnk"
+    SectionSetFlags ${SecDesktop} 0
+  ${EndIf}
   ${If} ${FileExists} "${MSYS}\usr\bin\zsh.exe"
     SectionSetText ${SecZsh} "zsh (already installed)"
     SectionSetFlags ${SecZsh} 0

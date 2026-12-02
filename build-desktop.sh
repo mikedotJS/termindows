@@ -17,7 +17,8 @@ if [ "${1:-}" = "windows" ]; then
   echo "dist-windows/termindows-windows-x64.zip ready"
   # The installer (NSIS: apt install nsis).
   if command -v makensis > /dev/null; then
-    makensis -V2 -DAPPDIR="$PWD/$OUT" -DOUTFILE="$PWD/dist-windows/termindows-setup.exe" installer/termindows.nsi
+    V=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/desktop/Cargo.toml | head -1)
+    makensis -V2 -DVERSION="$V" -DAPPDIR="$PWD/$OUT" -DOUTFILE="$PWD/dist-windows/termindows-setup.exe" installer/termindows.nsi
     echo "dist-windows/termindows-setup.exe ready"
   else
     echo "makensis not found: no installer (apt install nsis)"

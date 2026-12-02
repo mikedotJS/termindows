@@ -177,8 +177,12 @@ impl App {
         if self.tabs.is_empty() {
             return;
         }
+        let upd = match &self.update {
+            Some(v) => format!(r#"<button id="updnow" class="upd" title="Installs Termindows {v} and restarts">Restart to update to {v}</button>"#, v = esc(v)),
+            None => String::new(),
+        };
         let tail = format!(
-            r#"<span class="tsw" role="radiogroup" aria-label="Theme">{}</span><button id="setopen" title="Settings (Ctrl+,)" aria-label="Settings">{}</button><button id="palopen">Palette <kbd>Ctrl+Shift+P</kbd></button>"#,
+            r#"{upd}<span class="tsw" role="radiogroup" aria-label="Theme">{}</span><button id="setopen" title="Settings (Ctrl+,)" aria-label="Settings">{}</button><button id="palopen">Palette <kbd>Ctrl+Shift+P</kbd></button>"#,
             ["system", "light", "dark"].iter().map(|k| format!(r#"<button role="radio" aria-checked="{}" data-t="{k}" title="{} theme">{}</button>"#, self.mode == *k, tlbl(k), tico(k))).collect::<String>(),
             gear()
         );

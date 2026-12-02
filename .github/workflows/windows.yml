@@ -48,7 +48,8 @@ jobs:
         run: |
           choco install nsis -y --no-progress > /dev/null
           mkdir -p setup-in && cp target/release/termindows.exe setup-in/ && cp target/release/*.dll setup-in/ 2>/dev/null || true
-          "/c/Program Files (x86)/NSIS/makensis.exe" -V2 -DAPPDIR="$(cygpath -w "$PWD/setup-in")" -DOUTFILE="$(cygpath -w "$PWD/termindows-setup.exe")" installer/termindows.nsi
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/desktop/Cargo.toml | head -1)
+          "/c/Program Files (x86)/NSIS/makensis.exe" -V2 -DVERSION="$V" -DAPPDIR="$(cygpath -w "$PWD/setup-in")" -DOUTFILE="$(cygpath -w "$PWD/termindows-setup.exe")" installer/termindows.nsi
           ls -la termindows-setup.exe
 
       - uses: actions/upload-artifact@v4
@@ -181,6 +182,37 @@ jobs:
           Set-Content -NoNewline -Path "$home2\.zshrc" -Value "export TW_RC_LOADED=yes`nalias ll='ls -la --color=always'`ngreet() { echo `"hello from .zshrc, `$1`" }`n"
           ./tests/windows-smoke.ps1 -Exe "$env:ProgramFiles\Termindows\termindows.exe" -Out shots-installed
 
+      - name: Auto-update (a newer release found, downloaded, installed silently, app restarted)
+        shell: pwsh
+        run: |
+          # A "latest release" document announcing 9.9.9, its installer being this build's.
+          $setup = (Resolve-Path .\termindows-setup.exe).Path
+          $url = 'file:///' + ($setup -replace '\\', '/')
+          @{ tag_name = 'v9.9.9'; assets = @(@{ name = 'termindows-setup.exe'; browser_download_url = $url }) } | ConvertTo-Json -Depth 4 | Set-Content latest.json
+          $env:TERMINDOWS_UPDATE_URL = 'file:///' + ((Resolve-Path latest.json).Path -replace '\\', '/')
+          $env:TERMINDOWS_SKIP_SETUP = '1'
+          $app = Start-Process -FilePath "$env:ProgramFiles\Termindows\termindows.exe" -PassThru
+          $dl = Join-Path $env:TEMP 'termindows-setup-9.9.9.exe'
+          for ($i = 0; $i -lt 40 -and -not (Test-Path $dl); $i++) { Start-Sleep 1 }
+          if (-not (Test-Path $dl)) { throw "the update was not downloaded" }
+          Write-Host "update downloaded: $dl ($((Get-Item $dl).Length) bytes)"
+          Start-Sleep 2
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          New-Item -ItemType Directory -Force -Path shots-installed | Out-Null
+          $bmp.Save("shots-installed\update-offered.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          Stop-Process -Id $app.Id
+          # What "Restart to update" runs: the installer, silent, over the installed app, which it
+          # then starts again.
+          Remove-Item Env:TERMINDOWS_UPDATE_URL
+          $p = Start-Process -FilePath $dl -ArgumentList '/S', '/RUN' -Wait -PassThru
+          Write-Host "update installer exit code $($p.ExitCode)"
+          for ($i = 0; $i -lt 20 -and -not (Get-Process termindows -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
+          if (-not (Get-Process termindows -ErrorAction SilentlyContinue)) { throw "the app did not start again after the update" }
+          Write-Host "app restarted after the update"
+          Stop-Process -Name termindows
+
       - name: Uninstall (silent)
         shell: pwsh
         run: |
@@ -198,6 +230,35 @@ jobs:
           name: installer-run
           path: shots-installed/
           if-no-files-found: ignore
+
+  release:
+    # Publishes a GitHub release when the app's version (crates/desktop/Cargo.toml) has none yet,
+    # with the installer that the jobs above tested. The app's auto-update reads the latest one.
+    needs: [build, windows, installer]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: termindows-setup
+      - name: Release v<version> unless it exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/desktop/Cargo.toml | head -1)
+          if gh release view "v$V" > /dev/null 2>&1; then echo "v$V already released"; exit 0; fi
+          cat > notes.md <<EOF
+          Download **termindows-setup.exe** below and run it. Windows SmartScreen warns because the installer is not signed: **More info**, then **Run anyway**.
+
+          The installer puts Termindows in Program Files with a Start menu entry and an uninstaller in Settings > Apps, installs WebView2 if it is missing, and installs MSYS2 and zsh in C:\msys64 if zsh is not there yet. Installed versions update themselves: the status bar offers "Restart to update" when a newer release is out.
+
+          Built and tested by CI from ${GITHUB_SHA::7}: install on Windows without MSYS2, the installed app with a real zsh, auto-update, uninstall.
+          EOF
+          gh release create "v$V" termindows-setup.exe --target "$GITHUB_SHA" --title "Termindows $V" --notes-file notes.md
+          echo "released v$V"
 
   zsh-suite:
     needs: [build, zsh-tree]

@@ -130,6 +130,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:defa
 .status span,.status button{display:flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:4px}
 .status button:hover{background:var(--hover);color:var(--text)}
 .status .sp{flex:1;padding:0}
+.status .upd{background:var(--blue);color:var(--base);font-weight:600}
+.status .upd:hover{background:var(--blue);color:var(--base);filter:brightness(1.08)}
 .status .tsw{display:flex;gap:2px;height:20px;padding:2px;border-radius:4px;background:var(--hover)}
 .status .tsw button{width:24px;height:16px;padding:0;justify-content:center;border-radius:2px;color:var(--o1)}
 .status .tsw button:hover{background:var(--hover);color:var(--text)}

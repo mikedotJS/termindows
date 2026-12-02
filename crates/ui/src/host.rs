@@ -571,6 +571,10 @@ impl App {
                 }
             }
             Some("pty") => self.pty_output(sid, m["data"].as_str().unwrap_or("")),
+            Some("update") => {
+                self.update = m["version"].as_str().map(str::to_string);
+                self.render_status();
+            }
             Some("place") => {
                 let Some(s) = self.sessions.get_mut(&sid) else { return };
                 s.branch = m["branch"].as_str().map(str::to_string);

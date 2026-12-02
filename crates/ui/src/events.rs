@@ -249,6 +249,9 @@ pub fn wire() {
             if closest(&t, "#palopen").is_some() {
                 a.open_pal();
             }
+            if closest(&t, "#updnow").is_some() {
+                dom::ipc("update");
+            }
             if closest(&t, "#setopen").is_some() {
                 a.open_settings(None);
             }

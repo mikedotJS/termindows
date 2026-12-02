@@ -178,6 +178,8 @@ pub struct App {
     /// blocks that changed: rewriting them all restarts every block's fade-in and costs more
     /// with every block in the history.
     pub out_cache: Option<(u32, String, Vec<String>)>,
+    /// A newer version whose installer the desktop app has downloaded (auto-update).
+    pub update: Option<String>,
     pub exp_open: HashSet<String>,
     pub pal_sel: usize,
     pub pal_items: Vec<usize>,
@@ -239,6 +241,7 @@ impl App {
             theme_timer: None,
             cw_cache: 0.0,
             out_cache: None,
+            update: None,
             exp_open: HashSet::new(),
             pal_sel: 0,
             pal_items: vec![],

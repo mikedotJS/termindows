@@ -10,6 +10,7 @@
 mod host;
 mod pty;
 mod shell;
+mod update;
 
 use std::borrow::Cow;
 use tao::dpi::LogicalSize;
@@ -44,6 +45,8 @@ enum Cmd {
     Minimize,
     ToggleMaximize,
     Close,
+    /// Close and run the downloaded update's installer.
+    Update,
     /// A message for the page: `window.__termindowsHost(<json>)`.
     ToPage(String),
 }
@@ -70,6 +73,10 @@ fn main() -> wry::Result<()> {
     let out: host::Sender = std::sync::Arc::new(move |s| {
         let _ = page.lock().unwrap().send_event(Cmd::ToPage(s));
     });
+    {
+        let out = out.clone();
+        update::start(move |s| out(s));
+    }
     let window = WindowBuilder::new()
         .with_title("Termindows")
         .with_inner_size(LogicalSize::new(1040.0, 664.0))
@@ -112,6 +119,7 @@ fn main() -> wry::Result<()> {
                 "min" => Cmd::Minimize,
                 "max" => Cmd::ToggleMaximize,
                 "close" => Cmd::Close,
+                "update" => Cmd::Update,
                 _ => {
                     host::on_message(body, &out);
                     return;
@@ -140,6 +148,12 @@ fn main() -> wry::Result<()> {
             Event::UserEvent(Cmd::Close) | Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
                 host::kill_all();
                 *control_flow = ControlFlow::Exit
+            }
+            Event::UserEvent(Cmd::Update) => {
+                if update::apply() {
+                    host::kill_all();
+                    *control_flow = ControlFlow::Exit
+                }
             }
             Event::UserEvent(Cmd::ToPage(json)) => {
                 let _ = _webview.evaluate_script(&format!("window.__termindowsHost&&window.__termindowsHost({json})"));
