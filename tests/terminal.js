@@ -103,10 +103,11 @@ const FAKE_HOST = ([cmds, hist, conpty]) => {
             ({ out, code, ms } = window.__next);
           }
           // zle echoes the line, leaves bracketed paste, then the command runs between the marks.
-          // CONPTY=1 plays the order ConPTY delivers in: the marks overtake the text before them.
+          // CONPTY=1 plays the order ConPTY delivers in: the marks overtake the text before them
+          // (even the line editor's echo of the command).
           const end = mark(`D;${code};${ms};${HOME};${sh[sid].cwd}`);
           const data = conpty
-            ? line + '\x1b[?2004l' + mark('C') + end + '\r\n' + out + prompt(sid)
+            ? '\x1b[?2004l' + mark('C') + end + line + '\r\n' + out + prompt(sid)
             : line + '\r\n\x1b[?2004l\r' + mark('C') + out + end + prompt(sid);
           // Delivered in small chunks, as a pseudo-terminal does.
           for (let i = 0; i < data.length; i += 7) reply({ t: 'pty', sid, data: data.slice(i, i + 7) });

@@ -62,6 +62,8 @@ pub struct TermState {
     pub native_cwd: Option<String>,
     paint_due: bool,
     done: Option<Done>,
+    /// The line sent to the shell, which its line editor echoes before the output.
+    echo: String,
     /// zsh's line editor is waiting for input (it switched bracketed paste on, or time passed).
     zle_ready: bool,
 }
@@ -72,8 +74,30 @@ impl TermState {
     fn out_start(&self) -> usize {
         match self.vt.primary().cleared() {
             Some(t) => self.start.min(t),
-            None => self.start,
+            None => self.skip_echo(self.start),
         }
+    }
+    /// ConPTY can paint the line editor's echo of the command after the start mark: when the
+    /// output begins with exactly the line that was sent, that is the echo, not output.
+    fn skip_echo(&self, from: usize) -> usize {
+        let want = self.echo.trim();
+        if want.is_empty() {
+            return from;
+        }
+        let sc = self.vt.primary();
+        let (mut text, mut end) = (String::new(), from);
+        while let Some(l) = sc.line_abs(end) {
+            for c in &l.cells {
+                if c.wide != 2 {
+                    text.push(c.ch);
+                }
+            }
+            end += 1;
+            if !l.wrapped {
+                break;
+            }
+        }
+        if text.trim() == want { end } else { from }
     }
     /// The finished command's output: from its start to where the cursor was when the shell
     /// reported the end (the prompt is drawn from there).
@@ -81,11 +105,12 @@ impl TermState {
         // The shell's own prompt is empty, so the line editor's cursor marks where the output ends:
         // the lines above it, and the start of its own line when output ended without a newline.
         let sc = self.vt.primary();
+        let from = if d.from == self.start { self.skip_echo(d.from) } else { d.from };
         let (row, col) = (sc.cursor_abs(), sc.cursor().1);
         if col == 0 {
-            lines_html(sc, d.from, row, None, None)
+            lines_html(sc, from, row, None, None)
         } else {
-            lines_html(sc, d.from, row + 1, None, Some(col))
+            lines_html(sc, from, row + 1, None, Some(col))
         }
     }
 }
@@ -357,6 +382,7 @@ impl App {
             native_cwd: cwd.clone(),
             paint_due: false,
             done: None,
+            echo: String::new(),
             zle_ready: false,
         }));
         send(json!({ "t": "open", "sid": sid, "rows": rows, "cols": cols, "cwd": cwd }));
@@ -447,6 +473,7 @@ impl App {
         let t = self.term_mut(id).unwrap();
         t.phase = Phase::Sent;
         t.run = Some(run_id);
+        t.echo = line.to_string();
         t.zle_ready = false;
         // The previous block is final now; what scrolled away is in the blocks already.
         t.done = None;
@@ -673,7 +700,7 @@ impl App {
     fn finish_command(&mut self, sid: u32, code: i32, ms: Option<i32>) {
         let Some(t) = self.term_mut(sid) else { return };
         let Some(run) = t.run.take() else { return };
-        let done = Done { run, from: t.out_start() };
+        let done = Done { run, from: t.vt.primary().cleared().map(|c| t.start.min(c)).unwrap_or(t.start) };
         t.done = Some(done);
         let out = t.done_html(&done);
         let Some(bi) = self.sess(sid).blocks.iter().position(|b| b.run_id == Some(run)) else { return };
