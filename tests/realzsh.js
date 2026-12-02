@@ -362,6 +362,8 @@ async function func(browser) {
   { await run('stty size'); const b = await lastBlock(p); const st = await p.evaluate(() => document.getElementById('status').innerText); const m = /(\d+) (\d+)/.exec(b.text); await ok('stty size is a real size', m && +m[1] > 4 && +m[2] > 20, { out: b.text, st }); }
   // Colours from a program.
   { await run("printf '\\e[31mred\\e[0m \\e[1;32mbold\\e[0m\\n'"); const b = await lastBlock(p); await ok('ANSI colours reach the block', /color:var\(--red\)/.test(b.html) && /font-weight:700/.test(b.html), b.html); }
+  // A program that redraws from the top of the screen without the alternate screen (top on MSYS2).
+  await expect("printf '\\e[H\\e[Kredrawn from the top\\n'", /redrawn from the top/);
   // Long output keeps its last lines.
   await expect('seq 1 3000', /2999\n3000/);
   // Tab: zsh's own completion system.

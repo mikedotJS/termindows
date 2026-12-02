@@ -131,8 +131,9 @@ pub struct Screen {
     /// Lines dropped from the front of `lines`, so absolute line numbers stay valid.
     dropped: usize,
     tabs: Vec<bool>,
-    /// Top line of the screen when it was last erased whole (ED 2, or ED 0 from home) since
-    /// `reset_marks`: a program redrawing the whole screen (top, watch) starts its output there.
+    /// Top line of the screen when a program last erased it whole (ED 2, or ED 0 from home) or
+    /// moved the cursor to its top row, since `reset_marks`: a program redrawing the whole screen
+    /// (top, watch) starts its output there.
     cleared: Option<usize>,
 }
 
@@ -846,6 +847,10 @@ impl Terminal {
                 let s = self.sc();
                 let (off, max) = if s.cur.origin { (s.top, s.bottom) } else { (0, s.rows - 1) };
                 s.cur.row = (off + r - 1).min(max);
+                if s.cur.row == 0 {
+                    // Back to the top of the screen: a program redrawing it whole (top, watch).
+                    s.cleared = Some(s.dropped + s.base());
+                }
                 s.cur.col = (c - 1).min(s.cols - 1);
                 s.cur.pending_wrap = false;
             }
@@ -1260,9 +1265,12 @@ mod tests {
         let mut t = Terminal::new(4, 10, 10);
         t.feed("a\r\nb\r\nc\r\n");
         t.primary_mut().reset_marks();
-        t.feed("\x1b[1;1Hredraw of a line");
+        t.feed("\x1b[3;1Hredraw of a line");
         assert_eq!(t.primary().cleared(), None);
-        t.feed("\x1b[H\x1b[2Jtop");
+        t.feed("\x1b[Htop");
+        assert_eq!(t.primary().cleared(), Some(t.primary().end_abs() - 4));
+        t.primary_mut().reset_marks();
+        t.feed("\x1b[2;1H\x1b[2Jtop");
         assert_eq!(t.primary().cleared(), Some(t.primary().end_abs() - 4));
     }
     #[test]
