@@ -331,6 +331,8 @@ async function func(browser) {
   await expect('setopt extendedglob; echo ${(U)${:-abc}}', /^ABC$/m);
   await expect('false; echo code=$?', /^code=1$/m);
   await expect('echo hi > f.txt && cat f.txt && echo *.txt', /hi\nf\.txt/);
+  // The bug the old exec mode had: `cd` chained with another command.
+  await expect(`cd / && cd ${tdir} && ls`, /(^|\s)f\.txt(\s|$)/m);
   await expect('echo one two | tr a-z A-Z | rev', /^OWT ENO$/m);
   await expect('echo héllo 世界 🎉', /héllo 世界 🎉/);
   await expect('true && echo and || echo or; false || echo or2', /and\nor2/);

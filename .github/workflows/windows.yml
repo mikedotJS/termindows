@@ -49,6 +49,25 @@ jobs:
           path: win-build.tar
           retention-days: 3
 
+  zsh-tree:
+    # The source tree of MSYS2's zsh (upstream + MSYS2's patches), configured with MSYS2's own
+    # flags: the Test/ scripts read config.modules from it. Nothing is compiled.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Source package of the installed zsh, configured like MSYS2 builds it
+        shell: pwsh
+        run: |
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh zstd patch gcc make ncurses-devel pcre2-devel libiconv-devel
+          $env:MSYSTEM = 'MSYS'; $env:CHERE_INVOKING = '1'
+          C:\msys64\usr\bin\bash.exe -lc "set -e; v=`$(pacman -Q zsh | cut -d' ' -f2); u=`${v%-*}; curl -fsSLO https://repo.msys2.org/msys/sources/zsh-`$v.src.tar.zst; mkdir srcpkg; tar -xf zsh-`$v.src.tar.zst -C srcpkg; tar -xf srcpkg/zsh/zsh-`$u.tar.xz; mv zsh-`$u zsh-src; cd zsh-src; patch -s -p0 -i ../srcpkg/zsh/Makefile.in.patch; for p in add-pwd-W-option msysize zsh-5.0.6-1 msys-symlink-hack fix-no-mmap-fallback; do patch -s -p1 -i ../srcpkg/zsh/`$p.patch; done; ./configure -q --prefix=/usr --docdir=/usr/share/doc/zsh --enable-etcdir=/etc/zsh --enable-zshenv=/etc/zsh/zshenv --enable-zlogin=/etc/zsh/zlogin --enable-zlogout=/etc/zsh/zlogout --enable-zprofile=/etc/zsh/zprofile --enable-zshrc=/etc/zsh/zshrc --enable-maildir-support --with-term-lib=ncursesw --enable-multibyte --enable-function-subdirs --enable-fndir=/usr/share/zsh/functions --enable-scriptdir=/usr/share/zsh/scripts --enable-pcre --disable-cap --enable-zsh-secure-free > /dev/null; grep -c dynamic config.modules; cp /usr/bin/zsh.exe Src/zsh.exe; cd ..; tar -cf zsh-tree.tar zsh-src"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zsh-tree
+          path: zsh-tree.tar
+          retention-days: 3
+
   windows:
     needs: build
     runs-on: windows-latest
@@ -113,13 +132,15 @@ jobs:
           if-no-files-found: ignore
 
   zsh-suite:
-    needs: build
+    needs: [build, zsh-tree]
     runs-on: windows-latest
     timeout-minutes: 60
     env:
       # The Test/ scripts of the zsh termindows runs on Windows (MSYS2's), against that zsh.
       ZSH_SUITE_EXE: zsh
       ZSH_TEST_TIMEOUT: "150"
+      # A UTF-8 locale, as on the Linux runner (several scripts test multibyte handling).
+      LANG: C.UTF-8
       # Cygwin-style symlinks: MSYS2's default copies the target, so `ln -s` to a file that does
       # not exist yet fails, which several scripts rely on (B01cd, B13whence...).
       MSYS: winsymlinks:sys
@@ -132,16 +153,18 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: win-build
+          pattern: "{win-build,zsh-tree}"
+          merge-multiple: true
 
-      - name: Unpack the build; MSYS2's zsh and the test scripts of its exact sources
+      - name: Unpack the build and MSYS2's zsh tree
         shell: pwsh
         run: |
-          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh vim less procps-ng util-linux diffutils zstd patch
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh vim less procps-ng util-linux diffutils
           $env:MSYSTEM = 'MSYS'; $env:CHERE_INVOKING = '1'
-          # MSYS2's source package for the installed zsh: upstream tarball + MSYS2's patches. The
-          # scripts call the tree's own Src/zsh in places: that is MSYS2's zsh here.
-          C:\msys64\usr\bin\bash.exe -lc "set -e; tar -xf win-build.tar; v=`$(pacman -Q zsh | cut -d' ' -f2); u=`${v%-*}; zsh --version; curl -fsSLO https://repo.msys2.org/msys/sources/zsh-`$v.src.tar.zst; mkdir srcpkg; tar -xf zsh-`$v.src.tar.zst -C srcpkg; tar -xf srcpkg/zsh/zsh-`$u.tar.xz; mv zsh-`$u zsh-src; cd zsh-src; patch -s -p0 -i ../srcpkg/zsh/Makefile.in.patch; for p in add-pwd-W-option msysize zsh-5.0.6-1 msys-symlink-hack fix-no-mmap-fallback; do patch -s -p1 -i ../srcpkg/zsh/`$p.patch; done; cp /usr/bin/zsh.exe Src/zsh.exe; ls Test/*.ztst | wc -l"
+          # POSIX permissions on the workspace drive (MSYS2 mounts it noacl: chmod, setgid and
+          # unreadable files are then only emulated, which the permission tests notice).
+          (Get-Content C:\msys64\etc\fstab) -replace ',noacl|noacl,', '' | Set-Content C:\msys64\etc\fstab
+          C:\msys64\usr\bin\bash.exe -lc "set -e; tar -xf win-build.tar; tar -xf zsh-tree.tar; zsh --version; grep cygdrive /etc/fstab; ls zsh-src/config.modules zsh-src/Src/zsh.exe"
           $home2 = "C:\msys64\home\$env:USERNAME"
           New-Item -ItemType Directory -Force -Path $home2 | Out-Null
           Set-Content -NoNewline -Path "$home2\.zshrc" -Value "export TW_RC_LOADED=yes`n"

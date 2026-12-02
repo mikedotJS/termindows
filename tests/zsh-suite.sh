@@ -31,7 +31,12 @@ for f in "$src"/Test/*.ztst; do
   # under make check. The output goes to a file, not $(...): a command substitution would wait
   # for every process holding the pipe, including a hung test's zsh that timeout does not kill.
   if [ -n "$ZSH_SUITE_EXE" ]; then
-    # An installed zsh (MSYS2's): what make check does, with that zsh and its own modules.
+    # An installed zsh (MSYS2's): what make check does, with that zsh and its own modules
+    # (make check installs the modules in Test/Modules, and some scripts load them from there).
+    if [ ! -d "$src/Test/Modules/zsh" ]; then
+      mods=$("$ZSH_SUITE_EXE" -fc 'print -r -- $module_path[1]')
+      mkdir -p "$src/Test/Modules" && cp -r "$mods"/. "$src/Test/Modules/"
+    fi
     (cd "$src/Test" && ZTST_testlist="./$name.ztst" ZTST_srcdir=. ZTST_exe="$ZSH_SUITE_EXE" \
       timeout --foreground -k 10 "$limit" "$ZSH_SUITE_EXE" +Z -f ./runtests.zsh) > "$log" 2>&1
   else
@@ -50,7 +55,7 @@ for f in "$src"/Test/*.ztst; do
     r=skip; skipped=$((skipped + 1))
   else
     r=FAIL; failed=$((failed + 1))
-    tail -n 15 "$log" | sed 's/^/    /'
+    tail -n 60 "$log" | sed 's/^/    /'
   fi
   echo "zsh-suite: $name $r ($(( $(date +%s) - t0 ))s)"
 done
