@@ -13,10 +13,15 @@ limit=${ZSH_TEST_TIMEOUT:-300}
 ok=0 failed=0 skipped=0 timedout=0
 for f in "$src"/Test/*.ztst; do
   name=$(basename "$f" .ztst)
-  log=$(timeout -k 10 "$limit" make -s -C "$src" check TESTNUM="$name" 2>&1 < /dev/null)
+  # --foreground: the tests run interactive zsh with job control on the terminal; in timeout's own
+  # (background) process group they would be stopped by SIGTTOU. Stdin stays the terminal, as
+  # under make check.
+  log=$(timeout --foreground -k 10 "$limit" make -s -C "$src" check TESTNUM="$name" 2>&1)
   code=$?
   if [ $code -eq 124 ] || [ $code -eq 137 ]; then
     r=TIMEOUT; timedout=$((timedout + 1))
+    # --foreground only kills make: end the test's own zsh processes too.
+    pkill -KILL -f "$src/Src/zsh" 2>/dev/null
   elif printf '%s\n' "$log" | grep -q '^1 successful test script, 0 failures, 0 skipped'; then
     r=ok; ok=$((ok + 1))
   elif printf '%s\n' "$log" | grep -q '^0 successful test scripts, 0 failures, 1 skipped'; then
