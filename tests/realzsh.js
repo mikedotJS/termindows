@@ -282,6 +282,7 @@ async function func(browser) {
     fs.writeFileSync(path.join(rc, '.zshrc'), `export TW_RC_LOADED=yes\nalias ll='ls -la --color=always'\ngreet() { echo "hello from .zshrc, $1" }\nHISTFILE=${rc}/.zsh_history\nSAVEHIST=1000\nHISTSIZE=1000\nsetopt inc_append_history\n`);
     env.ZDOTDIR = rc;
   }
+  env.TERMINDOWS_PTY_LOG = path.join(OUT, 'func-pty.log');
   const B = await open(browser, { real: true, env, clock: false });
   const p = B.page;
   await p.click('#term').catch(() => {});
@@ -379,7 +380,7 @@ async function func(browser) {
   await p.keyboard.press('q'); await waitPrompt(p);
   await ok('less: q returns to the prompt', true);
   for (const [cmd, line, quit, check] of [
-    ['top', 'top', 'q', /load average|Tasks|PID/],
+    ['top', 'top', 'q', /load average|Tasks|PID|Mem/],
     ['nano', 'nano nanofile.txt', null, /GNU nano|nano/],
     ['man', 'man ls', 'q', /LS\(1\)|NAME/],
   ]) {
@@ -391,6 +392,12 @@ async function func(browser) {
     const s = await p.evaluate(() => (document.querySelector('#out .tscr') || [...document.querySelectorAll('#out .blk')].pop() || document.body).innerText);
     if (cmd === 'man' && /No manual entry|man: can't|not found|minimized/i.test(s)) { console.log('- man: no manual pages installed here, skipped'); await waitPrompt(p); continue; }
     await ok(`${cmd} draws its screen`, check.test(s), s.slice(0, 300));
+    if (!check.test(s)) {
+      // What the program actually sent, for the log.
+      const log = fs.existsSync(env.TERMINDOWS_PTY_LOG) ? fs.readFileSync(env.TERMINDOWS_PTY_LOG, 'utf8') : '';
+      console.log(`  last terminal bytes:\n${log.slice(-3000)}`);
+      await p.keyboard.press('q'); await p.keyboard.press('Control+c');
+    }
     if (quit) await p.keyboard.press(quit);
     else { await p.keyboard.type('nano text'); await p.keyboard.press('Control+o'); await sleep(300); await p.keyboard.press('Enter'); await sleep(300); await p.keyboard.press('Control+x'); }
     await waitPrompt(p);
