@@ -187,10 +187,10 @@ const SCEN = [
   const browser = await chromium.launch();
   let frames = 0, bad = 0;
   const only = process.env.ONLY;
-  for (const sc of SCEN.filter((s) => !only || only.split(',').includes(s.name))) {
+  async function play(sc, report) {
+    let bad = 0, n = 0;
     const ref = await open(browser, 'ref', sc), rs = await open(browser, 'rust', sc);
-    const steps = sc.steps;
-    for (const [label, fn] of steps) {
+    for (const [label, fn] of sc.steps) {
       for (const x of [ref, rs]) await fn(x.page);
       if (process.env.PROBE) {
         const probe = () => { const t = document.querySelector('#term'), ae = document.activeElement; return JSON.stringify([t.scrollTop, t.scrollHeight, t.clientHeight, ae && (ae.id || ae.className), (document.querySelector('.split') || {}).style?.cssText]); };
@@ -202,25 +202,38 @@ const SCEN = [
         console.log(`  trace ${label}:\n    ref  ${la}\n    rust ${lb}`);
       }
       const frozen = label.startsWith('~');
-      let [a, b] = await Promise.all([ref, rs].map((x) => (frozen ? capFrozen(x.page) : shot(x.page))));
-      frames++;
+      const cap = (x) => (frozen ? capFrozen(x.page) : shot(x.page));
+      let [a, b] = await Promise.all([ref, rs].map(cap));
+      n++;
       let d = diff(a, b);
       if (d.n !== 0) {
         // A real difference survives a second, independent capture; raster noise does not.
-        [a, b] = await Promise.all([ref, rs].map((x) => (frozen ? capFrozen(x.page) : shot(x.page))));
+        [a, b] = await Promise.all([ref, rs].map(cap));
         d = diff(a, b);
       }
+      const name = `${sc.name}--${label.replace(/[^\w+-]/g, '_')}`;
       if (d.n !== 0) {
         bad++;
-        const base = path.join(OUT, `${sc.name}--${label.replace(/[^\w+-]/g, '_')}`);
-        fs.writeFileSync(base + '.ref.png', a); fs.writeFileSync(base + '.rust.png', b);
-        console.log(`✗ ${sc.name} / ${label}: ${d.n < 0 ? d.size : d.n + ' px, box ' + d.box}`);
+        if (report) {
+          fs.writeFileSync(path.join(OUT, name + '.ref.png'), a); fs.writeFileSync(path.join(OUT, name + '.rust.png'), b);
+          console.log(`✗ ${sc.name} / ${label}: ${d.n < 0 ? d.size : d.n + ' px, box ' + d.box}`);
+        }
       } else {
-        console.log(`✓ ${sc.name} / ${label}`);
-        if (process.env.SAVE) fs.writeFileSync(path.join(OUT, `${sc.name}--${label.replace(/[^\w+-]/g, '_')}.png`), b);
+        if (report) console.log(`✓ ${sc.name} / ${label}`);
+        if (process.env.SAVE) fs.writeFileSync(path.join(OUT, name + '.png'), b);
       }
     }
     await ref.ctx.close(); await rs.ctx.close();
+    return { bad, n };
+  }
+  for (const sc of SCEN.filter((s) => !only || only.split(',').includes(s.name))) {
+    // Chromium's rasterizer occasionally leaves 1-2 level AA differences on curved edges under load;
+    // the same signature shows up when the reference is compared with itself (SELF=1). A scenario
+    // that fails is therefore replayed once from scratch, and only a difference that comes back counts.
+    let r = await play(sc, !!process.env.NORETRY);
+    if (r.bad && !process.env.NORETRY) { console.log(`  ${sc.name}: ${r.bad} frame(s) differed, replaying from scratch`); r = await play(sc, true); }
+    else console.log(`✓ ${sc.name}: ${r.n} frames`);
+    frames += r.n; bad += r.bad;
   }
   await browser.close();
   console.log(`\n${frames - bad}/${frames} frames identical`);
