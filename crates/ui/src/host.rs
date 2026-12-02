@@ -22,7 +22,9 @@ use wasm_bindgen::closure::Closure;
 use wasm_bindgen::JsValue;
 
 /// Commands the UI keeps for itself even with a real shell behind it.
-const UI_BUILTINS: &[&str] = &["claude", "theme", "clear"];
+// Handled by the UI itself. `claude` is not: in the app it runs the real Claude Code (the mock-up's
+// scripted Claude only plays in the web demo, where there is no shell).
+const UI_BUILTINS: &[&str] = &["theme", "clear"];
 const SCROLLBACK: usize = 5000;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -76,8 +78,11 @@ impl TermState {
     /// Where the running command's output starts: where the shell said, or higher when the
     /// program drew above it (full redraws on the main screen, like top or watch).
     fn out_start(&self) -> usize {
+        // A clear since the command started: before its start, ConPTY repainting the screen; after
+        // it, the program clearing its own screen to draw the next one (Claude Code's steps). Either
+        // way the block shows what is on the screen from there, as a terminal would.
         match self.vt.primary().cleared() {
-            Some(t) => self.start.min(t),
+            Some(t) => t,
             None => self.skip_echo(self.start),
         }
     }

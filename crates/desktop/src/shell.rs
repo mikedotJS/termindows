@@ -350,12 +350,21 @@ pub fn launch(shell: &Shell) -> (Vec<OsString>, Vec<(OsString, OsString)>) {
         env.push(("CHERE_INVOKING".into(), "1".into()));
         // Keep the Windows PATH after MSYS2's login profile (git, node, cargo… as in any terminal).
         env.push(("MSYS2_PATH_TYPE".into(), "inherit".into()));
-        // A shell started from a GUI app does not get its own bin folders on PATH.
+        // A shell started from a GUI app does not get its own bin folders on PATH. Claude Code's
+        // Windows installer puts `claude` in %USERPROFILE%\.local\bin, which a PATH read before
+        // that install (this app's) would miss.
         if let Some(root) = msys_root(shell) {
             let rest = std::env::var_os("PATH").unwrap_or_default();
-            let dirs = [root.join("usr").join("bin"), root.join("bin")].into_iter().chain(std::env::split_paths(&rest));
+            let local_bin = std::env::var_os("USERPROFILE").map(|h| PathBuf::from(h).join(".local").join("bin")).filter(|d| d.is_dir());
+            let dirs = [root.join("usr").join("bin"), root.join("bin")].into_iter().chain(local_bin).chain(std::env::split_paths(&rest));
             if let Ok(p) = std::env::join_paths(dirs) {
                 env.push(("PATH".into(), p));
+            }
+            // Claude Code on Windows runs its commands in Git Bash; without Git for Windows,
+            // MSYS2's bash does the same job.
+            let git_bash = Path::new(r"C:\Program Files\Git\bin\bash.exe");
+            if std::env::var_os("CLAUDE_CODE_GIT_BASH_PATH").is_none() && !git_bash.exists() && root.join("usr").join("bin").join("bash.exe").exists() {
+                env.push(("CLAUDE_CODE_GIT_BASH_PATH".into(), root.join("usr").join("bin").join("bash.exe").into()));
             }
         }
     }

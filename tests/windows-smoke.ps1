@@ -61,6 +61,9 @@ Run 'cd ~ && vim -u NONE .zshrc' 3000
 Shot "04-vim"
 Keys ":q!{ENTER}" 2500
 Run 'cmd.exe //c ver'
+# The real Claude Code, where the installer put it (the Claude tab runs it).
+$claude = Test-Path (Join-Path $env:USERPROFILE '.local\bin\claude.exe')
+if ($claude) { Run 'claude --version' 6000 }
 Run 'echo after vim'
 Shot "05-after-vim"
 
@@ -68,8 +71,10 @@ if ($proc.HasExited) { throw "termindows.exe exited during the run" }
 Stop-Process -Id $proc.Id
 # What zsh printed: .zshrc loaded (its variable and function), cd chained with another command.
 $log = Get-Content -Raw $env:TERMINDOWS_PTY_LOG
-foreach ($want in @('rc=yes', 'hello from .zshrc, windows', '/c/Windows')) {
+$wants = @('rc=yes', 'hello from .zshrc, windows', '/c/Windows')
+if ($claude) { $wants += '(Claude Code)' }
+foreach ($want in $wants) {
   if (-not $log.Contains($want)) { throw "not in the terminal output: $want" }
 }
-Write-Host "checked: .zshrc loaded, cd && pwd"
+Write-Host "checked: .zshrc loaded, cd && pwd$(if ($claude) { ', claude --version' })"
 Write-Host "ok"

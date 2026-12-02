@@ -1,6 +1,6 @@
 # termindows
 
-Interactive mock-up of a **zsh terminal for Windows**: a Windows 11 / Windows Terminal window, Catppuccin Mocha (dark) and Latte (light) themes, Warp-style command blocks, a rounded powerline prompt, autosuggestions, syntax highlighting, Tab completion, a command palette, a Settings page, a scripted Claude Code session, split panes, a right-click menu with paste safety, and a first-launch setup wizard.
+Interactive mock-up of a **zsh terminal for Windows**: a Windows 11 / Windows Terminal window, Catppuccin Mocha (dark) and Latte (light) themes, Warp-style command blocks, a rounded powerline prompt, autosuggestions, syntax highlighting, Tab completion, a command palette, a Settings page, Claude Code in a tab (the real one in the desktop app, a scripted session in the web demo), split panes, a right-click menu with paste safety, and a first-launch setup wizard.
 
 Grid: every size is a multiple of 4px. Shell rows are 20px (Cascadia Code 14/20) and the chrome uses 12/16. Tab row 40px, tabs 32px, caption buttons 46px, status bar 24px, taskbar 48px. Settings cards follow the WinUI SettingsCard defaults (min height 68px, padding 16px, 20px icon with a 20px gap, 4px between cards).
 
@@ -91,6 +91,8 @@ Open the app, then type `help`.
 
 Settings that act on the mock-up: theme, status bar, animations, tab width, font face and size, cursor shape, autosuggestions, syntax highlighting, copy on select, warn when closing several tabs, profile names and hiding profiles from the dropdown.
 
-Claude Code: the third tab opens with `claude` already running on a permission prompt (keys `1` `2` `3`, arrows, Esc). Type `claude` in any zsh tab, or pick it from the `∨` menu. Try "explain this project", "run the tests", `/` for commands, `!` for a zsh command, Shift+Tab for accept-edits and plan mode, Esc to interrupt, `/exit` to return to zsh. Edits it makes show up in `git status`.
+**In the desktop app, `claude` is the real Claude Code**: it runs in the pane's real zsh like any program (the tab takes the Claude icon and title while it runs), with your login, projects, permissions and slash commands. The installer can install it (Anthropic's Windows installer, `claude.exe` in `%USERPROFILE%\.local\bin`, which termindows puts on the shell's PATH; without Git for Windows, Claude Code's Bash tool uses MSYS2's bash). What follows is the web demo only, where there is no shell: a scripted Claude Code session from the mock-up.
+
+Claude Code (web demo): the third tab opens with `claude` already running on a permission prompt (keys `1` `2` `3`, arrows, Esc). Type `claude` in any zsh tab, or pick it from the `∨` menu. Try "explain this project", "run the tests", `/` for commands, `!` for a zsh command, Shift+Tab for accept-edits and plan mode, Esc to interrupt, `/exit` to return to zsh. Edits it makes show up in `git status`.
 
 Simulated commands: `ls`, `cd`, `cat`, `tree`, `mkdir`, `touch`, `rm`, `git status|log|branch|add|commit|push`, `fastfetch`, `history`, `which`, `theme`, `claude`, `explorer.exe`, `code`, `winget search`, `cargo build`…

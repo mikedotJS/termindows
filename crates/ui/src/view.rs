@@ -146,6 +146,10 @@ impl App {
                     let s = self.sess(fp.unwrap_or(*sid));
                     match &s.cc {
                         Some(_) => (CCICO.to_string(), esc(&self.cc_title(s.id)), if !on && !s.blocks.is_empty() { r#"<span class="run" title="Activity"></span>"# } else { "" }),
+                        // The real Claude Code running in the pane: the mock-up's Claude tab look.
+                        None if self.busy(s.id) && s.blocks.last().map(|b| b.cmd.split_whitespace().next() == Some("claude")).unwrap_or(false) => {
+                            (CCICO.to_string(), "Claude Code".to_string(), if !on { r#"<span class="run" title="Activity"></span>"# } else { "" })
+                        }
                         None => (TABICO.to_string(), esc(&fsys::show(&s.cwd)), if !on && !s.blocks.is_empty() { r#"<span class="run" title="Activity"></span>"# } else { "" }),
                     }
                 }

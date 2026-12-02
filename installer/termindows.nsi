@@ -2,7 +2,8 @@
 ;   makensis -DAPPDIR=<folder with termindows.exe [+ WebView2Loader.dll]> -DOUTFILE=<setup.exe> installer/termindows.nsi
 ; Installs the app in Program Files with Start menu (and optional desktop) shortcuts and an entry
 ; in Settings > Apps; makes sure WebView2 is there; installs MSYS2 and zsh in C:\msys64 when zsh
-; is missing (the shell termindows runs). Silent install: /S (the app's auto-update runs
+; is missing (the shell termindows runs), and Claude Code (the Claude tab) when it is missing.
+; Silent install: /S (the app's auto-update runs
 ; `/S /RUN`: install over the running version, then start the app). Silent uninstall: uninstall.exe /S.
 
 Unicode true
@@ -163,13 +164,32 @@ Section "zsh (MSYS2)" SecZsh
   ${EndIf}
 SectionEnd
 
+Section "Claude Code" SecClaude
+  ; Anthropic's native installer for Windows, for the user running this setup: claude.exe in
+  ; %USERPROFILE%\.local\bin, which termindows puts on the shell's PATH.
+  ${If} ${FileExists} "$PROFILE\.local\bin\claude.exe"
+    DetailPrint "Claude Code is already installed"
+    Return
+  ${EndIf}
+  DetailPrint "Installing Claude Code"
+  nsExec::ExecToLog `powershell -NoProfile -ExecutionPolicy Bypass -Command "$$ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol='Tls12'; irm https://claude.ai/install.ps1 | iex"`
+  Pop $0
+  ${If} ${FileExists} "$PROFILE\.local\bin\claude.exe"
+    DetailPrint "Claude Code installed"
+  ${Else}
+    DetailPrint "Claude Code could not be installed ($0): see https://code.claude.com/docs"
+  ${EndIf}
+SectionEnd
+
 LangString DESC_App ${LANG_ENGLISH} "The Termindows app, its Start menu shortcut and its uninstaller."
 LangString DESC_Desktop ${LANG_ENGLISH} "A Termindows shortcut on the desktop."
+LangString DESC_Claude ${LANG_ENGLISH} "Claude Code, Anthropic's coding agent, for the Claude tab (runs the real claude command). Skipped if it is already installed."
 LangString DESC_Zsh ${LANG_ENGLISH} "MSYS2 and zsh in C:\msys64, the shell Termindows runs (downloads ~100 MB). Skipped if zsh is already there."
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecApp} $(DESC_App)
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} $(DESC_Desktop)
   !insertmacro MUI_DESCRIPTION_TEXT ${SecZsh} $(DESC_Zsh)
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecClaude} $(DESC_Claude)
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Function .onInstSuccess
@@ -192,8 +212,15 @@ Function .onInit
   SetShellVarContext all
   ${If} ${Silent}
   ${AndIf} ${FileExists} "$PROGRAMFILES64\${APP}\termindows.exe"
-  ${AndIfNot} ${FileExists} "$DESKTOP\${APP}.lnk"
-    SectionSetFlags ${SecDesktop} 0
+    ; An update installs the app only: nothing the user left out at install time.
+    SectionSetFlags ${SecClaude} 0
+    ${IfNot} ${FileExists} "$DESKTOP\${APP}.lnk"
+      SectionSetFlags ${SecDesktop} 0
+    ${EndIf}
+  ${EndIf}
+  ${If} ${FileExists} "$PROFILE\.local\bin\claude.exe"
+    SectionSetText ${SecClaude} "Claude Code (already installed)"
+    SectionSetFlags ${SecClaude} 0
   ${EndIf}
   ${If} ${FileExists} "${MSYS}\usr\bin\zsh.exe"
     SectionSetText ${SecZsh} "zsh (already installed)"

@@ -166,7 +166,7 @@ jobs:
           $p = Start-Process -FilePath .\termindows-setup.exe -ArgumentList '/S' -Wait -PassThru
           Write-Host "installer exit code $($p.ExitCode)"
           $dir = "$env:ProgramFiles\Termindows"
-          foreach ($f in @("$dir\termindows.exe", "$dir\uninstall.exe", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Termindows.lnk", "C:\msys64\usr\bin\zsh.exe")) {
+          foreach ($f in @("$dir\termindows.exe", "$dir\uninstall.exe", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Termindows.lnk", "C:\msys64\usr\bin\zsh.exe", "$env:USERPROFILE\.local\bin\claude.exe")) {
             if (-not (Test-Path $f)) { throw "missing after install: $f" }
             Write-Host "present: $f"
           }
