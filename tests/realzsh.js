@@ -461,7 +461,7 @@ async function func(browser) {
 // tests/zsh-suite.sh runs every Test/*.ztst of a built zsh source tree on its own, under a time
 // limit, and prints one `zsh-suite: <name> <result>` line per script. The same script ran outside
 // termindows first (ZSH_SUITE_REF is its log): every line must match.
-const RESULT = /^zsh-suite: (\S+) (ok|FAIL|skip|TIMEOUT)$/gm;
+const RESULT = /^zsh-suite: (\S+) (ok|FAIL|skip|TIMEOUT)(?: \(\d+s\))?$/gm;
 const TOTAL = /^zsh-suite: \d+ ok, \d+ failed, \d+ skipped, \d+ timed out$/m;
 const results = text => new Map([...text.matchAll(RESULT)].map(m => [m[1], m[2]]));
 async function suite(browser) {
@@ -472,7 +472,7 @@ async function suite(browser) {
   const B = await open(browser, { real: true, env: {}, clock: false });
   const p = B.page;
   const script = shPath(path.join(__dirname, 'zsh-suite.sh'));
-  await p.keyboard.type(`${process.env.ZSH_SUITE_SUDO ? 'sudo ' : ''}bash ${script} ${shPath(src)}; echo suite-exit=$?`);
+  await p.keyboard.type(`${process.env.ZSH_SUITE_SUDO ? 'sudo ' : ''}bash ${script} ${shPath(src)} ${process.env.ZSH_SUITE_SHARD || '0/1'}; echo suite-exit=$?`);
   await p.keyboard.press('Enter');
   await sleep(3000);
   const t0 = Date.now();

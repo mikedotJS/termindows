@@ -1,18 +1,24 @@
 #!/usr/bin/env bash
 # zsh's own test suite, one script at a time, each under a time limit.
-#   tests/zsh-suite.sh <built zsh source tree>
+#   tests/zsh-suite.sh <built zsh source tree> [<i>/<n>]
+# With <i>/<n> only every n-th script from the i-th (0-based) runs: CI splits the suite into
+# parallel jobs that way.
 # `make check` runs every Test/*.ztst in one go and prints nothing until the end, so one
 # hung script stalls everything silently. Here each script runs as `make check TESTNUM=<name>`
 # under `timeout`, and gets one result line:
-#   zsh-suite: <name> ok|FAIL|skip|TIMEOUT
+#   zsh-suite: <name> ok|FAIL|skip|TIMEOUT (<seconds>s)
 # then a summary:
 #   zsh-suite: <n> ok, <n> failed, <n> skipped, <n> timed out
 # tests/realzsh.js (suite mode) runs this same script inside termindows and compares the lines.
-src=${1:?usage: zsh-suite.sh <zsh source tree>}
+src=${1:?usage: zsh-suite.sh <zsh source tree> [<i>/<n>]}
+shard=${2:-0/1}; si=${shard%/*}; sn=${shard#*/}
 limit=${ZSH_TEST_TIMEOUT:-300}
 ok=0 failed=0 skipped=0 timedout=0
+k=-1
 for f in "$src"/Test/*.ztst; do
+  k=$((k + 1)); [ $((k % sn)) -eq "$si" ] || continue
   name=$(basename "$f" .ztst)
+  t0=$(date +%s)
   # --foreground: the tests run interactive zsh with job control on the terminal; in timeout's own
   # (background) process group they would be stopped by SIGTTOU. Stdin stays the terminal, as
   # under make check.
@@ -30,6 +36,6 @@ for f in "$src"/Test/*.ztst; do
     r=FAIL; failed=$((failed + 1))
     printf '%s\n' "$log" | tail -n 15 | sed 's/^/    /'
   fi
-  echo "zsh-suite: $name $r"
+  echo "zsh-suite: $name $r ($(( $(date +%s) - t0 ))s)"
 done
 echo "zsh-suite: $ok ok, $failed failed, $skipped skipped, $timedout timed out"
