@@ -22,5 +22,5 @@ features = [
   "MouseEvent", "PointerEvent", "ClipboardEvent", "DataTransfer", "Selection", "Range", "Storage", "Location",
   "Performance", "Navigator", "Clipboard", "MediaQueryList", "MutationObserver", "MutationObserverInit",
   "MutationRecord", "ResizeObserver", "ResizeObserverEntry", "ScrollIntoViewOptions", "ScrollLogicalPosition",
-  "FocusOptions", "console", "DomStringMap", "HtmlCollection", "AddEventListenerOptions"
+  "FocusOptions", "console", "FontFaceSet", "DomStringMap", "HtmlCollection", "AddEventListenerOptions"
 ]

@@ -274,6 +274,10 @@ impl App {
         self.focus_kb();
     }
     pub fn reopen_window(&mut self) {
+        if dom::is_app() {
+            dom::ipc("close");
+            return;
+        }
         self.tabs.clear();
         self.draft = None;
         let s = self.new_session(Some(crate::fsys::path(&["~"])));

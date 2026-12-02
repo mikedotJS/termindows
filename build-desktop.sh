@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Builds the termindows desktop app. The web build (dist/) is embedded in the binary.
+#   ./build-desktop.sh           native binary for this machine (target/release/termindows)
+#   ./build-desktop.sh windows   termindows.exe + WebView2Loader.dll, zipped, from Linux (MinGW)
+set -euo pipefail
+cd "$(dirname "$0")"
+./build.sh
+if [ "${1:-}" = "windows" ]; then
+  T=x86_64-pc-windows-gnu
+  cargo build -p termindows --release --target $T
+  OUT=dist-windows/termindows
+  rm -rf dist-windows && mkdir -p $OUT
+  cp target/$T/release/termindows.exe $OUT/
+  cp "$(find target/$T/release/build -path '*webview2-com-sys*/out/x64/WebView2Loader.dll' | head -1)" $OUT/
+  (cd dist-windows && zip -qr termindows-windows-x64.zip termindows)
+  echo "dist-windows/termindows-windows-x64.zip ready"
+else
+  cargo build -p termindows --release
+  echo "target/release/termindows ready"
+fi

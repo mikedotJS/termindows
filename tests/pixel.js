@@ -14,6 +14,7 @@ const zlib = require('zlib');
 const BASE = process.argv[2] || 'http://127.0.0.1:8765';
 const OUT = process.argv[3] || path.join(__dirname, 'out');
 const T0 = new Date('2026-12-01T22:30:00+01:00').getTime();
+const FONT_CACHE = new Map();
 const BUILDS = { ref: '/reference/index.html', rust: process.env.SELF ? '/reference/index.html' : '/dist/index.html', ...(process.env.RR ? { ref: '/dist/index.html' } : {}) };
 
 // ── minimal PNG decoder (8-bit RGB/RGBA, non-interlaced: what Chromium writes) ──
@@ -59,11 +60,20 @@ const INIT = (seed) => {
 async function open(browser, build, sc) {
   const ctx = await browser.newContext({ viewport: sc.vp || { width: 1440, height: 900 }, deviceScaleFactor: 1, colorScheme: sc.scheme || 'dark', timezoneId: 'Europe/Paris', locale: 'en-GB' });
   const page = await ctx.newPage();
+  // Fonts: Google Fonts responses are cached in-process, so every page gets the same bytes instantly
+  // and font-swap timing cannot differ between the two builds.
+  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, async (route) => {
+    const url = route.request().url();
+    if (!FONT_CACHE.has(url)) { const r = await route.fetch(); FONT_CACHE.set(url, { status: r.status(), headers: r.headers(), body: await r.body() }); }
+    const c = FONT_CACHE.get(url);
+    await route.fulfill({ status: c.status, headers: c.headers, body: c.body });
+  });
   page.on('pageerror', (e) => console.log(`  [${build}] pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'warning' || m.type() === 'error') console.log(`  [${build}] console.${m.type()}: ${m.text()}`); });
   await page.clock.install({ time: T0 });
   await page.clock.pauseAt(T0);
   await page.addInitScript(INIT, 12345);
+  if (process.env.STABLE_CSS) await page.addInitScript((css) => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }); }, process.env.STABLE_CSS);
   if (process.env.TRACE) await page.addInitScript(() => {
     window.__log = []; const r = Math.random; let n = 0; Math.random = () => { n++; return r(); };
     const st = window.setTimeout, si = window.setInterval;
@@ -161,7 +171,7 @@ const SCEN = [
     ['answer-1', k('1')], ['focus-right', k('Alt+ArrowRight')],
     ...Array.from({ length: 10 }, (_, i) => [`bg+${(i + 1) * 120}`, run(120)]),
     ['back-left', k('Alt+ArrowLeft')], ['to-perm', run(2000)], ['deny', k('Escape')],
-    ['bang', async (p) => { await p.keyboard.type('!ls'); await p.keyboard.press('Enter'); }], ['refocus', click('#term')],
+    ['bang', async (p) => { await p.keyboard.type('!ls'); await p.keyboard.press('Enter'); }],
     ['init', async (p) => { await p.keyboard.type('/init'); await p.keyboard.press('Enter'); }], ['init-run', run(2600)], ['init-yes', k('1')], ['init-done', run(3000)],
     ['status', async (p) => { await p.keyboard.type('/status'); await p.keyboard.press('Enter'); }],
     ['cost', async (p) => { await p.keyboard.type('/cost'); await p.keyboard.press('Enter'); }],
@@ -184,7 +194,13 @@ const SCEN = [
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await chromium.launch();
+  // Deterministic raster: software rendering on one thread, no partial raster, scrollers always
+  // composited. Without these, Chromium occasionally varies anti-aliasing on curved edges run to run.
+  const browser = await chromium.launch({ args: process.env.NO_DET ? [] : [
+    '--disable-gpu', '--disable-gpu-compositing', '--disable-partial-raster', '--num-raster-threads=1',
+    '--disable-threaded-scrolling', '--disable-threaded-animation', '--enable-prefer-compositing-to-lcd-text',
+    '--force-color-profile=srgb',
+  ] });
   let frames = 0, bad = 0;
   const only = process.env.ONLY;
   async function play(sc, report) {
@@ -226,12 +242,13 @@ const SCEN = [
     await ref.ctx.close(); await rs.ctx.close();
     return { bad, n };
   }
+  // Warm-up: the first page a cold browser paints can carry raster noise, so one of each is thrown away.
+  for (const b of ['ref', 'rust']) { const w = await open(browser, b, { name: 'warmup' }); await shot(w.page); await w.ctx.close(); }
   for (const sc of SCEN.filter((s) => !only || only.split(',').includes(s.name))) {
-    // Chromium's rasterizer occasionally leaves 1-2 level AA differences on curved edges under load;
-    // the same signature shows up when the reference is compared with itself (SELF=1). A scenario
-    // that fails is therefore replayed once from scratch, and only a difference that comes back counts.
-    let r = await play(sc, !!process.env.NORETRY);
-    if (r.bad && !process.env.NORETRY) { console.log(`  ${sc.name}: ${r.bad} frame(s) differed, replaying from scratch`); r = await play(sc, true); }
+    // Strict by default: every frame must match on the first capture. RETRY=1 replays a failing
+    // scenario once from scratch (useful on an overloaded machine).
+    let r = await play(sc, !process.env.RETRY);
+    if (r.bad && process.env.RETRY) { console.log(`  ${sc.name}: ${r.bad} frame(s) differed, replaying from scratch`); r = await play(sc, true); }
     else console.log(`✓ ${sc.name}: ${r.n} frames`);
     frames += r.n; bad += r.bad;
   }

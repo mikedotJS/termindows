@@ -8,7 +8,7 @@ use crate::shell::Meta;
 use crate::util::*;
 use std::cell::RefCell;
 use wasm_bindgen::closure::Closure;
-use wasm_bindgen::JsCast;
+use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{ClipboardEvent, Event, HtmlElement, KeyboardEvent, MouseEvent, PointerEvent};
 
 thread_local! {
@@ -267,6 +267,17 @@ pub fn wire() {
     listen(&id("maxbtn"), "click", |_: MouseEvent| toggle_max());
     listen(&id("drag"), "dblclick", |_: MouseEvent| toggle_max());
     listen(&id("closebtn"), "click", |_: MouseEvent| with(|a| a.close_window()));
+    // Desktop app: the tab row is the title bar.
+    if dom::is_app() {
+        listen(&id("drag"), "mousedown", |e: MouseEvent| {
+            if e.button() == 0 && e.detail() == 1 {
+                dom::ipc("drag");
+            }
+        });
+        if let Some(min) = dom::q(".caps button[title=Minimize]") {
+            listen(&min, "click", |_: MouseEvent| dom::ipc("min"));
+        }
+    }
 
     // palette
     listen(&id("palq"), "input", |_: Event| {
@@ -732,6 +743,18 @@ pub fn watch_term_size() {
     });
     let ro = web_sys::ResizeObserver::new(cb.as_ref().unchecked_ref()).unwrap();
     ro.observe(&id("term"));
+    cb.forget();
+    // The character width is measured once; measure again when web fonts finish loading.
+    let fonts = dom::doc().fonts();
+    let on_fonts = || with(|a| {
+        a.cw_cache = 0.0;
+        a.render_status();
+    });
+    listen(&fonts, "loadingdone", move |_: Event| on_fonts());
+    let cb = Closure::<dyn FnMut(JsValue)>::new(move |_| on_fonts());
+    if let Ok(p) = fonts.ready() {
+        let _ = p.then(&cb);
+    }
     cb.forget();
 }
 

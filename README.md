@@ -11,6 +11,7 @@ The app is written in Rust and compiled to WebAssembly. The page only carries th
 ```
 crates/ui      termindows-ui: the app (wasm-bindgen + web-sys), one module per feature
 crates/serve   termindows-serve: tiny std-only static file server
+crates/desktop termindows: the desktop app (native frameless window, system WebView, dist/ embedded)
 web/           index.html (head + module loader) and style.css
 reference/     the original HTML/JS mock-up, kept as the pixel reference
 tests/pixel.js pixel + motion parity harness (Playwright)
@@ -25,6 +26,17 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked
 cargo run -p termindows-serve --release -- dist 8080   # http://127.0.0.1:8080
 ```
 
+### Desktop app (Windows .exe)
+
+`crates/desktop` wraps the same UI in a native window with [tao](https://crates.io/crates/tao) and [wry](https://crates.io/crates/wry): WebView2 (Chromium) on Windows, WebKitGTK on Linux. `dist/` is embedded in the binary and served through a custom protocol, so there is no server or port. In the app the mock desktop and taskbar are gone: the window is frameless, the tab row is the title bar (drag, double-click to maximize) and the caption buttons minimize, maximize and close the real window.
+
+```sh
+./build-desktop.sh            # native binary: target/release/termindows
+./build-desktop.sh windows    # from Linux: dist-windows/termindows-windows-x64.zip (needs gcc-mingw-w64-x86-64)
+```
+
+The Windows zip holds `termindows.exe` and `WebView2Loader.dll` (keep them side by side). WebView2 ships with Windows 10/11; on an older system install the Evergreen WebView2 Runtime.
+
 ### Pixel and motion parity
 
 `tests/pixel.js` plays the same scenarios on `reference/index.html` and on the Rust build, under a frozen clock (`page.clock`) and a seeded `Math.random`, and compares every capture pixel by pixel: the opening window, the Claude Code flow tick by tick (spinner every 120 ms, permission prompts, background pane), zsh editing, every Settings page, the palette, menus and panes, the paste guard (lines sent 350 ms apart), the setup wizard's install steps, CSS transitions frozen mid-flight, light theme and phone width. It also compares the timer schedule (every `setTimeout`/`setInterval`, its delay and the random draw it follows) and the scroll/focus state after each step.
@@ -34,9 +46,7 @@ cargo run -p termindows-serve --release -- . 8765 &   # serves reference/ and di
 node tests/pixel.js                                    # PROBE=1 / TRACE=1 for state and timer traces
 ```
 
-Current result: 217/217 frames identical across 11 scenarios, with identical timer schedules.
-
-Chromium's rasterizer sometimes leaves 1-2 level anti-aliasing differences on curved edges when the machine is busy; the same signature appears when the reference is compared with itself (`SELF=1`) or the Rust build with itself (`RR=1`). A scenario that fails is therefore replayed once from scratch, and only a difference that comes back counts (`NORETRY=1` disables this).
+The harness is strict: every frame must match on its first capture. Web fonts are served from an in-process cache so both pages get the same bytes at the same moment, Chromium runs with deterministic software raster, and a warm-up page is thrown away first. `SELF=1` compares the reference with itself and `RR=1` the Rust build with itself; `RETRY=1` replays a failing scenario once on an overloaded machine.
 
 ## Using it
 

@@ -1,3 +1,4 @@
 target/
 dist/
+dist-windows/
 tests/out*/

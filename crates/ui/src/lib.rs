@@ -29,6 +29,9 @@ const SKELETON: &str = include_str!("skeleton.html");
 pub fn start() {
     console_error_panic_hook::set_once();
     dom::doc().body().unwrap().set_inner_html(SKELETON);
+    if dom::is_app() {
+        dom::root().class_list().add_1("app").unwrap();
+    }
 
     let mut a = App::new();
     // Theme and settings are read before anything renders, in the reference's order.

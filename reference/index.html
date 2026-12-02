@@ -751,6 +751,7 @@ function renderStatus(){
   statusEl.innerHTML=`${s.cc?'<span><i class="dot" style="background:var(--claude)"></i>claude</span>':'<span><i class="dot"></i>zsh 5.9</span>'}${sessions[cur].tree?`<span class="hide-m">Pane ${tabLeaves(sessions[cur]).indexOf(s)+1} of ${tabLeaves(sessions[cur]).length}</span>`:''}${inRepo(s.cwd)?`<span>${BR} main${u?` · ${u} changed`:''}</span>`:''}<span class="hide-m">${esc(winPath(s.cwd))}</span><span class="sp"></span><span class="hide-m">UTF-8</span><span class="hide-m">LF</span><span class="hide-m">${cols}×${rows}</span>${tail}`;
 }
 const ro=new ResizeObserver(()=>{cwCache=0;renderStatus()});ro.observe(term);
+const onFonts=()=>{cwCache=0;renderStatus()};document.fonts.addEventListener('loadingdone',onFonts);document.fonts.ready.then(onFonts);
 statusEl.addEventListener('click',e=>{if(e.target.closest('#palopen'))openPal();if(e.target.closest('#setopen'))openSettings();const t=e.target.closest('[data-t]');if(t){setTheme(t.dataset.t);focusKb()}});
 
 tabsEl.addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x){closeTab(+x.dataset.x);return}const t=e.target.closest('.tab');if(t){cur=+t.dataset.i;renderAll();focusKb()}});
@@ -1188,7 +1189,7 @@ function seedVersionFlow(s){
 }
 function ccSend(s,text){
   const c=s.cc,t=text.trim();if(!t)return;
-  if(t.startsWith('!')){const cmd=t.slice(1).trim();sink=[];const code=run(s,cmd);const outp=sink.join('\n');c.log.push({k:'user',t:'! '+cmd});c.log.push({k:'sys',h:outp||'<span class="m">(no output)</span>',c:code?'bad':''});renderAll();return}
+  if(t.startsWith('!')){const cmd=t.slice(1).trim();sink=[];const code=run(s,cmd);const outp=sink.join('\n');c.log.push({k:'user',t:'! '+cmd});c.log.push({k:'sys',h:outp||'<span class="m">(no output)</span>',c:code?'bad':''});renderAll();focusKb();return}
   if(t.startsWith('/'))return ccSlash(s,t);
   c.log.push({k:'user',t});c.title=t.split(/\s+/).slice(0,4).join(' ').replace(/^./,x=>x.toUpperCase());
   const plan=c.mode===2,l=t.toLowerCase();

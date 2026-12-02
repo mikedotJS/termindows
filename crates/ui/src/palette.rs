@@ -78,7 +78,12 @@ fn fuzzy(q: &str, s: &str) -> bool {
     i == q.len()
 }
 
+/// Maximize: the real window in the desktop app, the mock window on the web.
 pub fn toggle_max() {
+    if dom::is_app() {
+        dom::ipc("max");
+        return;
+    }
     let _ = id("win").class_list().toggle("max");
 }
 

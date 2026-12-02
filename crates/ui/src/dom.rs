@@ -192,3 +192,16 @@ pub fn client_xy(e: &web_sys::MouseEvent) -> (f64, f64) {
     let g = |k: &str| js_sys::Reflect::get(e, &k.into()).ok().and_then(|v| v.as_f64()).unwrap_or(0.0);
     (g("clientX"), g("clientY"))
 }
+
+/// True inside the desktop app (wry injects `window.ipc`).
+pub fn is_app() -> bool {
+    js_sys::Reflect::get(&win(), &"ipc".into()).map(|v| v.is_object()).unwrap_or(false)
+}
+/// Sends a window command to the desktop host: "drag", "min", "max" or "close".
+pub fn ipc(msg: &str) {
+    if let Ok(ipc) = js_sys::Reflect::get(&win(), &"ipc".into()) {
+        if let Ok(f) = js_sys::Reflect::get(&ipc, &"postMessage".into()) {
+            let _ = f.unchecked_into::<js_sys::Function>().call1(&ipc, &msg.into());
+        }
+    }
+}

@@ -468,6 +468,7 @@ impl App {
             c.log.push(CcItem::User(format!("! {cmd}")));
             c.log.push(CcItem::Sys { t: None, h: Some(if outp.is_empty() { r#"<span class="m">(no output)</span>"#.into() } else { outp }), c: if code != 0 { "bad".into() } else { String::new() } });
             self.render_all();
+            self.focus_kb();
             return;
         }
         if t.starts_with('/') {
