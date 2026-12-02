@@ -127,6 +127,9 @@ jobs:
     timeout-minutes: 60
     env:
       ZSH_TEST_TIMEOUT: "150"
+      # Real symlinks (the runner is an administrator): MSYS2's default copies the target, so
+      # `ln -s` to a file that does not exist yet fails, which B13whence relies on.
+      MSYS: winsymlinks:nativestrict
     strategy:
       fail-fast: false
       matrix:
