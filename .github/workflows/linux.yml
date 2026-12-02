@@ -53,6 +53,7 @@ jobs:
           node tests/terminal.js http://127.0.0.1:8765 tests/out-terminal
           CONPTY=1 node tests/terminal.js http://127.0.0.1:8765 tests/out-terminal-conpty
           node tests/realzsh.js http://127.0.0.1:8765 tests/out-realzsh all
+          node tests/web.js
 
       - name: zsh's own test suite, outside and inside termindows
         timeout-minutes: 60

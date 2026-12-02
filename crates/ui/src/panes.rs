@@ -335,8 +335,8 @@ impl App {
         self.focus_kb();
     }
     pub fn open_profile(&mut self, k: &str) {
-        if self.real.is_some() {
-            // Desktop app: a tab running the profile's own command in its folder.
+        if self.real.is_some() || !crate::MOCKUP {
+            // A tab running the profile's own command in its folder.
             self.next_term_profile = Some(k.to_string());
             self.new_session(None);
             self.cur = self.tabs.len() - 1;

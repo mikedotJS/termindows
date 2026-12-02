@@ -530,7 +530,7 @@ impl App {
     pub fn real_exec(&mut self, id: u32, line: &str, snap_cwd: &[String], snap_branch: Option<String>) -> bool {
         if self.term(id).is_none() {
             // Desktop app, shell not started yet: the line waits for it (never the simulation).
-            if dom::is_app() && self.real.is_none() && self.sess(id).cc.is_none() {
+            if crate::live() && self.real.is_none() && self.sess(id).cc.is_none() {
                 let t = crate::util::trim(line);
                 let first = t.split_whitespace().next().unwrap_or("");
                 if !t.is_empty() && !UI_BUILTINS.contains(&first) {

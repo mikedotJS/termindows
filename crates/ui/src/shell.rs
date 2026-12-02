@@ -86,6 +86,9 @@ impl App {
         if let Some(m) = crate::host::real_motd() {
             return m;
         }
+        if !crate::MOCKUP {
+            return r#"<div class="motd">starting shell…</div>"#.into();
+        }
         format!(
             r#"<div class="motd">Last login: {} on conpty0<br><b>zsh 5.9</b> · oh-my-zsh · powerlevel10k · <b>help</b> to get started, <b>Ctrl+Shift+P</b> for the palette</div>"#,
             esc(&dom::date_time(&dom::date_at(dom::now() - 864e5)))
@@ -116,6 +119,11 @@ impl App {
             .collect();
         let mut c = argv[0].clone();
         let mut a: Vec<String> = argv[1..].to_vec();
+        // The shipped UI runs commands in a real shell only; here it keeps its own two (theme,
+        // clear). The rest of this interpreter is the mock-up build's.
+        if !crate::MOCKUP && c != "theme" && c != "clear" {
+            return self.err(format!("{c}: no shell is connected"));
+        }
         if c == "ll" {
             c = "ls".into();
             a.insert(0, "-l".into());
@@ -512,6 +520,13 @@ impl App {
             }
             return;
         }
+        if !crate::MOCKUP && words[0] != "theme" {
+            // No shell yet: nothing to complete from (no made-up names).
+            if let Some(real) = crate::host::real_commands(&w).filter(|_| words.len() == 1) {
+                return self.complete_with(id, &buf, pos, real);
+            }
+            return;
+        }
         if words.len() == 1 {
             if let Some(real) = crate::host::real_commands(&w) {
                 return self.complete_with(id, &buf, pos, real);
@@ -635,7 +650,8 @@ pub fn hl_raw(t: &str) -> String {
     let (a, rest) = t.split_at(a_end);
     let c_end = rest.char_indices().find(|(_, c)| is_ws(*c)).map(|(i, _)| i).unwrap_or(rest.len());
     let (c, r) = rest.split_at(c_end);
-    let ok = crate::host::real_known(c).unwrap_or_else(|| CMDS.contains(&c));
+    // Known commands: the shell's; the mock-up build's own list only there.
+    let ok = crate::host::real_known(c).unwrap_or_else(|| crate::MOCKUP && CMDS.contains(&c));
     let rest = esc(r);
     let rest = re_flag().replace_all(&rest, "$1<span class=\"flag\">$2</span>");
     let rest = re_str().replace_all(&rest, "<span class=\"str\">$1</span>");

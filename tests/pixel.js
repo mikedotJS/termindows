@@ -15,7 +15,10 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765';
 const OUT = process.argv[3] || path.join(__dirname, 'out');
 const T0 = new Date('2026-12-01T22:30:00+01:00').getTime();
 const FONT_CACHE = new Map();
-const BUILDS = { ref: '/reference/index.html', rust: process.env.SELF ? '/reference/index.html' : '/dist/index.html', ...(process.env.RR ? { ref: '/dist/index.html' } : {}) };
+const BUILDS = { ref: '/reference/index.html', rust: process.env.SELF ? '/reference/index.html' : '/dist-mockup/index.html', ...(process.env.RR ? { ref: '/dist-mockup/index.html' } : {}) };
+// dist-mockup/ is the UI built with the `mockup` feature: the mock-up's scripted session, here
+// compared with the reference mock-up. The shipped UI (dist/) never simulates; the terminal and
+// realzsh suites compare it, on a real or scripted pseudo-terminal, with this mock-up build.
 
 // ── minimal PNG decoder (8-bit RGB/RGBA, non-interlaced: what Chromium writes) ──
 function decode(buf) {

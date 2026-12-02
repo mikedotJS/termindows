@@ -259,12 +259,14 @@ impl App {
                 r#"<span><i class="dot" style="background:var(--claude)"></i>claude</span>"#.to_string()
             } else if let Some(r) = &self.real {
                 format!(r#"<span><i class="dot"></i>{}</span>"#, esc(s.shell_name.as_deref().unwrap_or(&r.shell)))
+            } else if !crate::MOCKUP {
+                r#"<span><i class="dot"></i>no shell</span>"#.to_string()
             } else {
                 r#"<span><i class="dot"></i>zsh 5.9</span>"#.to_string()
             },
             if let (Some(_), Some(b)) = (&self.real, &s.branch) {
                 format!("<span>{BR} {}</span>", esc(b))
-            } else if self.real.is_none() && fsys::in_repo(&s.cwd) {
+            } else if crate::MOCKUP && self.real.is_none() && fsys::in_repo(&s.cwd) {
                 format!("<span>{BR} main{}</span>", if u > 0 { format!(" · {u} changed") } else { String::new() })
             } else {
                 String::new()
@@ -272,10 +274,11 @@ impl App {
             esc(&match (&self.real, &s.rcwd) {
                 (Some(_), Some(p)) => p.clone(),
                 (Some(_), None) => String::new(),
+                _ if !crate::MOCKUP => String::new(),
                 _ => fsys::win_path(&s.cwd),
             }),
             // A file's line endings mean nothing for a terminal: the mock-up's label, web demo only.
-            if self.real.is_some() { "" } else { r#"<span class="hide-m">LF</span>"# },
+            if self.real.is_some() || !crate::MOCKUP { "" } else { r#"<span class="hide-m">LF</span>"# },
             num(cols),
             num(rows)
         );

@@ -1,6 +1,6 @@
 # termindows
 
-Interactive mock-up of a **zsh terminal for Windows**: a Windows 11 / Windows Terminal window, Catppuccin Mocha (dark) and Latte (light) themes, Warp-style command blocks, a rounded powerline prompt, autosuggestions, syntax highlighting, Tab completion, a command palette, a Settings page, Claude Code in a tab (the real one in the desktop app, a scripted session in the web demo), split panes, a right-click menu with paste safety, and a first-launch setup wizard.
+A **zsh terminal for Windows**, built from a pixel-perfect mock-up and kept identical to it: a Windows 11 / Windows Terminal window, Catppuccin Mocha (dark) and Latte (light) themes, Warp-style command blocks, a rounded powerline prompt, autosuggestions, syntax highlighting, Tab completion, a command palette, a Settings page, the real Claude Code in a tab, split panes, a right-click menu with paste safety, and a first-launch setup wizard.
 
 Grid: every size is a multiple of 4px. Shell rows are 20px (Cascadia Code 14/20) and the chrome uses 12/16. Tab row 40px, tabs 32px, caption buttons 46px, status bar 24px, taskbar 48px. Settings cards follow the WinUI SettingsCard defaults (min height 68px, padding 16px, 20px icon with a 20px gap, 4px between cards).
 
@@ -10,7 +10,7 @@ The app is written in Rust and compiled to WebAssembly. The page only carries th
 
 ```
 crates/ui      termindows-ui: the app (wasm-bindgen + web-sys), one module per feature
-crates/serve   termindows-serve: tiny std-only static file server
+crates/serve   termindows-serve: serves the web build and connects each browser tab to a real shell (std only)
 crates/desktop termindows: the desktop app (native frameless window, system WebView, dist/ embedded)
 crates/vt      termindows-vt: the terminal emulator (from scratch, no dependencies)
 web/           index.html (head + module loader) and style.css
@@ -24,9 +24,14 @@ Build and run (needs the `wasm32-unknown-unknown` target and `wasm-bindgen-cli` 
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
-./build.sh                                     # → dist/
-cargo run -p termindows-serve --release -- dist 8080   # http://127.0.0.1:8080
+./build.sh                                     # → dist/ (the UI) and dist-mockup/ (test-only, see below)
+cargo build --release -p termindows -p termindows-serve
+./target/release/termindows-serve dist 8080   # prints http://127.0.0.1:8080/?token=…
 ```
+
+Open the address `termindows-serve` prints: each browser tab runs on a real zsh (the server starts `termindows-host` for it; messages go out as POSTs, the shell's output comes back as server-sent events). The token in the address is the key: without it, or from another site, the server refuses to reach a shell, and the page says that no shell is connected.
+
+**Nothing is simulated in what ships**, in the browser or in the app. The mock-up's scripted session (fake files and commands, a scripted Claude Code, a setup wizard on timers) survives only as a test fixture: `./build.sh` also builds the UI with the `mockup` feature into `dist-mockup/`, which the pixel tests compare with the original mock-up (`reference/`) and the real UI with.
 
 ### Desktop app (Windows .exe)
 
@@ -39,7 +44,7 @@ cargo run -p termindows-serve --release -- dist 8080   # http://127.0.0.1:8080
 
 **Install on Windows:** run `termindows-setup.exe` (built by `./build-desktop.sh windows`, and by the Windows CI as the `termindows-setup` artifact). It installs Termindows in Program Files with a Start menu entry (desktop shortcut optional) and an uninstaller in Settings > Apps, installs the WebView2 runtime if it is missing, and, when zsh is not there yet, downloads MSYS2 into `C:\msys64` and installs zsh in it. CI runs it silently (`/S`) on a machine without MSYS2, then the installed app, then the uninstaller. The app keeps its WebView2 profile in `%LOCALAPPDATA%\Termindows`.
 
-**Nothing in the desktop app is a mock-up.** Each tab runs its profile's command line in its folder (zsh with the integration; PowerShell, cmd or anything else on its own screen; a program that is missing says so). Settings live in a real `settings.json` (`%LOCALAPPDATA%\Termindows`, or the XDG config folder), read at start, written on save, and applied at once when edited elsewhere. The setup wizard finds what is really installed and runs real steps (oh-my-zsh, dotfiles, PowerShell history and aliases, a managed section of `~/.zshrc`, File Explorer's "Open in Termindows", launch at sign-in). Every setting acts: launch at sign-in (Run key / XDG autostart), tabs from the previous session, launch mode, launch size and centering, copy as text or text + HTML with colors, double-click word delimiters, Ctrl+Tab in most-recently-used or tab order, always show tabs, software rendering, F11 full screen, paste from the system clipboard. The mock-up's settings with nothing real behind them (default terminal, new-instance behavior, acrylic tab row, graphics API, full repaint, focus mode) are not offered in the app; the web demo, which has no shell, keeps the mock-up's simulation.
+**Nothing in the desktop app is a mock-up.** Each tab runs its profile's command line in its folder (zsh with the integration; PowerShell, cmd or anything else on its own screen; a program that is missing says so). Settings live in a real `settings.json` (`%LOCALAPPDATA%\Termindows`, or the XDG config folder), read at start, written on save, and applied at once when edited elsewhere. The setup wizard finds what is really installed and runs real steps (oh-my-zsh, dotfiles, PowerShell history and aliases, a managed section of `~/.zshrc`, File Explorer's "Open in Termindows", launch at sign-in). Every setting acts: launch at sign-in (Run key / XDG autostart), tabs from the previous session, launch mode, launch size and centering, copy as text or text + HTML with colors, double-click word delimiters, Ctrl+Tab in most-recently-used or tab order, always show tabs, software rendering, F11 full screen, paste from the system clipboard. The mock-up's settings with nothing real behind them (default terminal, new-instance behavior, acrylic tab row, graphics API, full repaint, focus mode) are not offered in the app; the mock-up build used by the tests keeps them.
 
 **Releases and auto-update:** when the version in `crates/desktop/Cargo.toml` has no GitHub release yet, the Windows CI publishes `v<version>` with the installer it tested. The installed app checks the latest release a few seconds after it starts (`crates/desktop/src/update.rs`, through Windows' own `curl.exe`); when it is newer, it downloads the installer in the background and the status bar offers **Restart to update**, which runs the installer silently (`/S /RUN`) and starts the new version. `TERMINDOWS_NO_UPDATE=1` turns the check off. CI tests the whole loop: a newer release announced, the download, the silent install, the restart.
 
@@ -88,13 +93,9 @@ Open the app, then type `help`.
 - `Ctrl+,`: Settings (Startup, Interaction, Appearance, Color schemes, Rendering, Actions, profiles, settings.json). Changes are drafts until you **Save** (`Ctrl+S`) or **Discard** them.
 
 - Panes: `Alt+Shift+=` split right, `Alt+Shift+-` split down, `Alt+Arrow` move focus, `Ctrl+Shift+W` close the pane; drag the divider to resize. On a phone, panes stack.
-- Right-click: copy command / output, rerun, copy, paste, select all, split, clear. Pasting several lines, more than 5 KiB, or risky commands (recursive deletes, `curl … | sh`, invisible characters) opens a warning with the flagged lines. The demo clipboard starts with such a snippet.
-- Setup: shown on first launch (Welcome, Your shell, Make it yours, Set up). Choices apply: theme, font size, plugins, imported PowerShell history. Run it again from the palette, Settings › Startup, or `#setup`.
+- Right-click: copy command / output, rerun, copy, paste, select all, split, clear. Pasting several lines, more than 5 KiB, or risky commands (recursive deletes, `curl … | sh`, invisible characters) opens a warning with the flagged lines.
+- Setup: shown on first launch (Welcome, Your shell, Make it yours, Set up), with what is really on the PC and real steps (see above). Run it again from the palette or Settings › Startup.
 
-Settings that act on the mock-up: theme, status bar, animations, tab width, font face and size, cursor shape, autosuggestions, syntax highlighting, copy on select, warn when closing several tabs, profile names and hiding profiles from the dropdown.
+**`claude` is the real Claude Code**: it runs in the pane's real zsh like any program (the tab takes the Claude icon and title while it runs), with your login, projects, permissions and slash commands. The installer can install it (Anthropic's Windows installer, `claude.exe` in `%USERPROFILE%\.local\bin`, which termindows puts on the shell's PATH; without Git for Windows, Claude Code's Bash tool uses MSYS2's bash).
 
-**In the desktop app, `claude` is the real Claude Code**: it runs in the pane's real zsh like any program (the tab takes the Claude icon and title while it runs), with your login, projects, permissions and slash commands. The installer can install it (Anthropic's Windows installer, `claude.exe` in `%USERPROFILE%\.local\bin`, which termindows puts on the shell's PATH; without Git for Windows, Claude Code's Bash tool uses MSYS2's bash). What follows is the web demo only, where there is no shell: a scripted Claude Code session from the mock-up.
-
-Claude Code (web demo): the third tab opens with `claude` already running on a permission prompt (keys `1` `2` `3`, arrows, Esc). Type `claude` in any zsh tab, or pick it from the `∨` menu. Try "explain this project", "run the tests", `/` for commands, `!` for a zsh command, Shift+Tab for accept-edits and plan mode, Esc to interrupt, `/exit` to return to zsh. Edits it makes show up in `git status`.
-
-Simulated commands: `ls`, `cd`, `cat`, `tree`, `mkdir`, `touch`, `rm`, `git status|log|branch|add|commit|push`, `fastfetch`, `history`, `which`, `theme`, `claude`, `explorer.exe`, `code`, `winget search`, `cargo build`…
+The mock-up build (`dist-mockup/`, tests only) still plays the original scripted session: the reference for the pixel tests.

@@ -26,6 +26,15 @@ use wasm_bindgen::prelude::*;
 
 const SKELETON: &str = include_str!("skeleton.html");
 
+/// The test-only mock-up build (feature `mockup`): with no shell behind the page, it plays the
+/// mock-up's scripted session. The shipped build never simulates anything.
+pub const MOCKUP: bool = cfg!(feature = "mockup");
+
+/// Whether the page works on a real shell: always, except in the mock-up build without a host.
+pub fn live() -> bool {
+    dom::is_app() || !MOCKUP
+}
+
 #[wasm_bindgen(start)]
 pub fn start() {
     console_error_panic_hook::set_once();
@@ -50,8 +59,10 @@ pub fn start() {
         a.apply_cfg();
         if dom::is_app() {
             app_opening(a);
-        } else {
+        } else if MOCKUP {
             opening_state(a);
+        } else {
+            no_shell_opening(a);
         }
     });
     if dom::is_app() {
@@ -61,6 +72,15 @@ pub fn start() {
 }
 
 /// The desktop app opens on one tab; the host answers `init` with the real shell and folder.
+/// The shipped page opened without a shell behind it (not from the app, not from termindows-serve
+/// with its token): it says so instead of pretending.
+fn no_shell_opening(a: &mut App) {
+    let s0 = a.new_session(None);
+    a.sess_mut(s0).motd = r#"<div class="motd">No shell is connected to this page. Open it from the Termindows app, or from the address <b>termindows-serve</b> prints (it carries the token that connects each tab to a real zsh).</div>"#.into();
+    a.cur = 0;
+    a.render_all();
+}
+
 fn app_opening(a: &mut App) {
     let s0 = a.new_session(None);
     a.sess_mut(s0).motd = r#"<div class="motd">starting shell…</div>"#.into();

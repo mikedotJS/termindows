@@ -25,7 +25,7 @@ pub fn defaults() -> Cfg {
         ("warnLargePaste", B(true)), ("warnRiskyPaste", B(true)), ("tabSwitcher", s("mru")), ("alwaysTabs", B(true)),
         ("tabWidth", s("equal")), ("statusBar", B(true)), ("acrylicTabs", B(false)), ("anim", B(true)), ("renderer", s("atlas")),
         ("warp", B(false)), ("fullRepaint", B(false)), ("zshName", s("zsh")), ("zshCmd", s("C:\\msys64\\usr\\bin\\zsh.exe -l")),
-        ("zshDir", s("%USERPROFILE%\\projects\\termindows")), ("zshHidden", B(false)), ("font", s("Cascadia Code")),
+        ("zshDir", s(if crate::MOCKUP { "%USERPROFILE%\\projects\\termindows" } else { "~" })), ("zshHidden", B(false)), ("font", s("Cascadia Code")),
         ("fontSize", N(14.0)), ("cursor", s("bar")), ("autosuggest", B(true)), ("highlight", B(true)), ("psName", s("PowerShell")),
         ("psCmd", s("pwsh.exe -NoLogo")), ("psDir", s("%USERPROFILE%")), ("psHidden", B(false)), ("cmdName", s("Command Prompt")),
         ("cmdCmd", s("%SystemRoot%\\System32\\cmd.exe")), ("cmdDir", s("%USERPROFILE%")), ("cmdHidden", B(false)),

@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           cargo build --release -p termindows -p termindows-serve
-          tar -cf win-build.tar dist target/release/*.exe $(ls target/release/*.dll 2>/dev/null)
+          tar -cf win-build.tar dist dist-mockup target/release/*.exe $(ls target/release/*.dll 2>/dev/null)
 
       - name: Build the installer (NSIS)
         shell: bash
@@ -129,6 +129,7 @@ jobs:
           ./target/release/termindows-serve.exe . 8765 &
           sleep 2
           node tests/realzsh.js http://127.0.0.1:8765 tests/out-realzsh all
+          node tests/web.js
 
       - name: Run the app with the real shell
         shell: pwsh

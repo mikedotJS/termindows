@@ -135,7 +135,8 @@ async function open(browser, { real, env, rewriteMs, clock = true, early = false
   if (clock) { await page.clock.install({ time: T0 }); await page.clock.pauseAt(T0); }
   await page.addInitScript(() => { localStorage.setItem('termindows-setup', 'done'); });
   const host = real ? await bridge(page, env, rewriteMs) : null;
-  await page.goto(BASE + '/dist/index.html');
+  // The simulated mock-up (page A) is the mock-up build; real pages the shipped UI.
+  await page.goto(BASE + (real ? '/dist/index.html' : '/dist-mockup/index.html'));
   await page.waitForFunction(() => document.querySelector('#tabs .tab'), null, { timeout: 20000 });
   await page.evaluate(() => document.fonts.ready);
   if (real && !early) {

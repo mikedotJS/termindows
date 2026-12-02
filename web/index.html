@@ -11,6 +11,23 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<script>
+// Opened from termindows-serve with its token (?token=...): this tab runs on a real shell. The
+// page talks to the server the way the desktop app's page talks to its host: messages out as
+// POSTs (in order, batched), the host's answers in as server-sent events.
+(() => {
+  const t = new URLSearchParams(location.search).get('token');
+  if (!t || window.ipc) return;
+  const c = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const qs = '?token=' + encodeURIComponent(t) + '&c=' + c;
+  let out = [], chain = Promise.resolve(), early = [];
+  const flush = () => { const body = out.join('\n'); out = []; chain = chain.then(() => fetch('/host' + qs, { method: 'POST', body })).catch(() => {}); };
+  window.ipc = { bridge: true, postMessage: (m) => { if (m[0] !== '{') return; if (!out.length) queueMicrotask(flush); out.push(m); } };
+  const es = new EventSource('/host/events' + qs);
+  es.onmessage = (e) => { const m = JSON.parse(e.data); if (window.__termindowsHost) window.__termindowsHost(m); else early.push(m); };
+  const iv = setInterval(() => { if (window.__termindowsHost) { clearInterval(iv); early.splice(0).forEach((m) => window.__termindowsHost(m)); } }, 20);
+})();
+</script>
 <script type="module">import init from "./pkg/termindows_ui.js"; init();</script>
 </body>
 </html>

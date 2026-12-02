@@ -193,7 +193,9 @@ impl App {
     }
     fn json_html(&self) -> String {
         use serde_json::json;
-        if let Some(r) = &self.real {
+        if !crate::MOCKUP || self.real.is_some() {
+            let path = self.real.as_ref().map(|r| r.settings_path.clone()).unwrap_or_else(|| "settings.json".into());
+            let r = &crate::app::Real { settings_path: path, shell: String::new(), home: String::new(), home_disp: vec![], integrated: false };
             // Desktop app: the file itself, as saved (Ctrl+S writes it; edits to it apply at once).
             let v: serde_json::Value = serde_json::from_str(&self.cfg.to_json()).unwrap_or_default();
             let sorted: std::collections::BTreeMap<String, serde_json::Value> = v.as_object().map(|m| m.clone().into_iter().filter(|(k, _)| !crate::host::APP_UNUSED.contains(&k.as_str())).collect()).unwrap_or_default();
@@ -281,7 +283,7 @@ impl App {
         let d = self.d();
         // The desktop app lists only settings that do something there (the web demo keeps the
         // mock-up's full set); those read at launch say so.
-        let app = self.real.is_some();
+        let app = !crate::MOCKUP || self.real.is_some();
         const NEXT: &str = " Applies the next time Termindows starts.";
         let name = |k: &str| d.s(&format!("{k}Name"));
         let mut startup = vec![card("user", "Default profile", "Opened at launch and with the + button.", self.sel("defaultProfile", &[("zsh", name("zsh")), ("ps", name("ps")), ("cmd", name("cmd"))]))];

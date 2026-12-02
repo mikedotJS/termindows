@@ -146,7 +146,8 @@ async function open(browser, fake, viewport) {
   await page.clock.pauseAt(T0);
   await page.addInitScript(() => { localStorage.setItem('termindows-setup', 'done'); });
   if (fake) await page.addInitScript(FAKE_HOST, [CMDS, HIST0, !!process.env.CONPTY]);
-  await page.goto(BASE + '/dist/index.html');
+  // The scripted mock-up (page A) is the mock-up build; the terminal (page B) the shipped UI.
+  await page.goto(BASE + (fake ? '/dist/index.html' : '/dist-mockup/index.html'));
   await page.waitForFunction(() => document.querySelector('#tabs .tab'), null, { timeout: 20000 });
   await page.evaluate(() => document.fonts.ready);
   // The `app` class only changes the window chrome (frameless, full window). Without it page B lays

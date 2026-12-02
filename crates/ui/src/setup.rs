@@ -41,7 +41,7 @@ impl App {
             i: 0,
             done: false,
         });
-        if dom::is_app() {
+        if crate::live() {
             self.setup_found = None;
             crate::host::send_pub(serde_json::json!({ "t": "setup-detect" }));
         }
@@ -53,7 +53,7 @@ impl App {
     }
 
     fn ob_body(&self) -> String {
-        if dom::is_app() {
+        if crate::live() {
             return self.ob_body_app();
         }
         let o = self.ob.as_ref().unwrap();
@@ -262,7 +262,7 @@ impl App {
     }
 
     pub fn ob_start(&mut self) {
-        if dom::is_app() {
+        if crate::live() {
             self.ob_start_app();
             return;
         }
@@ -332,7 +332,7 @@ impl App {
     }
 
     pub fn ob_finish(&mut self) {
-        if dom::is_app() {
+        if crate::live() {
             let o = self.ob.take().unwrap();
             self.cfg.set("fontSize", Val::N(o.fs));
             self.cfg.set("startOnLogin", Val::B(o.login));

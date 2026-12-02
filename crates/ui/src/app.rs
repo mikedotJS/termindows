@@ -245,7 +245,8 @@ impl App {
             tabs: vec![],
             cur: 0,
             sid: 0,
-            hist0: HIST0.iter().map(|s| s.to_string()).collect(),
+            // The mock-up's sample history: mock-up build only (real history comes from the shell).
+            hist0: if crate::MOCKUP { HIST0.iter().map(|s| s.to_string()).collect() } else { vec![] },
             sink: vec![],
             cfg: crate::cfg::defaults(),
             draft: None,
