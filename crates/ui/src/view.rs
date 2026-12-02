@@ -254,7 +254,7 @@ impl App {
             String::new()
         };
         let html = format!(
-            r#"{}{pane}{}<span class="hide-m">{}</span><span class="sp"></span><span class="hide-m">UTF-8</span><span class="hide-m">LF</span><span class="hide-m">{}×{}</span>{tail}"#,
+            r#"{}{pane}{}<span class="hide-m">{}</span><span class="sp"></span><span class="hide-m">UTF-8</span>{}<span class="hide-m">{}×{}</span>{tail}"#,
             if s.cc.is_some() {
                 r#"<span><i class="dot" style="background:var(--claude)"></i>claude</span>"#.to_string()
             } else if let Some(r) = &self.real {
@@ -271,8 +271,11 @@ impl App {
             },
             esc(&match (&self.real, &s.rcwd) {
                 (Some(_), Some(p)) => p.clone(),
+                (Some(_), None) => String::new(),
                 _ => fsys::win_path(&s.cwd),
             }),
+            // A file's line endings mean nothing for a terminal: the mock-up's label, web demo only.
+            if self.real.is_some() { "" } else { r#"<span class="hide-m">LF</span>"# },
             num(cols),
             num(rows)
         );
