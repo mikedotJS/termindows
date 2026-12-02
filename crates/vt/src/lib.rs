@@ -879,13 +879,13 @@ impl Terminal {
             (None, 'J') | (Some('?'), 'J') => {
                 let mode = p.first().copied().unwrap_or(0);
                 let s = self.sc();
-                let (row, col) = (s.cur.row, s.cur.col.min(s.cols - 1));
+                let (row, col, cols) = (s.cur.row, s.cur.col.min(s.cols - 1), s.cols);
                 let rows = s.rows;
                 match mode {
                     0 => {
-                        erase_line(s.vis(row), col, usize::MAX, bg);
+                        erase_line(s.vis(row), col, usize::MAX, bg, cols);
                         for r in row + 1..rows {
-                            erase_line(s.vis(r), 0, usize::MAX, bg);
+                            erase_line(s.vis(r), 0, usize::MAX, bg, cols);
                         }
                         if row == 0 && col == 0 {
                             s.cleared = Some(s.dropped + s.base());
@@ -893,13 +893,13 @@ impl Terminal {
                     }
                     1 => {
                         for r in 0..row {
-                            erase_line(s.vis(r), 0, usize::MAX, bg);
+                            erase_line(s.vis(r), 0, usize::MAX, bg, cols);
                         }
-                        erase_line(s.vis(row), 0, col + 1, bg);
+                        erase_line(s.vis(row), 0, col + 1, bg, cols);
                     }
                     2 => {
                         for r in 0..rows {
-                            erase_line(s.vis(r), 0, usize::MAX, bg);
+                            erase_line(s.vis(r), 0, usize::MAX, bg, cols);
                         }
                         s.cleared = Some(s.dropped + s.base());
                     }
@@ -916,12 +916,12 @@ impl Terminal {
             (None, 'K') | (Some('?'), 'K') => {
                 let mode = p.first().copied().unwrap_or(0);
                 let s = self.sc();
-                let (row, col) = (s.cur.row, s.cur.col.min(s.cols - 1));
+                let (row, col, cols) = (s.cur.row, s.cur.col.min(s.cols - 1), s.cols);
                 let l = s.vis(row);
                 match mode {
-                    0 => erase_line(l, col, usize::MAX, bg),
-                    1 => erase_line(l, 0, col + 1, bg),
-                    2 => erase_line(l, 0, usize::MAX, bg),
+                    0 => erase_line(l, col, usize::MAX, bg, cols),
+                    1 => erase_line(l, 0, col + 1, bg, cols),
+                    2 => erase_line(l, 0, usize::MAX, bg, cols),
                     _ => {}
                 }
                 l.wrapped = false;
@@ -929,8 +929,8 @@ impl Terminal {
             (None, 'X') => {
                 let n = a(0, 1);
                 let s = self.sc();
-                let (row, col) = (s.cur.row, s.cur.col.min(s.cols - 1));
-                erase_line(s.vis(row), col, col + n, bg);
+                let (row, col, cols) = (s.cur.row, s.cur.col.min(s.cols - 1), s.cols);
+                erase_line(s.vis(row), col, col + n, bg, cols);
             }
             (None, 'P') => {
                 let n = a(0, 1);
@@ -1116,9 +1116,11 @@ impl Terminal {
     }
 }
 
-fn erase_line(l: &mut Line, from: usize, to: usize, bg: Color) {
-    let to = to.min(l.cells.len().max(if bg == Color::Default { 0 } else { to }));
-    if from >= to && bg == Color::Default {
+/// Blanks columns `from..to` of a line, never past the screen's width `cols`. With the default
+/// background, blanks at the end of a line are simply dropped; with a coloured one they are cells.
+fn erase_line(l: &mut Line, from: usize, to: usize, bg: Color, cols: usize) {
+    let to = to.min(cols);
+    if from >= to {
         return;
     }
     if bg == Color::Default && to >= l.cells.len() {
@@ -1222,6 +1224,19 @@ mod tests {
     fn replies() {
         let mut t = t(5, 20, "ab\x1b[6n\x1b[c");
         assert_eq!(t.take_replies(), b"\x1b[1;3R\x1b[?62;22c");
+    }
+    #[test]
+    fn erase_with_a_background_colour_stops_at_the_screen_edge() {
+        // EL, ED and ECH with a coloured background used to fill cells without end (the UI ran out
+        // of memory: Claude Code's prompt line is drawn on a shaded background).
+        let mut t = t(3, 10, "\x1b[48;5;236mab\x1b[K\r\n\x1b[2K\x1b[J\x1b[1;1H\x1b[0J\x1b[99X");
+        for r in 0..3 {
+            let l = t.screen().row(r);
+            assert_eq!(l.cells.len(), 10, "row {r}");
+            assert!(l.cells.iter().all(|c| c.style.bg == Color::Idx(236)), "row {r}");
+        }
+        t.feed("\x1b[0m\x1b[2J");
+        assert!(t.screen().row(0).cells.is_empty());
     }
     #[test]
     fn colour_queries() {
