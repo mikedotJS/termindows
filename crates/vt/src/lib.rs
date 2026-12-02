@@ -429,7 +429,7 @@ impl Terminal {
         match self.state {
             State::Osc => {
                 match c {
-                    '\x07' => self.end_osc(),
+                    '\x07' => self.end_osc(true),
                     '\x1b' => self.state = State::OscEsc,
                     '\x18' | '\x1a' => self.state = State::Ground,
                     _ => {
@@ -442,9 +442,9 @@ impl Terminal {
             }
             State::OscEsc => {
                 if c == '\\' {
-                    self.end_osc();
+                    self.end_osc(false);
                 } else {
-                    self.end_osc();
+                    self.end_osc(false);
                     self.state = State::Esc;
                     self.step(c);
                 }
@@ -715,7 +715,8 @@ impl Terminal {
         }
     }
 
-    fn end_osc(&mut self) {
+    /// `bel`: the string ended with BEL rather than ST; answers end the same way (as xterm's do).
+    fn end_osc(&mut self, bel: bool) {
         self.state = State::Ground;
         let osc = std::mem::take(&mut self.osc);
         let (num, rest) = osc.split_once(';').unwrap_or((osc.as_str(), ""));
@@ -728,7 +729,8 @@ impl Terminal {
                     "11" => "1e1e/1e1e/2e2e",
                     _ => "cdcd/d6d6/f4f4",
                 };
-                self.replies.extend(format!("\x1b]{num};rgb:{rgb}\x1b\\").bytes());
+                let end = if bel { "\x07" } else { "\x1b\\" };
+                self.replies.extend(format!("\x1b]{num};rgb:{rgb}{end}").bytes());
             }
             _ => self.events.push(Event::Osc(osc)),
         }
@@ -1220,6 +1222,11 @@ mod tests {
     fn replies() {
         let mut t = t(5, 20, "ab\x1b[6n\x1b[c");
         assert_eq!(t.take_replies(), b"\x1b[1;3R\x1b[?62;22c");
+    }
+    #[test]
+    fn colour_queries() {
+        let mut t = t(1, 10, "\x1b]11;?\x07\x1b]10;?\x1b\\");
+        assert_eq!(t.take_replies(), b"\x1b]11;rgb:1e1e/1e1e/2e2e\x07\x1b]10;rgb:cdcd/d6d6/f4f4\x1b\\");
     }
     #[test]
     fn osc_events() {
