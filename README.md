@@ -37,6 +37,8 @@ cargo run -p termindows-serve --release -- dist 8080   # http://127.0.0.1:8080
 ./build-desktop.sh windows    # from Linux: dist-windows/termindows-windows-x64.zip (needs gcc-mingw-w64-x86-64)
 ```
 
+**Install on Windows:** run `termindows-setup.exe` (built by `./build-desktop.sh windows`, and by the Windows CI as the `termindows-setup` artifact). It installs Termindows in Program Files with a Start menu entry (desktop shortcut optional) and an uninstaller in Settings > Apps, installs the WebView2 runtime if it is missing, and, when zsh is not there yet, downloads MSYS2 into `C:\msys64` and installs zsh in it. CI runs it silently (`/S`) on a machine without MSYS2, then the installed app, then the uninstaller. The app keeps its WebView2 profile in `%LOCALAPPDATA%\Termindows`.
+
 The Windows zip holds `termindows.exe` and `WebView2Loader.dll` (keep them side by side). WebView2 ships with Windows 10/11; on an older system install the Evergreen WebView2 Runtime.
 
 App icon: `assets/icons/a-prompt-*.svg` (a 1024 master and a 32 px master for 16-32 px; `build.py` draws them). `node assets/icons/export.js` writes `crates/desktop/icons/termindows.ico` (10 sizes, 16-256), embedded in the exe with its version info by `crates/desktop/build.rs`, the window icon used on Linux, and the web build's favicon.

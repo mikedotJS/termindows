@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the termindows desktop app. The web build (dist/) is embedded in the binary.
 #   ./build-desktop.sh           native binary for this machine (target/release/termindows)
-#   ./build-desktop.sh windows   termindows.exe + WebView2Loader.dll, zipped, from Linux (MinGW)
+#   ./build-desktop.sh windows   termindows.exe + WebView2Loader.dll, zipped, and the installer
+#                                termindows-setup.exe, from Linux (MinGW, NSIS)
 set -euo pipefail
 cd "$(dirname "$0")"
 ./build.sh
@@ -14,6 +15,13 @@ if [ "${1:-}" = "windows" ]; then
   cp "$(find target/$T/release/build -path '*webview2-com-sys*/out/x64/WebView2Loader.dll' | head -1)" $OUT/
   (cd dist-windows && zip -qr termindows-windows-x64.zip termindows)
   echo "dist-windows/termindows-windows-x64.zip ready"
+  # The installer (NSIS: apt install nsis).
+  if command -v makensis > /dev/null; then
+    makensis -V2 -DAPPDIR="$PWD/$OUT" -DOUTFILE="$PWD/dist-windows/termindows-setup.exe" installer/termindows.nsi
+    echo "dist-windows/termindows-setup.exe ready"
+  else
+    echo "makensis not found: no installer (apt install nsis)"
+  fi
 else
   cargo build -p termindows --release
   echo "target/release/termindows ready"

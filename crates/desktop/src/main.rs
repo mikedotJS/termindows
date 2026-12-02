@@ -87,7 +87,15 @@ fn main() -> wry::Result<()> {
 
     // WebView2 maps custom protocols to http://<name>.localhost; WebKitGTK keeps <name>://.
     let url = if cfg!(windows) { "http://termindows.localhost/index.html" } else { "termindows://localhost/index.html" };
-    let builder = WebViewBuilder::new()
+    // WebView2 keeps its profile (localStorage: settings, setup state) next to the exe unless told
+    // otherwise, which fails under Program Files: keep it in %LOCALAPPDATA%\Termindows.
+    let data_dir = if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("Termindows").join("WebView2"))
+    } else {
+        None
+    };
+    let mut web_context = wry::WebContext::new(data_dir);
+    let builder = WebViewBuilder::new_with_web_context(&mut web_context)
         .with_url(url)
         .with_devtools(cfg!(debug_assertions))
         .with_custom_protocol("termindows".into(), |_id, req: Request<Vec<u8>>| {

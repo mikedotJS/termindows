@@ -66,4 +66,10 @@ Shot "05-after-vim"
 
 if ($proc.HasExited) { throw "termindows.exe exited during the run" }
 Stop-Process -Id $proc.Id
+# What zsh printed: .zshrc loaded (its variable and function), cd chained with another command.
+$log = Get-Content -Raw $env:TERMINDOWS_PTY_LOG
+foreach ($want in @('rc=yes', 'hello from .zshrc, windows', '/c/Windows')) {
+  if (-not $log.Contains($want)) { throw "not in the terminal output: $want" }
+}
+Write-Host "checked: .zshrc loaded, cd && pwd"
 Write-Host "ok"

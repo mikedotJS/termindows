@@ -43,6 +43,20 @@ jobs:
           cargo build --release -p termindows -p termindows-serve
           tar -cf win-build.tar dist target/release/*.exe $(ls target/release/*.dll 2>/dev/null)
 
+      - name: Build the installer (NSIS)
+        shell: bash
+        run: |
+          choco install nsis -y --no-progress > /dev/null
+          mkdir -p setup-in && cp target/release/termindows.exe setup-in/ && cp target/release/*.dll setup-in/ 2>/dev/null || true
+          "/c/Program Files (x86)/NSIS/makensis.exe" -V2 -DAPPDIR="$(cygpath -w "$PWD/setup-in")" -DOUTFILE="$(cygpath -w "$PWD/termindows-setup.exe")" installer/termindows.nsi
+          ls -la termindows-setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: termindows-setup
+          path: termindows-setup.exe
+          retention-days: 7
+
       - uses: actions/upload-artifact@v4
         with:
           name: win-build
@@ -129,6 +143,60 @@ jobs:
             tests/out-terminal/
             tests/out-terminal-conpty/
             tests/out-realzsh/
+          if-no-files-found: ignore
+
+  installer:
+    # The installer on a machine without zsh: MSYS2 is moved away first, so the installer has to
+    # download and install MSYS2 and zsh itself. Then the installed app runs the smoke test, and
+    # the uninstaller has to remove it.
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: termindows-setup
+
+      - name: Install (silent), on a machine without MSYS2
+        shell: pwsh
+        run: |
+          Rename-Item C:\msys64 C:\msys64-runner
+          $p = Start-Process -FilePath .\termindows-setup.exe -ArgumentList '/S' -Wait -PassThru
+          Write-Host "installer exit code $($p.ExitCode)"
+          $dir = "$env:ProgramFiles\Termindows"
+          foreach ($f in @("$dir\termindows.exe", "$dir\uninstall.exe", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Termindows.lnk", "C:\msys64\usr\bin\zsh.exe")) {
+            if (-not (Test-Path $f)) { throw "missing after install: $f" }
+            Write-Host "present: $f"
+          }
+          $k = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Termindows'
+          Write-Host "Settings > Apps: $($k.DisplayName) $($k.DisplayVersion), uninstall: $($k.UninstallString)"
+          & C:\msys64\usr\bin\zsh.exe --version
+
+      - name: The installed app, with the zsh the installer brought
+        shell: pwsh
+        run: |
+          $home2 = "C:\msys64\home\$env:USERNAME"
+          New-Item -ItemType Directory -Force -Path $home2 | Out-Null
+          Set-Content -NoNewline -Path "$home2\.zshrc" -Value "export TW_RC_LOADED=yes`nalias ll='ls -la --color=always'`ngreet() { echo `"hello from .zshrc, `$1`" }`n"
+          ./tests/windows-smoke.ps1 -Exe "$env:ProgramFiles\Termindows\termindows.exe" -Out shots-installed
+
+      - name: Uninstall (silent)
+        shell: pwsh
+        run: |
+          Start-Process -FilePath "$env:ProgramFiles\Termindows\uninstall.exe" -ArgumentList '/S' -Wait
+          # The uninstaller hands over to a copy of itself in %TEMP%: wait for the files to go.
+          for ($i = 0; $i -lt 30 -and (Test-Path "$env:ProgramFiles\Termindows\termindows.exe"); $i++) { Start-Sleep 1 }
+          foreach ($f in @("$env:ProgramFiles\Termindows\termindows.exe", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Termindows.lnk", 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Termindows')) {
+            if (Test-Path $f) { throw "still there after uninstall: $f" }
+          }
+          Write-Host "uninstalled"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installer-run
+          path: shots-installed/
           if-no-files-found: ignore
 
   zsh-suite:
