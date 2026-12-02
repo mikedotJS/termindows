@@ -29,6 +29,14 @@ if ($proc.HasExited) { throw "termindows.exe exited with code $($proc.ExitCode)"
 $proc.Refresh()
 if ($proc.MainWindowHandle -eq 0) { throw "termindows.exe has no window" }
 Write-Host "window: $($proc.MainWindowTitle)"
+# The app icon: embedded in the exe (resource 1) and set on the window (small and taskbar).
+[System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $Exe)).ToBitmap().Save((Join-Path $Out "00-exe-icon.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr SendMessageW(System.IntPtr h, int m, System.IntPtr w, System.IntPtr l);'
+$small = [W.U]::SendMessageW($proc.MainWindowHandle, 0x7F, [System.IntPtr]0, [System.IntPtr]0)
+$big = [W.U]::SendMessageW($proc.MainWindowHandle, 0x7F, [System.IntPtr]1, [System.IntPtr]0)
+if ($small -eq 0 -or $big -eq 0) { throw "window icon missing (small=$small big=$big)" }
+[System.Drawing.Icon]::FromHandle($big).ToBitmap().Save((Join-Path $Out "00-window-icon.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+Write-Host "icons: exe resource and window (small=$small big=$big)"
 Shot "01-start"
 
 $ws = ($env:GITHUB_WORKSPACE -replace '\\', '/') -replace '^([A-Za-z]):', { '/' + $_.Groups[1].Value.ToLower() }

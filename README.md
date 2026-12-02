@@ -39,6 +39,8 @@ cargo run -p termindows-serve --release -- dist 8080   # http://127.0.0.1:8080
 
 The Windows zip holds `termindows.exe` and `WebView2Loader.dll` (keep them side by side). WebView2 ships with Windows 10/11; on an older system install the Evergreen WebView2 Runtime.
 
+App icon: `assets/icons/a-prompt-*.svg` (a 1024 master and a 32 px master for 16-32 px; `build.py` draws them). `node assets/icons/export.js` writes `crates/desktop/icons/termindows.ico` (10 sizes, 16-256), embedded in the exe with its version info by `crates/desktop/build.rs`, the window icon used on Linux, and the web build's favicon.
+
 #### A real terminal behind it
 
 In the app every terminal pane is a real terminal, written from scratch for termindows:

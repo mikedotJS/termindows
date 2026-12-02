@@ -30,6 +30,7 @@ fn asset(path: &str) -> Option<(&'static [u8], &'static str)> {
     Some(match path {
         "" | "/" | "/index.html" => (asset!("index.html"), "text/html; charset=utf-8"),
         "/style.css" => (asset!("style.css"), "text/css; charset=utf-8"),
+        "/favicon.svg" => (asset!("favicon.svg"), "image/svg+xml"),
         "/pkg/termindows_ui.js" => (asset!("pkg/termindows_ui.js"), "text/javascript; charset=utf-8"),
         "/pkg/termindows_ui_bg.wasm" => (asset!("pkg/termindows_ui_bg.wasm"), "application/wasm"),
         _ => return None,
@@ -47,6 +48,21 @@ enum Cmd {
     ToPage(String),
 }
 
+/// The app icon (assets/icons, A · Prompt). On Windows it is the exe's icon resource, loaded at
+/// the system's small (title, Alt+Tab list) or large (taskbar) size; elsewhere a 128 px RGBA copy.
+#[cfg(windows)]
+fn window_icon(large: bool) -> Option<tao::window::Icon> {
+    use tao::platform::windows::IconExtWindows;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXICON, SM_CXSMICON};
+    let px = unsafe { GetSystemMetrics(if large { SM_CXICON } else { SM_CXSMICON }) }.max(16) as u32;
+    tao::window::Icon::from_resource(1, Some(tao::dpi::PhysicalSize::new(px, px))).ok()
+}
+#[cfg(not(windows))]
+fn window_icon(_large: bool) -> Option<tao::window::Icon> {
+    let rgba = include_bytes!("../icons/termindows-128.rgba").to_vec();
+    tao::window::Icon::from_rgba(rgba, 128, 128).ok()
+}
+
 fn main() -> wry::Result<()> {
     let event_loop = EventLoopBuilder::<Cmd>::with_user_event().build();
     let proxy = event_loop.create_proxy();
@@ -59,6 +75,13 @@ fn main() -> wry::Result<()> {
         .with_inner_size(LogicalSize::new(1040.0, 664.0))
         .with_min_inner_size(LogicalSize::new(480.0, 320.0))
         .with_decorations(false)
+        .with_window_icon(window_icon(false));
+    #[cfg(windows)]
+    let window = {
+        use tao::platform::windows::WindowBuilderExtWindows;
+        window.with_taskbar_icon(window_icon(true))
+    };
+    let window = window
         .build(&event_loop)
         .expect("cannot create window");
 

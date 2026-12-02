@@ -5,5 +5,5 @@ cd "$(dirname "$0")"
 cargo build -p termindows-ui --target wasm32-unknown-unknown --release
 rm -rf dist && mkdir -p dist
 wasm-bindgen --target web --no-typescript --out-dir dist/pkg target/wasm32-unknown-unknown/release/termindows_ui.wasm
-cp web/index.html web/style.css dist/
+cp web/index.html web/style.css web/favicon.svg dist/
 echo "dist/ ready: cargo run -p termindows-serve --release -- dist 8080"
