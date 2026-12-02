@@ -22,7 +22,12 @@ jobs:
           rustup update stable --no-self-update
           rustup default stable
           rustup target add wasm32-unknown-unknown
-          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+
+      # Prebuilt wasm-bindgen (seconds; cargo install compiles it for minutes) and cached builds.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.130
+      - uses: Swatinem/rust-cache@v2
 
       - name: Emulator unit tests
         shell: bash
@@ -58,6 +63,11 @@ jobs:
       - name: Unpack the build
         shell: bash
         run: tar -xf win-build.tar && ls -la target/release/*.exe
+
+      - uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\ms-playwright
+          key: playwright-1.63.0-${{ runner.os }}
 
       - name: Pixel and motion parity (Chromium on Windows)
         shell: bash
@@ -116,7 +126,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v4
 
@@ -135,20 +145,40 @@ jobs:
           New-Item -ItemType Directory -Force -Path $home2 | Out-Null
           Set-Content -NoNewline -Path "$home2\.zshrc" -Value "export TW_RC_LOADED=yes`n"
 
-      - name: zsh's test suite, part ${{ matrix.shard }} of 10, outside termindows (MSYS2 pseudo-terminal)
+      # The reference run outside termindows depends only on zsh and on the runner script: kept
+      # in the cache (saved only when the job passes), so later runs only do the inside part.
+      - name: zsh version
+        id: zv
+        shell: pwsh
+        run: |
+          $v = (C:\msys64\usr\bin\pacman.exe -Q zsh) -replace ' ', '-'
+          "v=$v" >> $env:GITHUB_OUTPUT
+      - uses: actions/cache@v4
+        id: ref
+        with:
+          path: suite-outside.log
+          key: zsh-ref-${{ steps.zv.outputs.v }}-shard${{ matrix.shard }}of20-${{ hashFiles('tests/zsh-suite.sh') }}
+
+      - name: zsh's test suite, part ${{ matrix.shard }} of 20, outside termindows (MSYS2 pseudo-terminal)
+        if: steps.ref.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           $env:MSYSTEM = 'MSYS'; $env:CHERE_INVOKING = '1'
-          C:\msys64\usr\bin\bash.exe -lc "script -qec 'bash tests/zsh-suite.sh zsh-src ${{ matrix.shard }}/10' /dev/null 2>&1 | tee suite-outside.log"
+          C:\msys64\usr\bin\bash.exe -lc "script -qec 'bash tests/zsh-suite.sh zsh-src ${{ matrix.shard }}/20' /dev/null 2>&1 | tee suite-outside.log"
 
-      - name: zsh's test suite, part ${{ matrix.shard }} of 10, inside termindows (ConPTY)
+      - uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\ms-playwright
+          key: playwright-1.63.0-${{ runner.os }}
+
+      - name: zsh's test suite, part ${{ matrix.shard }} of 20, inside termindows (ConPTY)
         shell: bash
         run: |
           npm install --no-save playwright@1.63.0
           npx playwright install chromium
           ./target/release/termindows-serve.exe . 8765 &
           sleep 2
-          ZSH_SUITE_SHARD=${{ matrix.shard }}/10 ZSH_SRC=$PWD/zsh-src ZSH_SUITE_REF=$PWD/suite-outside.log node tests/realzsh.js http://127.0.0.1:8765 tests/out-realzsh suite
+          ZSH_SUITE_SHARD=${{ matrix.shard }}/20 ZSH_SRC=$PWD/zsh-src ZSH_SUITE_REF=$PWD/suite-outside.log node tests/realzsh.js http://127.0.0.1:8765 tests/out-realzsh suite
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -24,7 +24,16 @@ jobs:
           rustup update stable --no-self-update
           rustup default stable
           rustup target add wasm32-unknown-unknown
-          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+
+      # Prebuilt wasm-bindgen (seconds; cargo install compiles it for minutes) and cached builds.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.130
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.63.0-${{ runner.os }}
 
       - name: Emulator unit tests
         run: cargo test -p termindows-vt
