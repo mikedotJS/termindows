@@ -120,9 +120,9 @@ jobs:
       # The Test/ scripts of the zsh termindows runs on Windows (MSYS2's), against that zsh.
       ZSH_SUITE_EXE: zsh
       ZSH_TEST_TIMEOUT: "150"
-      # Real symlinks (the runner is an administrator): MSYS2's default copies the target, so
-      # `ln -s` to a file that does not exist yet fails, which B13whence relies on.
-      MSYS: winsymlinks:nativestrict
+      # Cygwin-style symlinks: MSYS2's default copies the target, so `ln -s` to a file that does
+      # not exist yet fails, which several scripts rely on (B01cd, B13whence...).
+      MSYS: winsymlinks:sys
     strategy:
       fail-fast: false
       matrix:
@@ -139,8 +139,9 @@ jobs:
         run: |
           C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh vim less procps-ng util-linux diffutils zstd patch
           $env:MSYSTEM = 'MSYS'; $env:CHERE_INVOKING = '1'
-          # MSYS2's source package for the installed zsh: upstream tarball + MSYS2's patches.
-          C:\msys64\usr\bin\bash.exe -lc "set -e; tar -xf win-build.tar; v=`$(pacman -Q zsh | cut -d' ' -f2); u=`${v%-*}; zsh --version; curl -fsSLO https://repo.msys2.org/msys/sources/zsh-`$v.src.tar.zst; mkdir srcpkg; tar -xf zsh-`$v.src.tar.zst -C srcpkg; tar -xf srcpkg/zsh/zsh-`$u.tar.xz; mv zsh-`$u zsh-src; cd zsh-src; patch -s -p0 -i ../srcpkg/zsh/Makefile.in.patch; for p in add-pwd-W-option msysize zsh-5.0.6-1 msys-symlink-hack fix-no-mmap-fallback; do patch -s -p1 -i ../srcpkg/zsh/`$p.patch; done; ls Test/*.ztst | wc -l"
+          # MSYS2's source package for the installed zsh: upstream tarball + MSYS2's patches. The
+          # scripts call the tree's own Src/zsh in places: that is MSYS2's zsh here.
+          C:\msys64\usr\bin\bash.exe -lc "set -e; tar -xf win-build.tar; v=`$(pacman -Q zsh | cut -d' ' -f2); u=`${v%-*}; zsh --version; curl -fsSLO https://repo.msys2.org/msys/sources/zsh-`$v.src.tar.zst; mkdir srcpkg; tar -xf zsh-`$v.src.tar.zst -C srcpkg; tar -xf srcpkg/zsh/zsh-`$u.tar.xz; mv zsh-`$u zsh-src; cd zsh-src; patch -s -p0 -i ../srcpkg/zsh/Makefile.in.patch; for p in add-pwd-W-option msysize zsh-5.0.6-1 msys-symlink-hack fix-no-mmap-fallback; do patch -s -p1 -i ../srcpkg/zsh/`$p.patch; done; cp /usr/bin/zsh.exe Src/zsh.exe; ls Test/*.ztst | wc -l"
           $home2 = "C:\msys64\home\$env:USERNAME"
           New-Item -ItemType Directory -Force -Path $home2 | Out-Null
           Set-Content -NoNewline -Path "$home2\.zshrc" -Value "export TW_RC_LOADED=yes`n"
@@ -157,7 +158,7 @@ jobs:
         id: ref
         with:
           path: suite-outside.log
-          key: zsh-ref-${{ steps.zv.outputs.v }}-shard${{ matrix.shard }}of20-${{ hashFiles('tests/zsh-suite.sh') }}
+          key: zsh-ref-${{ steps.zv.outputs.v }}-shard${{ matrix.shard }}of20-${{ hashFiles('tests/zsh-suite.sh', '.github/workflows/windows.yml') }}
 
       - name: zsh's test suite, part ${{ matrix.shard }} of 20, outside termindows (MSYS2 pseudo-terminal)
         if: steps.ref.outputs.cache-hit != 'true'
