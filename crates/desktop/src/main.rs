@@ -124,7 +124,7 @@ fn on_message(body: &str, proxy: &tao::event_loop::EventLoopProxy<Cmd>) {
             v["t"] = json!("init");
             v["shell"] = json!(sh.name);
             v["home"] = json!(home.to_string_lossy());
-            v["cmds"] = json!(shell::commands());
+            v["cmds"] = json!(shell::commands(&sh));
             send(proxy, v);
         }
         Some("kill") => shell::kill(msg["id"].as_u64().unwrap_or(0)),

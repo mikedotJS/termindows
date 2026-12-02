@@ -112,9 +112,20 @@ fn cd_target(arg: &str, cwd: &Path, home: &Path) -> PathBuf {
     if p.is_absolute() { p } else { cwd.join(p) }
 }
 
+/// `PATH` for commands: on Windows, an MSYS2 or Git shell started from a GUI app does not get its
+/// own `usr\bin` (ls, git, grep…), so its folder goes first, as a login shell would put it.
+fn child_path(shell: &Shell) -> Option<std::ffi::OsString> {
+    if !cfg!(windows) || shell.is_cmd {
+        return None;
+    }
+    let dir = shell.path.parent()?.to_path_buf();
+    let rest = std::env::var_os("PATH").unwrap_or_default();
+    std::env::join_paths(std::iter::once(dir).chain(std::env::split_paths(&rest))).ok()
+}
+
 /// Command names the shell can run: executables on `PATH` plus the usual builtins and keywords.
 /// The UI uses it to underline unknown commands as you type, like zsh-syntax-highlighting.
-pub fn commands() -> Vec<String> {
+pub fn commands(shell: &Shell) -> Vec<String> {
     let mut v: Vec<String> = [
         "alias", "bg", "bindkey", "break", "builtin", "case", "cd", "command", "continue", "declare", "dirs", "disown", "do", "done", "echo", "elif", "else", "esac",
         "eval", "exec", "exit", "export", "false", "fc", "fg", "fi", "for", "function", "functions", "getopts", "hash", "history", "if", "jobs", "kill", "let",
@@ -125,7 +136,8 @@ pub fn commands() -> Vec<String> {
     .map(|s| s.to_string())
     .collect();
     let exts = [".exe", ".bat", ".cmd", ".com"];
-    for dir in std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()) {
+    let path = child_path(shell).or_else(|| std::env::var_os("PATH")).unwrap_or_default();
+    for dir in std::env::split_paths(&path) {
         let Ok(rd) = std::fs::read_dir(&dir) else { continue };
         for e in rd.flatten() {
             let name = e.file_name().to_string_lossy().into_owned();
@@ -212,6 +224,9 @@ pub fn run(shell: &Shell, home: &Path, cwd: &Path, line: &str, run_id: Option<u6
         cmd.arg("/C").arg(line);
     } else {
         cmd.arg("-c").arg(line);
+    }
+    if let Some(path) = child_path(shell) {
+        cmd.env("PATH", path);
     }
     cmd.current_dir(cwd)
         .env("TERM", "xterm-256color")
