@@ -144,6 +144,7 @@ impl App {
         let cwd = self.sess(p).cwd.clone();
         // Desktop app: the new pane's shell starts where the focused one is.
         self.next_term_cwd = self.sess(p).rcwd.clone();
+        self.next_term_profile = Some(self.sess(p).profile.clone());
         let n = self.make_session(Some(cwd.clone()));
         if self.real.is_some() {
             let (rcwd, branch) = (self.sess(p).rcwd.clone(), self.sess(p).branch.clone());
@@ -334,6 +335,17 @@ impl App {
         self.focus_kb();
     }
     pub fn open_profile(&mut self, k: &str) {
+        if self.real.is_some() {
+            // Desktop app: a tab running the profile's own command in its folder.
+            self.next_term_profile = Some(k.to_string());
+            self.new_session(None);
+            self.cur = self.tabs.len() - 1;
+            self.close_menu();
+            self.render_all();
+            self.focus_kb();
+            return;
+        }
+        // Web demo (no shell behind it): every profile is the simulated zsh.
         let s = self.new_session(Some(crate::fsys::path(&["~"])));
         self.sess_mut(s).motd = if k == "zsh" {
             App::motd()

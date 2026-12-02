@@ -448,6 +448,28 @@ async function func(browser) {
     E.host.kill();
     await E.ctx.close();
   }
+  // Profiles run their own command in their own folder: Command Prompt is the real cmd.exe on
+  // Windows; elsewhere, where there is no cmd.exe, the tab says so and runs zsh.
+  {
+    const tabs0 = await p.evaluate(() => document.querySelectorAll('#tabs .tab').length);
+    await p.keyboard.press('Control+Shift+Digit3');
+    let txt = '';
+    if (WIN) {
+      for (const t0 = Date.now(); Date.now() - t0 < 15000 && !/>\s*$/m.test(txt); await sleep(300)) txt = await p.evaluate(() => document.getElementById('out').innerText);
+      await p.keyboard.type('ver'); await p.keyboard.press('Enter');
+      for (const t0 = Date.now(); Date.now() - t0 < 15000 && !/Microsoft Windows/.test(txt); await sleep(300)) txt = await p.evaluate(() => document.getElementById('out').innerText);
+      const title = await p.evaluate(() => document.querySelector('#tabs .tab.on').innerText.trim());
+      await ok('Command Prompt profile runs cmd.exe (ver)', /Microsoft Windows/.test(txt) && title === 'Command Prompt', `${title}: ${txt.slice(-200)}`);
+      await p.keyboard.type('exit'); await p.keyboard.press('Enter');
+    } else {
+      for (const t0 = Date.now(); Date.now() - t0 < 15000 && !/not found, running/.test(txt); await sleep(300)) txt = await p.evaluate(() => document.getElementById('out').innerText);
+      await ok('Command Prompt profile without cmd.exe says so', /cmd\.exe: not found, running .*zsh/.test(txt), txt.slice(0, 300));
+      await waitPrompt(p);
+      await p.keyboard.type('exit'); await p.keyboard.press('Enter');
+    }
+    for (const t0 = Date.now(); Date.now() - t0 < 10000; await sleep(200)) if ((await p.evaluate(() => document.querySelectorAll('#tabs .tab').length)) === tabs0) break;
+    await sleep(500);
+  }
   // termindows' own commands still work.
   await run('clear');
   await ok('clear empties the pane', await p.evaluate(() => document.querySelectorAll('#out .blk').length === 0));

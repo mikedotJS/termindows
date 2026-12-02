@@ -65,6 +65,10 @@ pub struct Session {
     pub branch: Option<String>,
     /// Desktop app: the pane's pseudo-terminal.
     pub term: Option<Box<crate::host::TermState>>,
+    /// The profile the pane runs (`zsh`, `ps`, `cmd`: settings' profiles), and the program the
+    /// desktop app actually started for it.
+    pub profile: String,
+    pub shell_name: Option<String>,
 }
 
 /// A pane tree; leaves hold session ids. Split ids are assigned lazily on first layout, like the mock-up.
@@ -193,6 +197,8 @@ pub struct App {
     pub exec_id: u64,
     /// Desktop app: the folder the next pane opens in (a split opens where its neighbour is).
     pub next_term_cwd: Option<String>,
+    /// Profile for the next session made (else the default profile).
+    pub next_term_profile: Option<String>,
 }
 
 thread_local! {
@@ -254,6 +260,7 @@ impl App {
             real: None,
             exec_id: 0,
             next_term_cwd: None,
+            next_term_profile: None,
         }
     }
 
@@ -282,6 +289,8 @@ impl App {
             rcwd: None,
             branch: None,
             term: None,
+            profile: self.next_term_profile.take().unwrap_or_else(|| self.default_profile()),
+            shell_name: None,
         };
         self.sessions.insert(id, s);
         if self.real.is_some() {
@@ -292,6 +301,11 @@ impl App {
             self.open_term(id, cwd);
         }
         id
+    }
+    /// Settings' default profile (zsh when it names none of them).
+    pub fn default_profile(&self) -> String {
+        let p = self.cfg.s("defaultProfile");
+        if crate::settings::PROFS.contains(&p.as_str()) { p } else { "zsh".into() }
     }
     pub fn new_session(&mut self, cwd: Option<Vec<String>>) -> u32 {
         let id = self.make_session(cwd);

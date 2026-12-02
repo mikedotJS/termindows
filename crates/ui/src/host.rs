@@ -384,7 +384,10 @@ impl App {
         if self.real.is_none() || self.term(sid).is_some() || self.sess(sid).cc.is_some() {
             return;
         }
-        let raw = !self.real.as_ref().unwrap().integrated;
+        // zsh's profile runs the detected shell (integrated when it is zsh or bash); the others
+        // (PowerShell, cmd) show their own screen. The host's `opened` settles it.
+        let prof = self.sess(sid).profile.clone();
+        let raw = prof != "zsh" || !self.real.as_ref().unwrap().integrated;
         let (rows, cols) = self.pane_size(sid).unwrap_or((24, 80));
         self.sess_mut(sid).term = Some(Box::new(TermState {
             vt: Terminal::new(rows, cols, SCROLLBACK),
@@ -403,7 +406,8 @@ impl App {
             zle_ready: false,
             slow_start: false,
         }));
-        send(json!({ "t": "open", "sid": sid, "rows": rows, "cols": cols, "cwd": cwd }));
+        let (cmd, dir) = (self.cfg.s(&format!("{prof}Cmd")), self.cfg.s(&format!("{prof}Dir")));
+        send(json!({ "t": "open", "sid": sid, "rows": rows, "cols": cols, "cwd": cwd, "cmd": cmd, "dir": dir }));
         dom::set_timeout(2500.0, move || {
             with(|a| {
                 if let Some(t) = a.term_mut(sid) {
@@ -574,6 +578,22 @@ impl App {
                     s.hist = lines;
                     s.hist.extend(typed);
                 }
+            }
+            Some("opened") => {
+                let integrated = m["integrated"].as_bool().unwrap_or(false);
+                let Some(s) = self.sessions.get_mut(&sid) else { return };
+                s.shell_name = m["name"].as_str().map(str::to_string);
+                // Where it started (an integrated shell then reports each folder it moves to).
+                if s.rcwd.is_none() {
+                    s.rcwd = m["cwd"].as_str().map(str::to_string);
+                }
+                if let Some(n) = m["note"].as_str() {
+                    s.motd += &format!(r#"<div class="motd">{}</div>"#, crate::util::esc(n));
+                }
+                if let Some(t) = s.term.as_deref_mut() {
+                    t.raw = !integrated;
+                }
+                self.refresh_session(sid);
             }
             Some("pty") => self.pty_output(sid, m["data"].as_str().unwrap_or("")),
             Some("update") => {

@@ -412,3 +412,119 @@ pub fn version(shell: &Shell) -> String {
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| shell.name.clone())
 }
+
+/// `%NAME%` (Windows) and `$NAME` / `${NAME}` (POSIX) expanded from the environment, and a
+/// leading `~` as the home folder: what a profile's command line and starting folder may hold.
+pub fn expand(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(i) = rest.find(['%', '$']) {
+        out.push_str(&rest[..i]);
+        let tail = &rest[i..];
+        let (name, used) = if let Some(t) = tail.strip_prefix('%') {
+            match t.find('%') {
+                Some(j) if j > 0 => (&t[..j], j + 2),
+                _ => ("", 0),
+            }
+        } else if let Some(t) = tail.strip_prefix("${") {
+            match t.find('}') {
+                Some(j) => (&t[..j], j + 3),
+                None => ("", 0),
+            }
+        } else {
+            let t = &tail[1..];
+            let j = t.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(t.len());
+            (&t[..j], j + 1)
+        };
+        match (used, std::env::var(name)) {
+            (n, Ok(v)) if n > 0 && !name.is_empty() => {
+                out.push_str(&v);
+                rest = &tail[n..];
+            }
+            _ => {
+                out.push_str(&tail[..1]);
+                rest = &tail[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    if out == "~" || out.starts_with("~/") || out.starts_with("~\\") {
+        out = format!("{}{}", home().display(), &out[1..]);
+    }
+    out
+}
+
+/// Splits a command line into words; double quotes group a word (Windows style).
+pub fn split_command(s: &str) -> Vec<String> {
+    let (mut words, mut cur, mut quoted, mut any) = (vec![], String::new(), false, false);
+    for c in s.chars() {
+        match c {
+            '"' => {
+                quoted = !quoted;
+                any = true;
+            }
+            c if c.is_whitespace() && !quoted => {
+                if any {
+                    words.push(std::mem::take(&mut cur));
+                    any = false;
+                }
+            }
+            c => {
+                cur.push(c);
+                any = true;
+            }
+        }
+    }
+    if any {
+        words.push(cur);
+    }
+    words
+}
+
+/// The program a command names: a path, or a name looked up in PATH (with `.exe` on Windows).
+pub fn which(name: &str) -> Option<PathBuf> {
+    let p = Path::new(name);
+    let exts: &[&str] = if cfg!(windows) { &["", ".exe", ".cmd", ".bat"] } else { &[""] };
+    let found = |base: &Path| exts.iter().map(|e| PathBuf::from(format!("{}{e}", base.display()))).find(|c| c.is_file());
+    if p.components().count() > 1 || p.is_absolute() {
+        return found(p);
+    }
+    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).find_map(|d| found(&d.join(name)))
+}
+
+/// A profile's command line as a shell to start: the program and the arguments after it. zsh and
+/// bash get termindows' integration (their own arguments are replaced by the login ones it needs).
+/// `pwsh` falls back to Windows PowerShell when PowerShell 7 is not installed.
+pub fn from_command(cmdline: &str) -> Option<(Shell, Vec<String>)> {
+    let words = split_command(&expand(cmdline));
+    let (first, args) = words.split_first()?;
+    let path = which(first).or_else(|| {
+        let stem = Path::new(first).file_stem()?.to_string_lossy().to_lowercase();
+        (cfg!(windows) && stem == "pwsh").then(|| which("powershell.exe")).flatten()
+    })?;
+    let stem = path.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let kind = match stem.as_str() {
+        "zsh" => Kind::Zsh,
+        "bash" => Kind::Bash,
+        _ => Kind::Other,
+    };
+    Some((Shell { kind, name: stem, path }, args.to_vec()))
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+    #[test]
+    fn command_lines() {
+        assert_eq!(split_command(r#""C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo"#), vec![r"C:\Program Files\PowerShell\7\pwsh.exe", "-NoLogo"]);
+        assert_eq!(split_command("  zsh   -l "), vec!["zsh", "-l"]);
+        std::env::set_var("TW_TEST_DIR", "/x/y");
+        assert_eq!(expand("%TW_TEST_DIR%/a"), "/x/y/a");
+        assert_eq!(expand("$TW_TEST_DIR/a ${TW_TEST_DIR}"), "/x/y/a /x/y");
+        assert_eq!(expand("100% sure"), "100% sure");
+        assert!(expand("~/p").starts_with(&home().display().to_string()));
+        let (sh, args) = from_command("sh -c true").unwrap();
+        assert_eq!((sh.kind, args), (Kind::Other, vec!["-c".to_string(), "true".to_string()]));
+        assert!(from_command("no-such-program-xyz").is_none());
+    }
+}

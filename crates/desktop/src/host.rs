@@ -45,8 +45,32 @@ pub fn on_message(body: &str, out: &Sender) {
         Some("open") => {
             let rows = msg["rows"].as_u64().unwrap_or(24) as u16;
             let cols = msg["cols"].as_u64().unwrap_or(80) as u16;
-            let cwd = msg["cwd"].as_str().map(std::path::PathBuf::from).filter(|p| p.is_dir()).unwrap_or_else(shell::home);
-            let (args, env) = shell::launch(sh);
+            // The pane's folder (a split keeps its pane's), else the profile's, else home.
+            let cwd = msg["cwd"]
+                .as_str()
+                .map(std::path::PathBuf::from)
+                .filter(|p| p.is_dir())
+                .or_else(|| msg["dir"].as_str().map(|d| std::path::PathBuf::from(shell::expand(d))).filter(|p| p.is_dir()))
+                .unwrap_or_else(shell::home);
+            // The profile's command line; when its program is not there, the detected shell.
+            let want = msg["cmd"].as_str().unwrap_or("").trim().to_string();
+            let (shell, extra, note) = match (!want.is_empty()).then(|| shell::from_command(&want)).flatten() {
+                Some((s, a)) => (s, a, None),
+                None if want.is_empty() => (sh.clone(), vec![], None),
+                None => {
+                    // Not there, but the same shell (the Windows default `C:\msys64\...\zsh.exe`
+                    // on another system): nothing worth saying.
+                    let stem = shell::split_command(&shell::expand(&want)).first().map(|w| w.rsplit(['/', '\\']).next().unwrap_or("").to_lowercase().trim_end_matches(".exe").to_string());
+                    let note = (stem.as_deref() != Some(sh.name.as_str())).then(|| format!("{want}: not found, running {} instead", sh.path.display()));
+                    (sh.clone(), vec![], note)
+                }
+            };
+            let (mut args, env) = shell::launch(&shell);
+            if shell.kind == shell::Kind::Other {
+                args.extend(extra.into_iter().map(std::ffi::OsString::from));
+            }
+            send(proxy, json!({ "t": "opened", "sid": sid, "integrated": shell.kind != shell::Kind::Other, "name": shell.name, "note": note, "cwd": cwd.display().to_string() }));
+            let sh = &shell;
             let spawn = pty::Spawn { program: &sh.path, args: &args, cwd: &cwd, env: &env, rows, cols };
             let (p1, p2) = (out.clone(), out.clone());
             let res = pty::Pty::spawn(

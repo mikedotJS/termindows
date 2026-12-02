@@ -179,6 +179,9 @@ Section "Claude Code" SecClaude
   StrCpy $1 "$TEMP\claude-install.ps1"
   Call Download
   ${If} $0 == 0
+    ; A PSModulePath inherited from PowerShell 7 (setup started from pwsh) points Windows
+    ; PowerShell at modules it cannot load (Get-FileHash then "is not recognized"): let it use its own.
+    System::Call 'Kernel32::SetEnvironmentVariable(t "PSModulePath", p 0)'
     nsExec::ExecToLog `"$SYSDIR\cmd.exe" /C ""$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$1" > "$TEMP\termindows-claude-install.log" 2>&1"`
     Pop $0
     Delete "$1"

@@ -150,6 +150,8 @@ impl App {
                         None if self.busy(s.id) && s.blocks.last().map(|b| b.cmd.split_whitespace().next() == Some("claude")).unwrap_or(false) => {
                             (CCICO.to_string(), "Claude Code".to_string(), if !on { r#"<span class="run" title="Activity"></span>"# } else { "" })
                         }
+                        // A shell without integration (PowerShell, cmd): its folder is unknown, its name is not.
+                        None if s.term.as_ref().map(|t| t.raw).unwrap_or(false) => (crate::icons::profico(&s.profile, 16), esc(&self.cfg.s(&format!("{}Name", s.profile))), ""),
                         None => (TABICO.to_string(), esc(&fsys::show(&s.cwd)), if !on && !s.blocks.is_empty() { r#"<span class="run" title="Activity"></span>"# } else { "" }),
                     }
                 }
@@ -221,7 +223,7 @@ impl App {
             if s.cc.is_some() {
                 r#"<span><i class="dot" style="background:var(--claude)"></i>claude</span>"#.to_string()
             } else if let Some(r) = &self.real {
-                format!(r#"<span><i class="dot"></i>{}</span>"#, esc(&r.shell))
+                format!(r#"<span><i class="dot"></i>{}</span>"#, esc(s.shell_name.as_deref().unwrap_or(&r.shell)))
             } else {
                 r#"<span><i class="dot"></i>zsh 5.9</span>"#.to_string()
             },
