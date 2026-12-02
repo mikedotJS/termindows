@@ -5,7 +5,7 @@
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::mpsc::{channel, Sender};
 
 pub struct Spawn<'a> {
     pub program: &'a Path,
@@ -17,7 +17,9 @@ pub struct Spawn<'a> {
 }
 
 pub struct Pty {
-    writer: Arc<Mutex<Box<dyn Write + Send>>>,
+    /// Keyboard input, written by a thread of its own: a write blocks while the program (or
+    /// ConPTY) is not reading, and that must never hold up the caller (the window's thread).
+    input: Sender<Vec<u8>>,
     sys: sys::Handle,
 }
 
@@ -32,12 +34,20 @@ impl Pty {
             let _ = reader_thread.join();
             on_exit(code);
         });
-        Ok(Pty { writer: Arc::new(Mutex::new(writer)), sys })
+        let (input, rx) = channel::<Vec<u8>>();
+        let mut writer = writer;
+        std::thread::spawn(move || {
+            for data in rx {
+                if writer.write_all(&data).and_then(|_| writer.flush()).is_err() {
+                    break;
+                }
+            }
+        });
+        Ok(Pty { input, sys })
     }
+    /// Queues keyboard input for the program; returns at once.
     pub fn write(&self, data: &[u8]) {
-        let mut w = self.writer.lock().unwrap();
-        let _ = w.write_all(data);
-        let _ = w.flush();
+        let _ = self.input.send(data.to_vec());
     }
     pub fn resize(&self, rows: u16, cols: u16) {
         sys::resize(&self.sys, rows.max(1), cols.max(2));

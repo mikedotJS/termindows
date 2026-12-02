@@ -16,8 +16,47 @@ static SHELL: std::sync::LazyLock<shell::Shell> = std::sync::LazyLock::new(shell
 /// JSON messages from the page:
 /// `init`, `open {sid,rows,cols,cwd}`, `write {sid,data}`, `resize {sid,rows,cols}`, `close {sid}`,
 /// `place {sid,pwd}` (branch and OS path of the shell's folder), `hist {sid,path}`, `complete {..}`.
+/// What the host is doing now (message kind, since when): for the freeze report.
+static BUSY: std::sync::Mutex<Option<(String, std::time::Instant)>> = std::sync::Mutex::new(None);
+/// The last bytes each terminal sent, for the freeze report.
+static RECENT: std::sync::Mutex<Option<std::collections::HashMap<u64, std::collections::VecDeque<u8>>>> = std::sync::Mutex::new(None);
+const RECENT_MAX: usize = 32 * 1024;
+
+fn remember_output(sid: u64, data: &str) {
+    let mut r = RECENT.lock().unwrap();
+    let q = r.get_or_insert_with(std::collections::HashMap::new).entry(sid).or_default();
+    q.extend(data.as_bytes());
+    while q.len() > RECENT_MAX {
+        q.pop_front();
+    }
+}
+
+#[allow(dead_code)] // the window's watchdog uses it; termindows-host has no watchdog
+/// A report for a freeze: what the host was doing, and each terminal's last output.
+pub fn diagnostics() -> String {
+    let mut s = String::new();
+    match &*BUSY.lock().unwrap() {
+        Some((what, since)) => s += &format!("host busy with '{what}' for {:.1} s\n", since.elapsed().as_secs_f64()),
+        None => s += "host idle\n",
+    }
+    s += &format!("terminals: {:?}\n", PTYS.lock().map(|p| p.keys().copied().collect::<Vec<_>>()).unwrap_or_default());
+    if let Some(r) = &*RECENT.lock().unwrap() {
+        for (sid, q) in r {
+            let bytes: Vec<u8> = q.iter().copied().collect();
+            s += &format!("\n--- terminal {sid}, last {} bytes ---\n{:?}\n", bytes.len(), String::from_utf8_lossy(&bytes));
+        }
+    }
+    s
+}
+
 pub fn on_message(body: &str, out: &Sender) {
     let Ok(msg) = serde_json::from_str::<Value>(body) else { return };
+    *BUSY.lock().unwrap() = Some((msg["t"].as_str().unwrap_or("?").to_string(), std::time::Instant::now()));
+    handle(&msg, out);
+    *BUSY.lock().unwrap() = None;
+}
+
+fn handle(msg: &Value, out: &Sender) {
     let send = |o: &Sender, v: Value| o(v.to_string());
     let proxy = out;
     let sh = &*SHELL;
@@ -132,6 +171,7 @@ pub fn on_message(body: &str, out: &Sender) {
                             let _ = writeln!(f, "[{sid}] {:?}", data);
                         }
                     }
+                    remember_output(sid, &data);
                     p1(json!({ "t": "pty", "sid": sid, "data": data }).to_string());
                 },
                 move |code| {

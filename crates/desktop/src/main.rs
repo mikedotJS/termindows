@@ -56,6 +56,62 @@ enum Cmd {
     Fit(f64, f64, bool),
     /// A message for the page: `window.__termindowsHost(<json>)`.
     ToPage(String),
+    /// Watchdog: the window's thread answers, and asks the page to answer.
+    Ping,
+}
+
+/// Watchdog: when the window's thread or the page stops answering for 3 s, a report goes to
+/// `%LOCALAPPDATA%\Termindows\logs` (or the XDG state folder): what the host was doing and the
+/// last output of each terminal. One report per freeze.
+mod watchdog {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+    pub static WINDOW: AtomicU64 = AtomicU64::new(0);
+    pub static PAGE: AtomicU64 = AtomicU64::new(0);
+    pub fn now() -> u64 {
+        SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+    }
+    pub fn dir() -> std::path::PathBuf {
+        let base = if cfg!(windows) {
+            std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir).join("Termindows")
+        } else {
+            std::env::var_os("XDG_STATE_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| std::env::temp_dir()).join("termindows")
+        };
+        base.join("logs")
+    }
+    pub fn start(ping: impl Fn() + Send + 'static) {
+        let t = now();
+        WINDOW.store(t, Ordering::Relaxed);
+        PAGE.store(t, Ordering::Relaxed);
+        std::thread::spawn(move || {
+            let mut reported = false;
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                ping();
+                let n = now();
+                let (w, p) = (n.saturating_sub(WINDOW.load(Ordering::Relaxed)), n.saturating_sub(PAGE.load(Ordering::Relaxed)));
+                if w > 3000 || p > 3000 {
+                    if !reported {
+                        reported = true;
+                        let d = dir();
+                        let _ = std::fs::create_dir_all(&d);
+                        let f = d.join(format!("freeze-{}.log", n / 1000));
+                        let text = format!(
+                            "Termindows {} froze: window thread silent {} ms, page silent {} ms\n{}",
+                            env!("CARGO_PKG_VERSION"),
+                            w,
+                            p,
+                            crate::host::diagnostics()
+                        );
+                        let _ = std::fs::write(&f, text);
+                        eprintln!("termindows: freeze report written to {}", f.display());
+                    }
+                } else {
+                    reported = false;
+                }
+            }
+        });
+    }
 }
 
 /// The app icon (assets/icons, A · Prompt). On Windows it is the exe's icon resource, loaded at
@@ -90,6 +146,22 @@ fn main() -> wry::Result<()> {
     {
         let out = out.clone();
         update::start(move |s| out(s));
+    }
+    // The host's messages are handled in order on a thread of their own.
+    let (host_tx, host_rx) = std::sync::mpsc::channel::<String>();
+    {
+        let out = out.clone();
+        std::thread::spawn(move || {
+            for body in host_rx {
+                host::on_message(&body, &out);
+            }
+        });
+    }
+    {
+        let ping = std::sync::Mutex::new(proxy.clone());
+        watchdog::start(move || {
+            let _ = ping.lock().unwrap().send_event(Cmd::Ping);
+        });
     }
     // Settings that act before the page exists: launch mode, software rendering.
     let settings = config::read().ok().flatten().unwrap_or_default();
@@ -156,8 +228,14 @@ fn main() -> wry::Result<()> {
                     let v: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
                     Cmd::Fit(v["dw"].as_f64().unwrap_or(0.0), v["dh"].as_f64().unwrap_or(0.0), v["center"].as_bool().unwrap_or(false))
                 }
+                "pong" => {
+                    watchdog::PAGE.store(watchdog::now(), std::sync::atomic::Ordering::Relaxed);
+                    return;
+                }
                 _ => {
-                    host::on_message(body, &out);
+                    // Never on the window's thread: the host's work (writing to a terminal,
+                    // resizing ConPTY, running git...) can wait, the window must not.
+                    let _ = host_tx.send(body.to_string());
                     return;
                 }
             };
@@ -210,6 +288,10 @@ fn main() -> wry::Result<()> {
                         }
                     }
                 }
+            }
+            Event::UserEvent(Cmd::Ping) => {
+                watchdog::WINDOW.store(watchdog::now(), std::sync::atomic::Ordering::Relaxed);
+                let _ = _webview.evaluate_script("window.ipc&&window.ipc.postMessage('pong')");
             }
             Event::UserEvent(Cmd::ToPage(json)) => {
                 let _ = _webview.evaluate_script(&format!("window.__termindowsHost&&window.__termindowsHost({json})"));
