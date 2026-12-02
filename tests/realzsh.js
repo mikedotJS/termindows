@@ -240,7 +240,8 @@ async function func(browser) {
   await ok('less: q returns to the prompt', true);
   for (const [cmd, line, quit, check] of [
     ['top', 'top', 'q', /load average|Tasks|PID|Mem/],
-    ['nano', 'nano nanofile.txt', null, /GNU nano|nano/],
+    // nano's own screen (its help line), not the echoed command, which also says "nano".
+    ['nano', 'nano nanofile.txt', null, /GNU nano|\^X Exit|\^G Help/],
     ['man', 'man ls', 'q', /LS\(1\)|NAME/],
   ]) {
     if (!(await have(cmd))) { console.log(`- ${cmd}: not installed here, skipped`); continue; }
