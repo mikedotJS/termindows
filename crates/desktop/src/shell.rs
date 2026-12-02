@@ -271,10 +271,15 @@ __tw_precmd() {
   if [[ $names != $__tw_names ]]; then __tw_names=$names; __tw_mark "N;$names"; fi
   __tw_mark "D;$c;$ms;$HOME;$PWD"
 }
+# termindows draws the prompt; zsh's own is empty, so its line editor's cursor marks where a
+# command's output ends (whatever order the terminal delivers bytes in).
+__tw_noprompt() { PS1= RPS1= RPROMPT= }
+__tw_noprompt
 # Lines arrive as a bracketed paste: no paste highlighting.
 zle_highlight=(${zle_highlight:#paste:*} paste:none)
 precmd_functions=(__tw_precmd ${precmd_functions:#__tw_precmd})
 preexec_functions=(${preexec_functions:#__tw_preexec} __tw_preexec)
+precmd_functions+=(__tw_noprompt)
 "#;
 
 const ZLOGIN: &str = r#"ZDOTDIR=$TERMINDOWS_USER_ZDOTDIR
@@ -298,7 +303,7 @@ __tw_precmd() {
   if [ "$names" != "$__tw_names" ]; then __tw_names=$names; __tw_mark "N;$names"; fi
   __tw_mark "D;$c;$ms;$HOME;$PWD"
 }
-PROMPT_COMMAND="__tw_precmd${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+PROMPT_COMMAND="__tw_precmd${PROMPT_COMMAND:+;$PROMPT_COMMAND};PS1="
 trap '[ -z "$__tw_t0" ] && [ "$BASH_COMMAND" != "__tw_precmd" ] && { __tw_t0=${EPOCHREALTIME:-1}; __tw_mark C; }' DEBUG
 "#;
 

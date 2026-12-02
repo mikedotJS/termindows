@@ -39,6 +39,7 @@ jobs:
           sleep 2
           node tests/pixel.js http://127.0.0.1:8765 tests/out
           node tests/terminal.js http://127.0.0.1:8765 tests/out-terminal
+          CONPTY=1 node tests/terminal.js http://127.0.0.1:8765 tests/out-terminal-conpty
 
       - name: Install zsh and vim in MSYS2, with a .zshrc
         shell: pwsh
@@ -61,4 +62,5 @@ jobs:
             shots/
             tests/out/
             tests/out-terminal/
+            tests/out-terminal-conpty/
           if-no-files-found: ignore

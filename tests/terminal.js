@@ -68,12 +68,13 @@ const HIST0 = (() => {
 })();
 
 /** Fake desktop host + fake zsh, installed before the app starts (page B only). */
-const FAKE_HOST = ([cmds, hist]) => {
+const FAKE_HOST = ([cmds, hist, conpty]) => {
   const HOME = '/c/Users/user';
   const mark = (s) => `\x1b]6973;${s}\x07`;
   const reply = (o) => Promise.resolve().then(() => window.__termindowsHost && window.__termindowsHost(o));
   const sh = {};
-  const prompt = (sid) => `user@desktop ${sh[sid].cwd === HOME ? '~' : sh[sid].cwd} % \x1b[?2004h`;
+  // termindows' integration empties zsh's own prompt; zle only switches bracketed paste on.
+  const prompt = () => '\x1b[?2004h';
   window.__next = { out: '', code: 0, ms: 3 };
   window.ipc = {
     postMessage(m) {
@@ -102,7 +103,11 @@ const FAKE_HOST = ([cmds, hist]) => {
             ({ out, code, ms } = window.__next);
           }
           // zle echoes the line, leaves bracketed paste, then the command runs between the marks.
-          const data = line + '\r\n\x1b[?2004l\r' + mark('C') + out + mark(`D;${code};${ms};${HOME};${sh[sid].cwd}`) + prompt(sid);
+          // CONPTY=1 plays the order ConPTY delivers in: the marks overtake the text before them.
+          const end = mark(`D;${code};${ms};${HOME};${sh[sid].cwd}`);
+          const data = conpty
+            ? line + '\x1b[?2004l' + mark('C') + end + '\r\n' + out + prompt(sid)
+            : line + '\r\n\x1b[?2004l\r' + mark('C') + out + end + prompt(sid);
           // Delivered in small chunks, as a pseudo-terminal does.
           for (let i = 0; i < data.length; i += 7) reply({ t: 'pty', sid, data: data.slice(i, i + 7) });
           break;
@@ -139,7 +144,7 @@ async function open(browser, fake, viewport) {
   await page.clock.install({ time: T0 });
   await page.clock.pauseAt(T0);
   await page.addInitScript(() => { localStorage.setItem('termindows-setup', 'done'); });
-  if (fake) await page.addInitScript(FAKE_HOST, [CMDS, HIST0]);
+  if (fake) await page.addInitScript(FAKE_HOST, [CMDS, HIST0, !!process.env.CONPTY]);
   await page.goto(BASE + '/dist/index.html');
   await page.waitForFunction(() => document.querySelector('#tabs .tab'), null, { timeout: 20000 });
   await page.evaluate(() => document.fonts.ready);
@@ -260,6 +265,6 @@ const STEPS = [
     }
   }
   await browser.close();
-  console.log(`\n${n - fails}/${n} steps identical (real terminal vs mock-up)`);
+  console.log(`\n${n - fails}/${n} steps identical (real terminal vs mock-up${process.env.CONPTY ? ', ConPTY byte order' : ''})`);
   process.exit(fails ? 1 : 0);
 })();

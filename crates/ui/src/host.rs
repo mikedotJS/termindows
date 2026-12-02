@@ -43,8 +43,6 @@ pub enum Phase {
 pub struct Done {
     run: u64,
     from: usize,
-    row: usize,
-    col: usize,
 }
 
 pub struct TermState {
@@ -64,6 +62,8 @@ pub struct TermState {
     pub native_cwd: Option<String>,
     paint_due: bool,
     done: Option<Done>,
+    /// zsh's line editor is waiting for input (it switched bracketed paste on, or time passed).
+    zle_ready: bool,
 }
 
 impl TermState {
@@ -78,7 +78,15 @@ impl TermState {
     /// The finished command's output: from its start to where the cursor was when the shell
     /// reported the end (the prompt is drawn from there).
     fn done_html(&self, d: &Done) -> String {
-        lines_html(self.vt.primary(), d.from, d.row + 1, None, Some(d.col))
+        // The shell's own prompt is empty, so the line editor's cursor marks where the output ends:
+        // the lines above it, and the start of its own line when output ended without a newline.
+        let sc = self.vt.primary();
+        let (row, col) = (sc.cursor_abs(), sc.cursor().1);
+        if col == 0 {
+            lines_html(sc, d.from, row, None, None)
+        } else {
+            lines_html(sc, d.from, row + 1, None, Some(col))
+        }
     }
 }
 
@@ -349,6 +357,7 @@ impl App {
             native_cwd: cwd.clone(),
             paint_due: false,
             done: None,
+            zle_ready: false,
         }));
         send(json!({ "t": "open", "sid": sid, "rows": rows, "cols": cols, "cwd": cwd }));
     }
@@ -363,7 +372,9 @@ impl App {
     /// Rows and columns that fit the pane, measured like the status bar does.
     fn pane_size(&mut self, sid: u32) -> Option<(usize, usize)> {
         let el = if self.cur_sid() == Some(sid) { Some(dom::id("term")) } else { dom::q_in(&dom::id("panes"), &format!(r#"[data-pane="{sid}"]"#)) }?;
-        let (w, h) = (el.client_width() as f64, el.client_height() as f64);
+        // The width leaves room for the scrollbar whether or not it shows: a terminal whose width
+        // flips as output starts to scroll would be reflowed (and repainted) by the shell each time.
+        let (w, h) = (el.offset_width() as f64 - 12.0, el.client_height() as f64);
         if w <= 0.0 || h <= 0.0 {
             return None;
         }
@@ -399,7 +410,7 @@ impl App {
         if t.is_empty() || UI_BUILTINS.contains(&first) {
             return false;
         }
-        let ready = self.term(id).map(|t| t.phase == Phase::Prompt && t.queue.is_empty()).unwrap_or(false);
+        let ready = self.term(id).map(|t| t.phase == Phase::Prompt && t.zle_ready && t.queue.is_empty()).unwrap_or(false);
         if !ready {
             self.term_mut(id).unwrap().queue.push_back(line.to_string());
             return true;
@@ -409,6 +420,16 @@ impl App {
     }
 
     fn start_command(&mut self, id: u32, line: &str, snap_cwd: Vec<String>, snap_branch: Option<String>) {
+        self.push_block(id, line, snap_cwd, snap_branch);
+        let t = self.term_mut(id).unwrap();
+        // As a paste, so zle takes the line as text (no completion on tabs, no keymaps).
+        let data = if t.vt.bracketed_paste { format!("\x1b[200~{line}\x1b[201~\r") } else { format!("{line}\r") };
+        send(json!({ "t": "write", "sid": id, "data": data }));
+        self.refresh_session(id);
+    }
+
+    /// A block for a command about to run, under the prompt as it is now.
+    fn push_block(&mut self, id: u32, line: &str, snap_cwd: Vec<String>, snap_branch: Option<String>) {
         self.exec_id += 1;
         let run_id = self.exec_id;
         let now = dom::now();
@@ -426,6 +447,7 @@ impl App {
         let t = self.term_mut(id).unwrap();
         t.phase = Phase::Sent;
         t.run = Some(run_id);
+        t.zle_ready = false;
         // The previous block is final now; what scrolled away is in the blocks already.
         t.done = None;
         let keep = t.vt.primary().cursor_abs();
@@ -433,10 +455,6 @@ impl App {
         // Until the shell says where the output starts, assume the line after the prompt
         // (a parse error or a continuation prompt shows there).
         t.start = t.vt.primary().cursor_abs() + 1;
-        // As a paste, so zle takes the line as text (no completion on tabs, no keymaps).
-        let data = if t.vt.bracketed_paste { format!("\x1b[200~{line}\x1b[201~\r") } else { format!("{line}\r") };
-        send(json!({ "t": "write", "sid": id, "data": data }));
-        self.refresh_session(id);
     }
 
     /// Keyboard input for a running program.
@@ -525,8 +543,24 @@ impl App {
                 Some(Event::Title(_)) | Some(Event::Bell) | None => {}
             }
         }
+        if let Some(t) = self.term_mut(sid) {
+            if t.phase == Phase::Prompt && t.vt.bracketed_paste {
+                t.zle_ready = true;
+            }
+        }
         self.repaint_done(sid);
+        self.flush_queue(sid);
         self.schedule_paint(sid);
+    }
+
+    /// Sends the next queued line once the line editor is ready for it.
+    fn flush_queue(&mut self, sid: u32) {
+        let ready = self.term(sid).map(|t| t.phase == Phase::Prompt && t.zle_ready && !t.queue.is_empty()).unwrap_or(false);
+        if ready {
+            let next = self.term_mut(sid).unwrap().queue.pop_front().unwrap();
+            let (cwd, b) = (self.sess(sid).cwd.clone(), self.sess(sid).branch.clone());
+            self.start_command(sid, &next, cwd, b);
+        }
     }
 
     /// Output that lands in a finished block after the fact (a terminal painting late).
@@ -549,9 +583,31 @@ impl App {
         match f.next() {
             Some("C") => {
                 let t = self.term_mut(sid).unwrap();
-                if t.phase == Phase::Sent {
+                if t.phase == Phase::Prompt {
+                    // A line the shell read by itself (typed ahead while the previous command
+                    // ran): zle just echoed it on the line the cursor is on.
+                    let p = t.vt.primary();
+                    let (row, col) = (p.cursor_abs(), p.cursor().1);
+                    let echo = if col > 0 { row } else { row.saturating_sub(1) };
+                    let cmd = p.line_abs(echo).map(|l| l.text()).unwrap_or_default();
+                    if let Some(d) = t.done.take() {
+                        let out = lines_html(p, d.from, echo, None, None);
+                        if let Some(b) = self.sess_mut(sid).blocks.iter_mut().find(|b| b.real_id == d.run) {
+                            b.out = out;
+                        }
+                    }
+                    let (cwd, b) = (self.sess(sid).cwd.clone(), self.sess(sid).branch.clone());
+                    self.push_block(sid, &cmd, cwd, b);
+                    let t = self.term_mut(sid).unwrap();
                     t.phase = Phase::Running;
-                    t.start = t.vt.primary().cursor_abs();
+                    t.start = echo + 1;
+                    t.vt.primary_mut().reset_marks();
+                    self.refresh_session(sid);
+                } else if t.phase == Phase::Sent {
+                    t.phase = Phase::Running;
+                    // After the echoed line: the editor's newline may come after the mark (ConPTY).
+                    let p = t.vt.primary();
+                    t.start = p.cursor_abs() + usize::from(p.cursor().1 > 0);
                     t.vt.primary_mut().reset_marks();
                 }
             }
@@ -574,10 +630,17 @@ impl App {
                 let t = self.term_mut(sid).unwrap();
                 t.phase = Phase::Prompt;
                 send(json!({ "t": "place", "sid": sid, "pwd": pwd }));
-                if let Some(next) = self.term_mut(sid).unwrap().queue.pop_front() {
-                    let (cwd, b) = (self.sess(sid).cwd.clone(), self.sess(sid).branch.clone());
-                    self.start_command(sid, &next, cwd, b);
-                }
+                // A shell without bracketed paste never says it is ready: go ahead after a moment.
+                dom::set_timeout(400.0, move || {
+                    with(|a| {
+                        if let Some(t) = a.term_mut(sid) {
+                            if t.phase == Phase::Prompt {
+                                t.zle_ready = true;
+                            }
+                        }
+                        a.flush_queue(sid);
+                    })
+                });
                 self.refresh_session(sid);
                 if self.cur_sid() == Some(sid) {
                     self.focus_kb();
@@ -610,8 +673,7 @@ impl App {
     fn finish_command(&mut self, sid: u32, code: i32, ms: Option<i32>) {
         let Some(t) = self.term_mut(sid) else { return };
         let Some(run) = t.run.take() else { return };
-        let (row, col) = (t.vt.primary().cursor_abs(), t.vt.primary().cursor().1);
-        let done = Done { run, from: t.out_start(), row, col };
+        let done = Done { run, from: t.out_start() };
         t.done = Some(done);
         let out = t.done_html(&done);
         let Some(bi) = self.sess(sid).blocks.iter().position(|b| b.run_id == Some(run)) else { return };
