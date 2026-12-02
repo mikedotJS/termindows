@@ -442,7 +442,7 @@ async function suite(browser) {
   const outside = SUMMARY.exec(fs.readFileSync(ref, 'utf8'));
   const B = await open(browser, { real: true, env: {}, clock: false });
   const p = B.page;
-  await p.keyboard.type(`make -C ${shPath(src)} check; echo suite-exit=$?`);
+  await p.keyboard.type(`${process.env.ZSH_SUITE_SUDO ? 'sudo ' : ''}make -C ${shPath(src)} check; echo suite-exit=$?`);
   await p.keyboard.press('Enter');
   await sleep(3000);
   const t0 = Date.now();
