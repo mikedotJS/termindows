@@ -50,23 +50,36 @@ const api = http.createServer((req, res) => {
     }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     const ev = (t, d) => res.write(`event: ${t}\ndata: ${JSON.stringify(d)}\n\n`);
+    // Like the real API: a while before the first token (Claude Code animates its spinner), then
+    // some thinking, then the text.
     ev('message_start', { type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', model: j.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 5, output_tokens: 1 } } });
-    ev('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
     const parts = REPLY.match(/[\s\S]{1,8}/g);
     let i = 0;
+    const think = () => {
+      ev('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } });
+      let k = 0;
+      const step = () => {
+        if (k++ < 30) { ev('content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'Thinking about it some more. ' } }); setTimeout(step, 100); return; }
+        ev('content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'c2lnbmF0dXJl' } });
+        ev('content_block_stop', { type: 'content_block_stop', index: 0 });
+        ev('content_block_start', { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } });
+        tick();
+      };
+      step();
+    };
     const tick = () => {
       if (i < parts.length) {
-        ev('content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: parts[i++] } });
+        ev('content_block_delta', { type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: parts[i++] } });
         setTimeout(tick, 50);
         return;
       }
-      ev('content_block_stop', { type: 'content_block_stop', index: 0 });
+      ev('content_block_stop', { type: 'content_block_stop', index: 1 });
       ev('message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 30 } });
       ev('message_stop', { type: 'message_stop' });
       res.end();
       log('reply streamed');
     };
-    tick();
+    setTimeout(think, +(process.env.CLAUDE_TEST_DELAY_MS || 6000));
   });
 });
 
@@ -97,7 +110,9 @@ const api = http.createServer((req, res) => {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   await ctx.addInitScript(() => { localStorage.setItem('termindows-setup', 'done'); });
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => console.log(`  pageerror: ${e.message}`));
+  const errors = [];
+  page.on('pageerror', (e) => { errors.push(e.message); console.log(`  pageerror: ${e.message}`); });
+  page.on('console', (m) => { const t = m.text(); if (/panicked|re-entrant|RuntimeError|unreachable/i.test(t)) { errors.push(t); console.log(`  console: ${t.slice(0, 2000)}`); } });
   await page.goto(`http://127.0.0.1:${PORT}/dist/index.html?token=${TOKEN}`);
   const screen = async () => page.evaluate(() => document.getElementById('out').innerText);
   let out = '';
@@ -124,7 +139,7 @@ const api = http.createServer((req, res) => {
     await page.keyboard.type('hello');
     await sleep(500);
     await page.keyboard.press('Enter');
-    for (let i = 0; i < 45 && !replied; i++) {
+    for (let i = 0; i < 60 && !replied; i++) {
       await sleep(1000);
       let alive = true;
       try { await Promise.race([page.evaluate(() => 1), new Promise((_, r) => setTimeout(() => r(new Error('stuck')), 5000))]); } catch { alive = false; }
@@ -140,11 +155,12 @@ const api = http.createServer((req, res) => {
   console.log(`--- [${LABEL}] last lines on screen\n` + final.split('\n').slice(-25).join('\n'));
   console.log(`--- [${LABEL}] fake API\n` + mockLog.join('\n'));
   console.log(`${replied ? '✓' : '✗'} [${LABEL}] the reply to a prompt shows up in the tab`);
+  console.log(`${errors.length ? '✗' : '✓'} [${LABEL}] no error in the page${errors.length ? ': ' + errors[0].slice(0, 500) : ''}`);
 
   // Ctrl+C twice ends Claude Code before the shell goes away.
   try { await page.keyboard.press('Control+c'); await sleep(300); await page.keyboard.press('Control+c'); await sleep(500); } catch {}
   await browser.close();
   serve.kill();
   api.close();
-  process.exit(replied ? 0 : 1);
+  process.exit(replied && !errors.length ? 0 : 1);
 })();

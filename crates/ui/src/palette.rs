@@ -22,6 +22,7 @@ pub enum Act {
     Setup,
     Theme(&'static str),
     Run(&'static str),
+    Report,
 }
 pub struct Action {
     pub g: &'static str,
@@ -36,7 +37,7 @@ const fn a(g: &'static str, l: &'static str, k: &'static [&'static str], f: Act)
 const fn r(l: &'static str) -> Action {
     Action { g: "Run", l, k: &[], cmd: true, f: Act::Run(l) }
 }
-pub static ACTIONS: [Action; 22] = [
+pub static ACTIONS: [Action; 23] = [
     a("Actions", "New tab", &["Ctrl", "Shift", "T"], Act::AddTab),
     a("Actions", "Close tab", &["Ctrl", "Shift", "W"], Act::CloseTab),
     a("Actions", "Next tab", &["Ctrl", "Tab"], Act::NextTab),
@@ -52,6 +53,7 @@ pub static ACTIONS: [Action; 22] = [
     a("Clipboard", "Paste", &["Ctrl", "Shift", "V"], Act::Paste),
     a("Clipboard", "Select all", &["Ctrl", "Shift", "A"], Act::SelectAll),
     a("Setup", "Run setup again", &[], Act::Setup),
+    a("Help", "Save a diagnostic report", &[], Act::Report),
     a("Theme", "Theme: system", &[], Act::Theme("system")),
     a("Theme", "Theme: light", &[], Act::Theme("light")),
     a("Theme", "Theme: dark", &[], Act::Theme("dark")),
@@ -115,6 +117,7 @@ impl App {
             Act::Setup => self.open_setup(),
             Act::Theme(t) => self.set_theme(t),
             Act::Run(c) => self.run_cmd(c),
+            Act::Report => self.diag_report(),
         }
     }
 

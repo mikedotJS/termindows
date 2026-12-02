@@ -712,6 +712,13 @@ impl App {
                 self.refresh_session(sid);
             }
             Some("pty") => self.pty_output(sid, m["data"].as_str().unwrap_or("")),
+            Some("report-saved") => {
+                let path = m["path"].as_str().unwrap_or("");
+                if let Some(sid) = self.cur_sid() {
+                    self.sess_mut(sid).motd += &format!(r#"<div class="motd">Diagnostic report saved: {}</div>"#, crate::util::esc(path));
+                    self.refresh_session(sid);
+                }
+            }
             Some("update") => {
                 self.update = m["version"].as_str().map(str::to_string);
                 self.render_status();
@@ -743,6 +750,28 @@ impl App {
             }
             _ => {}
         }
+    }
+
+    /// "Save a diagnostic report": the UI's view of each terminal goes to the host, which writes
+    /// it with the terminals' recent traffic to the logs folder.
+    pub fn diag_report(&mut self) {
+        let mut r = format!("current tab's terminal: {:?}\n", self.cur_sid());
+        let mut sids: Vec<u32> = self.sessions.keys().copied().collect();
+        sids.sort();
+        for sid in sids {
+            let Some(t) = self.term(sid) else { continue };
+            let v = &t.vt;
+            let s = v.screen();
+            r += &format!(
+                "\n=== terminal {sid}: phase {:?}, raw {}, exited {:?}, size {:?}, alt screen {}, cursor visible {}, bracketed paste {}, mouse {} (sgr {}), app cursor {}, app keypad {}, zle ready {}, queued {}\n",
+                t.phase, t.raw, t.exited, v.size(), v.alt_screen(), v.cursor_visible, v.bracketed_paste, v.mouse, v.mouse_sgr, v.app_cursor, v.app_keypad, t.zle_ready, t.queue.len()
+            );
+            r += &format!("cursor {:?}; screen:\n", s.cursor());
+            for row in 0..s.rows() {
+                r += &format!("|{}\n", s.row(row).text());
+            }
+        }
+        send(json!({ "t": "report", "ui": r }));
     }
 
     fn pty_output(&mut self, sid: u32, mut data: &str) {

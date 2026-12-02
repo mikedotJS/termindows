@@ -18,21 +18,51 @@ static SHELL: std::sync::LazyLock<shell::Shell> = std::sync::LazyLock::new(shell
 /// `place {sid,pwd}` (branch and OS path of the shell's folder), `hist {sid,path}`, `complete {..}`.
 /// What the host is doing now (message kind, since when): for the freeze report.
 static BUSY: std::sync::Mutex<Option<(String, std::time::Instant)>> = std::sync::Mutex::new(None);
-/// The last bytes each terminal sent, for the freeze report.
-static RECENT: std::sync::Mutex<Option<std::collections::HashMap<u64, std::collections::VecDeque<u8>>>> = std::sync::Mutex::new(None);
-const RECENT_MAX: usize = 32 * 1024;
+/// Each terminal's recent traffic, both ways, for reports: (when, sent to the program?, text).
+type Traffic = std::collections::VecDeque<(std::time::Instant, bool, String)>;
+static RECENT: std::sync::Mutex<Option<std::collections::HashMap<u64, Traffic>>> = std::sync::Mutex::new(None);
+const RECENT_MAX: usize = 64 * 1024;
 
-fn remember_output(sid: u64, data: &str) {
+fn remember(sid: u64, to_program: bool, data: &str) {
     let mut r = RECENT.lock().unwrap();
     let q = r.get_or_insert_with(std::collections::HashMap::new).entry(sid).or_default();
-    q.extend(data.as_bytes());
-    while q.len() > RECENT_MAX {
-        q.pop_front();
+    q.push_back((std::time::Instant::now(), to_program, data.to_string()));
+    let mut total: usize = q.iter().map(|c| c.2.len()).sum();
+    while total > RECENT_MAX && q.len() > 1 {
+        total -= q.pop_front().map(|c| c.2.len()).unwrap_or(0);
     }
 }
 
+/// Milliseconds the host has been on its current message (0 when idle).
 #[allow(dead_code)] // the window's watchdog uses it; termindows-host has no watchdog
-/// A report for a freeze: what the host was doing, and each terminal's last output.
+pub fn busy_ms() -> u64 {
+    BUSY.lock().unwrap().as_ref().map(|(_, t)| t.elapsed().as_millis() as u64).unwrap_or(0)
+}
+
+/// Where freeze and error reports go: `%LOCALAPPDATA%\Termindows\logs` (Windows),
+/// `$XDG_STATE_HOME/termindows/logs` or the temp folder elsewhere.
+pub fn log_dir() -> std::path::PathBuf {
+    let base = if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir).join("Termindows")
+    } else {
+        std::env::var_os("XDG_STATE_HOME").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir).join("termindows")
+    };
+    base.join("logs")
+}
+
+/// Writes `<kind>-<seconds>.log` in [`log_dir`]: what happened, then the host's state and each
+/// terminal's last output.
+pub fn write_log(kind: &str, what: &str) -> std::path::PathBuf {
+    let d = log_dir();
+    let _ = std::fs::create_dir_all(&d);
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let f = d.join(format!("{kind}-{secs}.log"));
+    let _ = std::fs::write(&f, format!("Termindows {} {what}\n{}", env!("CARGO_PKG_VERSION"), diagnostics()));
+    eprintln!("termindows: {kind} report written to {}", f.display());
+    f
+}
+
+/// What the host is doing, and each terminal's last output.
 pub fn diagnostics() -> String {
     let mut s = String::new();
     match &*BUSY.lock().unwrap() {
@@ -41,9 +71,12 @@ pub fn diagnostics() -> String {
     }
     s += &format!("terminals: {:?}\n", PTYS.lock().map(|p| p.keys().copied().collect::<Vec<_>>()).unwrap_or_default());
     if let Some(r) = &*RECENT.lock().unwrap() {
+        let now = std::time::Instant::now();
         for (sid, q) in r {
-            let bytes: Vec<u8> = q.iter().copied().collect();
-            s += &format!("\n--- terminal {sid}, last {} bytes ---\n{:?}\n", bytes.len(), String::from_utf8_lossy(&bytes));
+            s += &format!("\n--- terminal {sid}: recent traffic (seconds ago; '<<' from the program, '>>' to it) ---\n");
+            for (t, to, data) in q {
+                s += &format!("{:>8.3} {} {:?}\n", now.duration_since(*t).as_secs_f64(), if *to { ">>" } else { "<<" }, data);
+            }
         }
     }
     s
@@ -63,6 +96,10 @@ fn handle(msg: &Value, out: &Sender) {
     let sid = msg["sid"].as_u64().unwrap_or(0);
     match msg["t"].as_str() {
         Some("init") => {
+            // The page was reloaded (after an error): its old terminals have no window any more.
+            if !PTYS.lock().unwrap().is_empty() {
+                kill_all();
+            }
             // Tests: a host that is slow to answer (as on Windows, where PATH is long).
             if let Some(ms) = std::env::var("TERMINDOWS_INIT_DELAY_MS").ok().and_then(|v| v.parse::<u64>().ok()) {
                 std::thread::sleep(std::time::Duration::from_millis(ms));
@@ -87,6 +124,13 @@ fn handle(msg: &Value, out: &Sender) {
             static WATCH: std::sync::Once = std::sync::Once::new();
             let o = proxy.clone();
             WATCH.call_once(move || config::watch(move |m| o(m)));
+        }
+        Some("ui-panic") => {
+            write_log("error", &format!("UI error: {}", msg["msg"].as_str().unwrap_or("?")));
+        }
+        Some("report") => {
+            let f = write_log("report", &format!("report asked for from the window\n{}", msg["ui"].as_str().unwrap_or("")));
+            send(proxy, json!({ "t": "report-saved", "path": f.display().to_string() }));
         }
         Some("setup-detect") => {
             let (o, sh) = (proxy.clone(), sh.clone());
@@ -171,7 +215,7 @@ fn handle(msg: &Value, out: &Sender) {
                             let _ = writeln!(f, "[{sid}] {:?}", data);
                         }
                     }
-                    remember_output(sid, &data);
+                    remember(sid, false, &data);
                     p1(json!({ "t": "pty", "sid": sid, "data": data }).to_string());
                 },
                 move |code| {
@@ -196,6 +240,16 @@ fn handle(msg: &Value, out: &Sender) {
                     let _ = writeln!(f, "[{sid}] < {:?}", msg["data"].as_str().unwrap_or(""));
                 }
             }
+            // What was typed is masked (it may be a password); answers to the program's queries
+            // and control keys are kept as they are.
+            let data = msg["data"].as_str().unwrap_or("");
+            let mask = |t: &str| -> String { t.chars().map(|c| if c.is_control() { c } else { '·' }).collect() };
+            let shown = match data.strip_prefix("\x1b[200~") {
+                Some(paste) => format!("\x1b[200~{}", mask(paste)),
+                None if data.starts_with('\x1b') => data.to_string(),
+                None => mask(data),
+            };
+            remember(sid, true, &shown);
             if let Some(p) = PTYS.lock().unwrap().get(&sid) {
                 p.write(msg["data"].as_str().unwrap_or("").as_bytes());
             }

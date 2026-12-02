@@ -25,9 +25,38 @@ use wasm_bindgen::prelude::*;
 const SKELETON: &str = include_str!("skeleton.html");
 
 
+static PANICKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A panic leaves the UI unable to go on (the app state stays borrowed). The console gets the
+/// message as before; the host gets it too (it writes it to a log with the terminal's last output),
+/// and the window says so, with a way to reload, instead of silently ignoring every key.
+fn on_panic(info: &std::panic::PanicHookInfo) {
+    console_error_panic_hook::hook(info);
+    if PANICKED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let msg = info.to_string();
+    dom::ipc(&serde_json::json!({ "t": "ui-panic", "msg": msg }).to_string());
+    let doc = dom::doc();
+    if let Ok(el) = doc.create_element("div") {
+        el.set_id("crash");
+        el.set_inner_html(&format!(
+            r#"<b>Termindows hit an internal error and stopped updating this window.</b> The details were saved to the logs folder. <button onclick="location.reload()">Reload the window</button><pre>{}</pre>"#,
+            util::esc(&msg)
+        ));
+        if let Some(b) = doc.body() {
+            let _ = b.append_child(&el);
+        }
+    }
+}
+
 #[wasm_bindgen(start)]
 pub fn start() {
-    console_error_panic_hook::set_once();
+    std::panic::set_hook(Box::new(on_panic));
+    // The app's watchdog asks this every second: false means the UI no longer handles anything.
+    let alive = Closure::<dyn Fn() -> bool>::new(|| !PANICKED.load(std::sync::atomic::Ordering::SeqCst) && app::healthy());
+    let _ = js_sys::Reflect::set(&dom::win(), &"__termindowsAlive".into(), alive.as_ref());
+    alive.forget();
     dom::doc().body().unwrap().set_inner_html(SKELETON);
     // The window fills the page: the app's own window, or the browser tab.
     dom::root().class_list().add_1("app").unwrap();

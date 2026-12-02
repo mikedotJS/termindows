@@ -1,6 +1,6 @@
 [package]
 name = "termindows"
-version = "0.6.1"
+version = "0.6.2"
 edition = "2021"
 description = "termindows desktop app: the Rust/WASM UI in a native window (WebView2 on Windows)"
 

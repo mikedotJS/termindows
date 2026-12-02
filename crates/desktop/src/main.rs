@@ -71,14 +71,8 @@ mod watchdog {
     pub fn now() -> u64 {
         SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
     }
-    pub fn dir() -> std::path::PathBuf {
-        let base = if cfg!(windows) {
-            std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir).join("Termindows")
-        } else {
-            std::env::var_os("XDG_STATE_HOME").map(std::path::PathBuf::from).unwrap_or_else(|| std::env::temp_dir()).join("termindows")
-        };
-        base.join("logs")
-    }
+    /// Set when the page answers but its UI no longer handles anything (after a panic).
+    pub static UI_STUCK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     pub fn start(ping: impl Fn() + Send + 'static) {
         let t = now();
         WINDOW.store(t, Ordering::Relaxed);
@@ -90,21 +84,14 @@ mod watchdog {
                 ping();
                 let n = now();
                 let (w, p) = (n.saturating_sub(WINDOW.load(Ordering::Relaxed)), n.saturating_sub(PAGE.load(Ordering::Relaxed)));
-                if w > 3000 || p > 3000 {
+                // The host's thread (keys to the terminal, its answers) stuck on one message.
+                let h = crate::host::busy_ms();
+                if w > 3000 || p > 3000 || h > 5000 {
                     if !reported {
                         reported = true;
-                        let d = dir();
-                        let _ = std::fs::create_dir_all(&d);
-                        let f = d.join(format!("freeze-{}.log", n / 1000));
-                        let text = format!(
-                            "Termindows {} froze: window thread silent {} ms, page silent {} ms\n{}",
-                            env!("CARGO_PKG_VERSION"),
-                            w,
-                            p,
-                            crate::host::diagnostics()
-                        );
-                        let _ = std::fs::write(&f, text);
-                        eprintln!("termindows: freeze report written to {}", f.display());
+                        let ui = if UI_STUCK.load(Ordering::Relaxed) { " (the page answers, its UI does not)" } else { "" };
+                        let text = format!("froze: window thread silent {w} ms, page silent {p} ms{ui}, host busy {h} ms");
+                        crate::host::write_log("freeze", &text);
                     }
                 } else {
                     reported = false;
@@ -230,6 +217,11 @@ fn main() -> wry::Result<()> {
                 }
                 "pong" => {
                     watchdog::PAGE.store(watchdog::now(), std::sync::atomic::Ordering::Relaxed);
+                    watchdog::UI_STUCK.store(false, std::sync::atomic::Ordering::Relaxed);
+                    return;
+                }
+                "stuck" => {
+                    watchdog::UI_STUCK.store(true, std::sync::atomic::Ordering::Relaxed);
                     return;
                 }
                 _ => {
@@ -291,7 +283,7 @@ fn main() -> wry::Result<()> {
             }
             Event::UserEvent(Cmd::Ping) => {
                 watchdog::WINDOW.store(watchdog::now(), std::sync::atomic::Ordering::Relaxed);
-                let _ = _webview.evaluate_script("window.ipc&&window.ipc.postMessage('pong')");
+                let _ = _webview.evaluate_script("window.ipc&&window.ipc.postMessage(!window.__termindowsAlive||window.__termindowsAlive()?'pong':'stuck')");
             }
             Event::UserEvent(Cmd::ToPage(json)) => {
                 let _ = _webview.evaluate_script(&format!("window.__termindowsHost&&window.__termindowsHost({json})"));

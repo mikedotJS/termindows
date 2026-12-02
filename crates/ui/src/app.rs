@@ -155,6 +155,13 @@ pub fn install(a: App) {
     APP.with(|c| *c.borrow_mut() = Some(a));
 }
 
+/// False once the app is stuck: after a panic, the app stays borrowed for good, and every later
+/// event would be skipped. (Nothing else holds it when the watchdog asks: JS runs one thing at a
+/// time.)
+pub fn healthy() -> bool {
+    APP.with(|c| c.try_borrow_mut().is_ok())
+}
+
 /// Runs `f` with the app. A re-entrant call (an event fired synchronously from inside another
 /// handler) is skipped, which matches what the JS handlers do in practice: none of them nest.
 pub fn with<R: Default>(f: impl FnOnce(&mut App) -> R) -> R {
