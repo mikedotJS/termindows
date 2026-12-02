@@ -396,9 +396,15 @@ async function func(browser) {
     if (!(await have(cmd))) { console.log(`- ${cmd}: not installed here, skipped`); continue; }
     await p.keyboard.type(line);
     await p.keyboard.press('Enter');
-    await sleep(cmd === 'top' ? 4000 : 2000);
     // Full-screen programs use the alternate screen, or redraw the main one (top on some systems).
-    const s = await p.evaluate(() => (document.querySelector('#out .tscr') || [...document.querySelectorAll('#out .blk')].pop() || document.body).innerText);
+    // Some take a while the first time (man building its cache): wait up to 15 s for the screen.
+    const grab = () => p.evaluate(() => (document.querySelector('#out .tscr') || [...document.querySelectorAll('#out .blk')].pop() || document.body).innerText);
+    let s = '';
+    for (const t0 = Date.now(); Date.now() - t0 < 15000; ) {
+      await sleep(500);
+      s = await grab();
+      if (check.test(s) || /No manual entry|man: can't|not found|minimized/i.test(s)) break;
+    }
     if (cmd === 'man' && /No manual entry|man: can't|not found|minimized/i.test(s)) { console.log('- man: no manual pages installed here, skipped'); await waitPrompt(p); continue; }
     await ok(`${cmd} draws its screen`, check.test(s), s.slice(0, 300));
     if (!check.test(s)) {
