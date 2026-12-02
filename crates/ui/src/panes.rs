@@ -133,7 +133,15 @@ impl App {
         }
         let p = self.cur_sid().unwrap();
         let cwd = self.sess(p).cwd.clone();
-        let n = self.make_session(Some(cwd));
+        let n = self.make_session(Some(cwd.clone()));
+        if self.real.is_some() {
+            // The new pane opens where the focused one is.
+            let (rcwd, branch) = (self.sess(p).rcwd.clone(), self.sess(p).branch.clone());
+            let s = self.sess_mut(n);
+            s.cwd = cwd;
+            s.rcwd = rcwd;
+            s.branch = branch;
+        }
         self.sess_mut(n).motd = format!(
             r#"<div class="motd">New pane · {} · <b>Alt+Arrow</b> to move between panes, <b>Ctrl+Shift+W</b> to close</div>"#,
             if dir == 'v' { "right" } else { "below" }

@@ -140,6 +140,10 @@ pub fn resolve(cwd: &[String], arg: &str) -> Vec<String> {
     parts
 }
 pub fn show(p: &[String]) -> String {
+    if p.first().map(|r| r == "/").unwrap_or(false) {
+        // Real paths outside home (desktop app): `["/", "c", "Windows"]` → `/c/Windows`.
+        return format!("/{}", p[1..].join("/"));
+    }
     if p.len() == 1 { "~".into() } else { format!("~/{}", p[1..].join("/")) }
 }
 pub fn win_path(p: &[String]) -> String {

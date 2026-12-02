@@ -7,6 +7,8 @@
 
 #![windows_subsystem = "windows"]
 
+mod shell;
+
 use std::borrow::Cow;
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
@@ -32,13 +34,15 @@ fn asset(path: &str) -> Option<(&'static [u8], &'static str)> {
     })
 }
 
-/// Window commands sent by the UI (`window.ipc.postMessage(...)`).
+/// Window commands sent by the UI (`window.ipc.postMessage(...)`), and replies for the page.
 #[derive(Debug)]
 enum Cmd {
     Drag,
     Minimize,
     ToggleMaximize,
     Close,
+    /// A message for the page: `window.__termindowsHost(<json>)`.
+    ToPage(String),
 }
 
 fn main() -> wry::Result<()> {
@@ -65,12 +69,16 @@ fn main() -> wry::Result<()> {
             }
         })
         .with_ipc_handler(move |req: Request<String>| {
-            let cmd = match req.body().as_str() {
+            let body = req.body().as_str();
+            let cmd = match body {
                 "drag" => Cmd::Drag,
                 "min" => Cmd::Minimize,
                 "max" => Cmd::ToggleMaximize,
                 "close" => Cmd::Close,
-                _ => return,
+                _ => {
+                    on_message(body, &proxy);
+                    return;
+                }
             };
             let _ = proxy.send_event(cmd);
         });
@@ -93,7 +101,55 @@ fn main() -> wry::Result<()> {
             Event::UserEvent(Cmd::Minimize) => window.set_minimized(true),
             Event::UserEvent(Cmd::ToggleMaximize) => window.set_maximized(!window.is_maximized()),
             Event::UserEvent(Cmd::Close) | Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => *control_flow = ControlFlow::Exit,
+            Event::UserEvent(Cmd::ToPage(json)) => {
+                let _ = _webview.evaluate_script(&format!("window.__termindowsHost&&window.__termindowsHost({json})"));
+            }
             _ => {}
         }
     });
+}
+
+/// JSON messages from the page: `{"t":"init"}` and `{"t":"exec","id":..,"cwd":..,"cmd":..}`.
+fn on_message(body: &str, proxy: &tao::event_loop::EventLoopProxy<Cmd>) {
+    use serde_json::{json, Value};
+    let Ok(msg) = serde_json::from_str::<Value>(body) else { return };
+    let send = |p: &tao::event_loop::EventLoopProxy<Cmd>, v: Value| {
+        let _ = p.send_event(Cmd::ToPage(v.to_string()));
+    };
+    match msg["t"].as_str() {
+        Some("init") => {
+            let sh = shell::find_shell();
+            let home = shell::home();
+            let mut v = shell::place(&home, &home);
+            v["t"] = json!("init");
+            v["shell"] = json!(sh.name);
+            v["home"] = json!(home.to_string_lossy());
+            v["cmds"] = json!(shell::commands());
+            send(proxy, v);
+        }
+        Some("kill") => shell::kill(msg["id"].as_u64().unwrap_or(0)),
+        Some("complete") => {
+            let cwd = std::path::PathBuf::from(msg["cwd"].as_str().unwrap_or("."));
+            let items = shell::complete(&cwd, &shell::home(), msg["word"].as_str().unwrap_or(""), msg["dirs"].as_bool().unwrap_or(false));
+            send(proxy, json!({ "t": "comp", "sid": msg["sid"], "buf": msg["buf"], "pos": msg["pos"], "items": items }));
+        }
+        Some("exec") => {
+            let id = msg["id"].as_u64().unwrap_or(0);
+            let cwd = std::path::PathBuf::from(msg["cwd"].as_str().unwrap_or("."));
+            let line = msg["cmd"].as_str().unwrap_or("").to_string();
+            let proxy = proxy.clone();
+            std::thread::spawn(move || {
+                let sh = shell::find_shell();
+                let home = shell::home();
+                let p2 = proxy.clone();
+                let mut done = shell::run(&sh, &home, &cwd, &line, Some(id), move |chunk| {
+                    let _ = p2.send_event(Cmd::ToPage(json!({ "t": "out", "id": id, "data": chunk }).to_string()));
+                });
+                done["t"] = json!("done");
+                done["id"] = json!(id);
+                send(&proxy, done);
+            });
+        }
+        _ => {}
+    }
 }

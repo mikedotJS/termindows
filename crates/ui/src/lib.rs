@@ -10,6 +10,7 @@ mod clip;
 mod dom;
 mod events;
 mod fsys;
+mod host;
 mod icons;
 mod palette;
 mod panes;
@@ -47,9 +48,29 @@ pub fn start() {
         let t = a.eff();
         dom::root().set_attribute("data-tt", &t).unwrap();
         a.apply_cfg();
-        opening_state(a);
+        if dom::is_app() {
+            app_opening(a);
+        } else {
+            opening_state(a);
+        }
     });
+    if dom::is_app() {
+        host::install_listener();
+    }
     events::watch_term_size();
+}
+
+/// The desktop app opens on one tab; the host answers `init` with the real shell and folder.
+fn app_opening(a: &mut App) {
+    let s0 = a.new_session(None);
+    a.sess_mut(s0).motd = r#"<div class="motd">starting shell…</div>"#.into();
+    a.cur = 0;
+    a.render_all();
+    a.focus_kb();
+    let seen = dom::storage_get("termindows-setup");
+    if seen.is_none() {
+        a.open_setup();
+    }
 }
 
 /// The window as it opens: a session already in use, a Documents tab, and Claude Code split with zsh.
@@ -72,7 +93,7 @@ fn opening_state(a: &mut App) {
         Some(fsys::FNode::File(f)) => util::esc(f),
         _ => String::new(),
     };
-    a.sess_mut(s1).blocks.push(Block { cmd: "cat notes.md".into(), code: 0, prompt, out: notes });
+    a.sess_mut(s1).blocks.push(Block { cmd: "cat notes.md".into(), code: 0, prompt, out: notes, ..Default::default() });
 
     let s2 = a.new_session(None);
     a.sess_mut(s2).motd = App::motd();

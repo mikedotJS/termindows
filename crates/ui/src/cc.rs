@@ -160,7 +160,7 @@ impl App {
     }
     pub fn new_cc(&self, s: u32) -> Cc {
         Cc {
-            log: vec![CcItem::Welcome(fsys::win_path(&self.sess(s).cwd))],
+            log: vec![CcItem::Welcome(self.sess(s).rcwd.clone().unwrap_or_else(|| fsys::win_path(&self.sess(s).cwd)))],
             buf: String::new(),
             pos: 0,
             busy: false,
@@ -551,7 +551,7 @@ impl App {
                 c.log.push(CcItem::Sys { t: Some(t), h: None, c: String::new() });
             }
             "/status" => {
-                let cwd = fsys::win_path(&self.sess(s).cwd);
+                let cwd = self.sess(s).rcwd.clone().unwrap_or_else(|| fsys::win_path(&self.sess(s).cwd));
                 let mem = fsys::node(&self.fs, &fsys::path(&["~", "projects", "termindows", "CLAUDE.md"])).is_some();
                 let c = self.cc_mut(s);
                 let h = format!(

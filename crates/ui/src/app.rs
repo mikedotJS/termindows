@@ -6,12 +6,33 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Block {
     pub cmd: String,
     pub code: i32,
     pub prompt: String,
     pub out: String,
+    /// Real shell (desktop app): the running command's id, its raw output and the prompt snapshot.
+    pub run_id: Option<u64>,
+    pub raw: String,
+    pub snap: Option<Snap>,
+}
+
+/// What a prompt showed when a real command started, to redraw it with the exit code and duration.
+#[derive(Clone, Default)]
+pub struct Snap {
+    pub cwd: Vec<String>,
+    pub branch: Option<String>,
+    pub t: f64,
+}
+
+/// The desktop host: a real shell behind the UI.
+#[derive(Clone)]
+pub struct Real {
+    pub shell: String,
+    pub home: String,
+    pub home_disp: Vec<String>,
+    pub home_branch: Option<String>,
 }
 
 pub struct Comp {
@@ -37,6 +58,9 @@ pub struct Session {
     pub motd: String,
     pub draft: String,
     pub cc: Option<Cc>,
+    /// Desktop app: the real working directory and git branch.
+    pub rcwd: Option<String>,
+    pub branch: Option<String>,
 }
 
 /// A pane tree; leaves hold session ids. Split ids are assigned lazily on first layout, like the mock-up.
@@ -155,6 +179,8 @@ pub struct App {
     pub ctx: Option<CtxData>,
     pub ob: Option<Ob>,
     pub ob_gen: u32,
+    pub real: Option<Real>,
+    pub exec_id: u64,
 }
 
 thread_local! {
@@ -211,6 +237,8 @@ impl App {
             ctx: None,
             ob: None,
             ob_gen: 0,
+            real: None,
+            exec_id: 0,
         }
     }
 
@@ -219,7 +247,10 @@ impl App {
         let id = self.sid;
         let s = Session {
             id,
-            cwd: cwd.unwrap_or_else(|| crate::fsys::path(&["~", "projects", "termindows"])),
+            cwd: match &self.real {
+                Some(r) => r.home_disp.clone(),
+                None => cwd.unwrap_or_else(|| crate::fsys::path(&["~", "projects", "termindows"])),
+            },
             hist: self.hist0.clone(),
             hi: -1,
             buf: String::new(),
@@ -233,6 +264,8 @@ impl App {
             motd: String::new(),
             draft: String::new(),
             cc: None,
+            rcwd: self.real.as_ref().map(|r| r.home.clone()),
+            branch: self.real.as_ref().and_then(|r| r.home_branch.clone()),
         };
         self.sessions.insert(id, s);
         id

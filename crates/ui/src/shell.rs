@@ -14,8 +14,10 @@ pub struct Meta {
 
 impl App {
     /// `promptHTML(s,body,meta)` for a session snapshot.
-    pub fn prompt_html(cwd: &[String], untracked: usize, modified: usize, body: &str, m: &Meta) -> String {
-        let repo = fsys::in_repo(cwd);
+    pub fn prompt_html(cwd: &[String], branch: Option<&str>, untracked: usize, modified: usize, body: &str, m: &Meta) -> String {
+        // Simulated shell: the mock repo is on `main`. Real shell: whatever branch the host found.
+        let repo = branch.is_some() || fsys::in_repo(cwd);
+        let bname = esc(branch.unwrap_or("main"));
         let (unt, md, dirty) = (untracked, modified, untracked + modified);
         let shown = fsys::show(cwd);
         let mut parts: Vec<&str> = shown.split('/').collect();
@@ -27,7 +29,7 @@ impl App {
         );
         let git = if repo {
             format!(
-                r#"<span class="seg git{}">{BR}<span class="br">main</span>{}{}</span>"#,
+                r#"<span class="seg git{}">{BR}<span class="br">{bname}</span>{}{}</span>"#,
                 if dirty > 0 { " dirty" } else { "" },
                 if md > 0 { format!(" !{md}") } else { String::new() },
                 if unt > 0 { format!(" ?{unt}") } else { String::new() }
@@ -45,7 +47,7 @@ impl App {
     }
     pub fn prompt_for(&self, id: u32, body: &str, m: &Meta) -> String {
         let s = self.sess(id);
-        App::prompt_html(&s.cwd, s.untracked.len(), s.modified.len(), body, m)
+        App::prompt_html(&s.cwd, s.branch.as_deref(), s.untracked.len(), s.modified.len(), body, m)
     }
 
     /// `hl(t)`: syntax highlighting of a command line.
@@ -81,6 +83,9 @@ impl App {
     }
 
     pub fn motd() -> String {
+        if let Some(m) = crate::host::real_motd() {
+            return m;
+        }
         format!(
             r#"<div class="motd">Last login: {} on conpty0<br><b>zsh 5.9</b> · oh-my-zsh · powerlevel10k · <b>help</b> to get started, <b>Ctrl+Shift+P</b> for the palette</div>"#,
             esc(&dom::date_time(&dom::date_at(dom::now() - 864e5)))
@@ -497,7 +502,17 @@ impl App {
         let words: Vec<&str> = re_ws().split(&b).collect();
         let w = words.last().copied().unwrap_or("").to_string();
         let mut items: Vec<String>;
+        if self.real.is_some() && words.len() > 1 && words[0] != "theme" {
+            // Real shell: the host lists the real folder; the reply comes back to `complete_with`.
+            if let Some(rcwd) = self.sess(id).rcwd.clone() {
+                crate::dom::ipc(&serde_json::json!({ "t": "complete", "sid": id, "cwd": rcwd, "word": w, "dirs": words[0] == "cd", "buf": buf, "pos": pos }).to_string());
+            }
+            return;
+        }
         if words.len() == 1 {
+            if let Some(real) = crate::host::real_commands(&w) {
+                return self.complete_with(id, &buf, pos, real);
+            }
             items = CMDS.iter().filter(|x| x.starts_with(&w)).map(|x| x.to_string()).collect();
         } else if words[0] == "theme" && words.len() == 2 {
             items = ["dark", "light", "system"].iter().filter(|x| x.starts_with(&w)).map(|x| x.to_string()).collect();
@@ -518,6 +533,17 @@ impl App {
                 items.retain(|x| x.ends_with('/'));
             }
         }
+        self.complete_with(id, &buf, pos, items);
+    }
+
+    /// Applies completion candidates for the word before the cursor: inserts a single match or
+    /// the common prefix, else opens the menu. `buf`/`pos` are the input they were computed for.
+    pub fn complete_with(&mut self, id: u32, buf: &str, pos: usize, items: Vec<String>) {
+        if self.sess(id).buf != buf || self.sess(id).pos != pos {
+            return;
+        }
+        let b = cslice(buf, 0, pos);
+        let w = re_ws().split(&b).last().unwrap_or("").to_string();
         if items.is_empty() {
             return;
         }
@@ -539,7 +565,7 @@ impl App {
             return;
         }
         let base = cslice(&b, 0, clen(&b) - wl);
-        let tail = cfrom(&buf, pos);
+        let tail = cfrom(buf, pos);
         self.sess_mut(id).comp = Some(Comp { full: items, i: -1, base, tail });
     }
 
@@ -548,9 +574,9 @@ impl App {
         let id = self.cur_sid().unwrap();
         self.sess_mut(id).comp = None;
         let line = line.unwrap_or_else(|| self.sess(id).buf.clone());
-        let (snap_cwd, snap_u, snap_m) = {
+        let (snap_cwd, snap_u, snap_m, snap_b) = {
             let s = self.sess(id);
-            (s.cwd.clone(), s.untracked.len(), s.modified.len())
+            (s.cwd.clone(), s.untracked.len(), s.modified.len(), s.branch.clone())
         };
         {
             let s = self.sess_mut(id);
@@ -562,6 +588,9 @@ impl App {
             s.hi = -1;
         }
         self.sink.clear();
+        if self.real_exec(id, &line, &snap_cwd, snap_b.clone()) {
+            return;
+        }
         let t0 = dom::perf_now();
         let code = self.run(id, &line);
         if code == -1 {
@@ -573,10 +602,10 @@ impl App {
         let is_clear = lt == "clear" || (lt.starts_with("clear") && lt[5..].starts_with(|c: char| !c.is_ascii_alphanumeric() && c != '_'));
         if !is_clear {
             let body = self.hl(&line);
-            let prompt = App::prompt_html(&snap_cwd, snap_u, snap_m, &body, &Meta { code, dur: if lt.is_empty() { 0 } else { dur }, t: dom::now() });
+            let prompt = App::prompt_html(&snap_cwd, snap_b.as_deref(), snap_u, snap_m, &body, &Meta { code, dur: if lt.is_empty() { 0 } else { dur }, t: dom::now() });
             let out = self.sink.join("\n");
             if let Some(s) = self.sessions.get_mut(&id) {
-                s.blocks.push(Block { cmd: line.clone(), code, prompt, out });
+                s.blocks.push(Block { cmd: line.clone(), code, prompt, out, ..Default::default() });
             }
         }
         if !lt.is_empty() {
@@ -603,7 +632,7 @@ pub fn hl_raw(t: &str) -> String {
     let (a, rest) = t.split_at(a_end);
     let c_end = rest.char_indices().find(|(_, c)| is_ws(*c)).map(|(i, _)| i).unwrap_or(rest.len());
     let (c, r) = rest.split_at(c_end);
-    let ok = CMDS.contains(&c);
+    let ok = crate::host::real_known(c).unwrap_or_else(|| CMDS.contains(&c));
     let rest = esc(r);
     let rest = re_flag().replace_all(&rest, "$1<span class=\"flag\">$2</span>");
     let rest = re_str().replace_all(&rest, "<span class=\"str\">$1</span>");

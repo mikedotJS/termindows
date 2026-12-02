@@ -37,6 +37,17 @@ cargo run -p termindows-serve --release -- dist 8080   # http://127.0.0.1:8080
 
 The Windows zip holds `termindows.exe` and `WebView2Loader.dll` (keep them side by side). WebView2 ships with Windows 10/11; on an older system install the Evergreen WebView2 Runtime.
 
+#### A real shell behind it
+
+In the app, terminal tabs run a real shell instead of the simulation. The host (`crates/desktop/src/shell.rs`) picks `C:\msys64\usr\bin\zsh.exe`, then MSYS2 bash, then Git for Windows bash, then `cmd.exe` (on Linux/macOS: zsh, bash, `sh`); `TERMINDOWS_SHELL` overrides the choice. Each command line runs with `<shell> -c` in the tab's real folder; its output streams into the same command blocks, ANSI colours mapped onto the theme (16, 256 and 24-bit colours, bold, dim, italic, underline, `\r` progress lines). The prompt and status bar show the real folder, git branch, exit code and duration.
+
+- `cd` is handled by the host, so every pane and tab keeps its own folder; new panes open where the focused one is.
+- Tab completes command names from `PATH` and paths from the real file system; unknown commands are underlined as you type.
+- Ctrl+C stops the running command's whole process tree (`taskkill /T` on Windows, the process group elsewhere).
+- `claude`, `theme`, `clear`, `exit`, `help` and `history` stay termindows commands; `claude` is still the Claude Code mock-up.
+
+Limits: there is no pseudo-terminal yet, so each line runs in a fresh non-interactive shell (no shell variables or aliases carried between lines, no stdin) and full-screen programs (`vim`, `less`, `htop`) do not work; ConPTY would be the next step. The real-shell path was tested in the Linux build under Xvfb with zsh 5.9; the Windows `.exe` is cross-compiled and has not been run on Windows yet.
+
 ### Pixel and motion parity
 
 `tests/pixel.js` plays the same scenarios on `reference/index.html` and on the Rust build, under a frozen clock (`page.clock`) and a seeded `Math.random`, and compares every capture pixel by pixel: the opening window, the Claude Code flow tick by tick (spinner every 120 ms, permission prompts, background pane), zsh editing, every Settings page, the palette, menus and panes, the paste guard (lines sent 350 ms apart), the setup wizard's install steps, CSS transitions frozen mid-flight, light theme and phone width. It also compares the timer schedule (every `setTimeout`/`setInterval`, its delay and the random draw it follows) and the scroll/focus state after each step.

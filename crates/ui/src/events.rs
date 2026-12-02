@@ -71,11 +71,16 @@ fn zsh_key(a: &mut App, e: &KeyboardEvent) {
     }
     if e.ctrl_key() && kl == "c" && dom::selection_text().is_empty() {
         e.prevent_default();
+        // Real shell: Ctrl+C stops the command still running in this pane.
+        if let Some(run) = a.sess(sid).blocks.iter().rev().find_map(|b| b.run_id) {
+            dom::ipc(&format!(r#"{{"t":"kill","id":{run}}}"#));
+            return;
+        }
         let buf = a.sess(sid).buf.clone();
         let body = format!("{}<span class=\"m\">^C</span>", a.hl(&buf));
         let prompt = a.prompt_for(sid, &body, &Meta { code: 130, dur: 0, t: dom::now() });
         let s = a.sess_mut(sid);
-        s.blocks.push(Block { cmd: buf, code: 130, prompt, out: String::new() });
+        s.blocks.push(Block { cmd: buf, code: 130, prompt, out: String::new(), ..Default::default() });
         s.buf.clear();
         s.pos = 0;
         s.last = 130;

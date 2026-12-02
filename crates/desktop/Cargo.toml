@@ -7,3 +7,4 @@ description = "termindows desktop app: the Rust/WASM UI in a native window (WebV
 [dependencies]
 tao = "0.38"
 wry = "0.58"
+serde_json = "1"

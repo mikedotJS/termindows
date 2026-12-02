@@ -167,9 +167,24 @@ impl App {
         };
         let html = format!(
             r#"{}{pane}{}<span class="hide-m">{}</span><span class="sp"></span><span class="hide-m">UTF-8</span><span class="hide-m">LF</span><span class="hide-m">{}×{}</span>{tail}"#,
-            if s.cc.is_some() { r#"<span><i class="dot" style="background:var(--claude)"></i>claude</span>"# } else { r#"<span><i class="dot"></i>zsh 5.9</span>"# },
-            if fsys::in_repo(&s.cwd) { format!("<span>{BR} main{}</span>", if u > 0 { format!(" · {u} changed") } else { String::new() }) } else { String::new() },
-            esc(&fsys::win_path(&s.cwd)),
+            if s.cc.is_some() {
+                r#"<span><i class="dot" style="background:var(--claude)"></i>claude</span>"#.to_string()
+            } else if let Some(r) = &self.real {
+                format!(r#"<span><i class="dot"></i>{}</span>"#, esc(&r.shell))
+            } else {
+                r#"<span><i class="dot"></i>zsh 5.9</span>"#.to_string()
+            },
+            if let (Some(_), Some(b)) = (&self.real, &s.branch) {
+                format!("<span>{BR} {}</span>", esc(b))
+            } else if self.real.is_none() && fsys::in_repo(&s.cwd) {
+                format!("<span>{BR} main{}</span>", if u > 0 { format!(" · {u} changed") } else { String::new() })
+            } else {
+                String::new()
+            },
+            esc(&match (&self.real, &s.rcwd) {
+                (Some(_), Some(p)) => p.clone(),
+                _ => fsys::win_path(&s.cwd),
+            }),
             num(cols),
             num(rows)
         );
