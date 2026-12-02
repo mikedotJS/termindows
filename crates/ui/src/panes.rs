@@ -114,6 +114,9 @@ impl App {
             }
             return;
         };
+        // Desktop app: the shell's answers redraw panes at any time; moving #term must not take the
+        // keyboard away from the pane being typed in.
+        let had_focus = self.real.is_some() && dom::doc().active_element().map(|e| e.id() == "kb").unwrap_or(false);
         dom::set_html(&panes, &html);
         for s in ls {
             let slot = dom::q_in(&panes, &format!(r#"[data-slot="{s}"]"#)).unwrap();
@@ -127,6 +130,9 @@ impl App {
                 slot.append_child(&d).unwrap();
                 d.set_scroll_top(d.scroll_height());
             }
+        }
+        if had_focus {
+            dom::focus_no_scroll(&id("kb"));
         }
     }
 

@@ -12,9 +12,11 @@ The app is written in Rust and compiled to WebAssembly. The page only carries th
 crates/ui      termindows-ui: the app (wasm-bindgen + web-sys), one module per feature
 crates/serve   termindows-serve: tiny std-only static file server
 crates/desktop termindows: the desktop app (native frameless window, system WebView, dist/ embedded)
+crates/vt      termindows-vt: the terminal emulator (from scratch, no dependencies)
 web/           index.html (head + module loader) and style.css
 reference/     the original HTML/JS mock-up, kept as the pixel reference
 tests/pixel.js pixel + motion parity harness (Playwright)
+tests/terminal.js the real terminal against the mock-up, pixel for pixel
 ```
 
 Build and run (needs the `wasm32-unknown-unknown` target and `wasm-bindgen-cli` matching `Cargo.lock`):
@@ -37,16 +39,17 @@ cargo run -p termindows-serve --release -- dist 8080   # http://127.0.0.1:8080
 
 The Windows zip holds `termindows.exe` and `WebView2Loader.dll` (keep them side by side). WebView2 ships with Windows 10/11; on an older system install the Evergreen WebView2 Runtime.
 
-#### A real shell behind it
+#### A real terminal behind it
 
-In the app, terminal tabs run a real shell instead of the simulation. The host (`crates/desktop/src/shell.rs`) picks `C:\msys64\usr\bin\zsh.exe`, then MSYS2 bash, then Git for Windows bash, then `cmd.exe` (on Linux/macOS: zsh, bash, `sh`); `TERMINDOWS_SHELL` overrides the choice. Each command line runs with `<shell> -c` in the tab's real folder; its output streams into the same command blocks, ANSI colours mapped onto the theme (16, 256 and 24-bit colours, bold, dim, italic, underline, `\r` progress lines). The prompt and status bar show the real folder, git branch, exit code and duration.
+In the app every terminal pane is a real terminal, written from scratch for termindows:
 
-- `cd` is handled by the host, so every pane and tab keeps its own folder; new panes open where the focused one is.
-- Tab completes command names from `PATH` and paths from the real file system; unknown commands are underlined as you type.
-- Ctrl+C stops the running command's whole process tree (`taskkill /T` on Windows, the process group elsewhere).
-- `claude`, `theme`, `clear`, `exit`, `help` and `history` stay termindows commands; `claude` is still the Claude Code mock-up.
+- `crates/vt`: the emulator. A VT500/xterm parser (C0, ESC, CSI, OSC, DCS skipped, DEC line drawing) driving a grid with scrollback, the alternate screen, scrolling regions, insert/delete, pending wrap, wide and combining characters, SGR colours (16, 256, 24-bit) and the replies programs ask for (cursor position, device attributes). No dependencies; `cargo test -p termindows-vt`.
+- `crates/desktop/src/pty.rs`: the pseudo-terminal, straight on the OS: `openpty` + `setsid` on Linux/macOS, ConPTY (`CreatePseudoConsole`) on Windows.
+- `crates/desktop/src/shell.rs`: one interactive login zsh per pane (`C:\msys64\usr\bin\zsh.exe` on Windows, then MSYS2 or Git bash; `TERMINDOWS_SHELL` overrides). `ZDOTDIR` points at termindows' startup files, which load the user's own `.zshenv`, `.zprofile`, `.zshrc` and `.zlogin` first (plugins, aliases, functions, options, history file), then add two hooks that print private OSC marks (`6973;C` when a command starts, `6973;D;code;ms;home;pwd` before the next prompt).
 
-Limits: there is no pseudo-terminal yet, so each line runs in a fresh non-interactive shell (no shell variables or aliases carried between lines, no stdin) and full-screen programs (`vim`, `less`, `htop`) do not work; ConPTY would be the next step. The real-shell path was tested in the Linux build under Xvfb with zsh 5.9; the Windows `.exe` is cross-compiled and has not been run on Windows yet.
+The UI keeps the mock-up's line editor, prompt and blocks: Enter sends the line to zsh (as a bracketed paste), the marks cut zsh's output into the block under the prompt, with the real exit code, duration, folder and git branch. While a command runs the keyboard goes to it (Ctrl+C, Ctrl+Z, `read`, REPLs, passwords); full-screen programs (vim, less, htop) get the whole pane; lines the terminal wrapped are joined so the page wraps them like the mock-up. Shell state lives in the shell, so `export`, `alias`, functions, `cd -`, `!!`, jobs and `fg` all behave as in any terminal.
+
+`tests/terminal.js` checks that this rendering does not drift from the mock-up: page A runs the simulation, page B the same build in app mode with a fake host that plays the bytes zsh and the integration write; after every command (and at six instants of the block's entrance animation) the two terminal areas must be identical, pixel for pixel. The Windows workflow (`.github/workflows/windows.yml`) builds natively, runs both pixel suites on Windows, then starts `termindows.exe` with MSYS2 zsh and a `.zshrc`, types into it and keeps screenshots.
 
 ### Pixel and motion parity
 
