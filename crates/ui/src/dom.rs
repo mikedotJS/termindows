@@ -30,6 +30,33 @@ pub fn q_all(el: &Element, sel: &str) -> Vec<HtmlElement> {
 pub fn set_html(el: &Element, html: &str) {
     el.set_inner_html(html);
 }
+/// Turns `el` into the element `html` describes (one root element) without replacing the node:
+/// its attributes and contents change, the node stays, so a running or finished CSS animation on
+/// it is not started again.
+pub fn patch_element(el: &Element, html: &str) {
+    let tpl: web_sys::HtmlTemplateElement = doc().create_element("template").unwrap().unchecked_into();
+    tpl.set_inner_html(html);
+    let Some(new) = tpl.content().first_element_child() else { return };
+    let attrs = el.attributes();
+    let old: Vec<String> = (0..attrs.length()).filter_map(|i| attrs.item(i)).map(|a| a.name()).collect();
+    for name in old {
+        if !new.has_attribute(&name) {
+            let _ = el.remove_attribute(&name);
+        }
+    }
+    let na = new.attributes();
+    for i in 0..na.length() {
+        if let Some(a) = na.item(i) {
+            if el.get_attribute(&a.name()).as_deref() != Some(a.value().as_str()) {
+                let _ = el.set_attribute(&a.name(), &a.value());
+            }
+        }
+    }
+    let inner = new.inner_html();
+    if el.inner_html() != inner {
+        el.set_inner_html(&inner);
+    }
+}
 pub fn hidden(el: &HtmlElement) -> bool {
     el.hidden()
 }

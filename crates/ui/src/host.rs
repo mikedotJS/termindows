@@ -421,9 +421,10 @@ impl App {
     /// Rows and columns that fit the pane, measured like the status bar does.
     fn pane_size(&mut self, sid: u32) -> Option<(usize, usize)> {
         let el = if self.cur_sid() == Some(sid) { Some(dom::id("term")) } else { dom::q_in(&dom::id("panes"), &format!(r#"[data-pane="{sid}"]"#)) }?;
-        // The width leaves room for the scrollbar whether or not it shows: a terminal whose width
-        // flips as output starts to scroll would be reflowed (and repainted) by the shell each time.
-        let (w, h) = (el.offset_width() as f64 - 12.0, el.client_height() as f64);
+        // Both sizes ignore the scrollbars, shown or not: a size that flips when one appears (a
+        // line a hair too wide under display scaling brings the horizontal one) makes the shell
+        // reflow and repaint, which can bring it back, and so on.
+        let (w, h) = (el.offset_width() as f64 - 12.0, el.offset_height() as f64);
         if w <= 0.0 || h <= 0.0 {
             return None;
         }

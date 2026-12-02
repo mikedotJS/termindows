@@ -174,6 +174,10 @@ pub struct App {
     pub mode: String,
     pub theme_timer: Option<f64>,
     pub cw_cache: f64,
+    /// What #out holds now (session, motd, each block's HTML), so a render only touches the
+    /// blocks that changed: rewriting them all restarts every block's fade-in and costs more
+    /// with every block in the history.
+    pub out_cache: Option<(u32, String, Vec<String>)>,
     pub exp_open: HashSet<String>,
     pub pal_sel: usize,
     pub pal_items: Vec<usize>,
@@ -234,6 +238,7 @@ impl App {
             mode: "system".into(),
             theme_timer: None,
             cw_cache: 0.0,
+            out_cache: None,
             exp_open: HashSet::new(),
             pal_sel: 0,
             pal_items: vec![],

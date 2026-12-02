@@ -48,6 +48,7 @@ impl App {
         if self.screen_mode(sid) {
             // Full-screen program (or a shell without integration): the terminal screen itself.
             dom::set_hidden(&id("live"), true);
+            self.out_cache = None;
             dom::set_html(&id("out"), &self.screen_html(sid));
             self.render_tabs();
             self.render_status();
@@ -57,8 +58,33 @@ impl App {
         let busy = self.busy(sid);
         dom::set_hidden(&id("live"), busy);
         let s = self.sess(sid);
-        let html = format!("{}{}", s.motd, s.blocks.iter().map(App::block_html).collect::<String>());
-        dom::set_html(&id("out"), &html);
+        let motd = s.motd.clone();
+        let blocks: Vec<String> = s.blocks.iter().map(App::block_html).collect();
+        let out = id("out");
+        let shown = out.query_selector_all(":scope > .blk").ok();
+        let same_base = match (&self.out_cache, &shown) {
+            (Some((cs, cm, cb)), Some(list)) => *cs == sid && *cm == motd && cb.len() <= blocks.len() && list.length() as usize == cb.len(),
+            _ => false,
+        };
+        if same_base {
+            // Patch the blocks that changed in place, append the new ones (only those fade in).
+            let (_, _, cb) = self.out_cache.as_ref().unwrap();
+            let list = shown.unwrap();
+            for (i, h) in blocks.iter().enumerate() {
+                if i < cb.len() {
+                    if cb[i] != *h {
+                        if let Some(el) = list.get(i as u32) {
+                            dom::patch_element(&el.unchecked_into(), h);
+                        }
+                    }
+                } else {
+                    let _ = out.insert_adjacent_html("beforeend", h);
+                }
+            }
+        } else {
+            dom::set_html(&out, &format!("{motd}{}", blocks.concat()));
+        }
+        self.out_cache = Some((sid, motd, blocks));
         if busy {
             self.render_status();
             let term = id("term");
