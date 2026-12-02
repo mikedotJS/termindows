@@ -15,6 +15,9 @@
 src=${1:?usage: zsh-suite.sh <zsh source tree> [<i>/<n>]}
 shard=${2:-0/1}; si=${shard%/*}; sn=${shard#*/}
 limit=${ZSH_TEST_TIMEOUT:-300}
+# A command name, resolved here: an absolute POSIX path in the environment gets rewritten into a
+# Windows one when it passes through Git Bash on its way into termindows.
+[ -n "$ZSH_SUITE_EXE" ] && ZSH_SUITE_EXE=$(command -v "$ZSH_SUITE_EXE")
 ok=0 failed=0 skipped=0 timedout=0
 log=$(mktemp); trap 'rm -f "$log"' EXIT
 k=-1

@@ -118,7 +118,7 @@ jobs:
     timeout-minutes: 60
     env:
       # The Test/ scripts of the zsh termindows runs on Windows (MSYS2's), against that zsh.
-      ZSH_SUITE_EXE: /usr/bin/zsh
+      ZSH_SUITE_EXE: zsh
       ZSH_TEST_TIMEOUT: "150"
       # Real symlinks (the runner is an administrator): MSYS2's default copies the target, so
       # `ln -s` to a file that does not exist yet fails, which B13whence relies on.
