@@ -1,5 +1,4 @@
-# Temporary: why zsh's test harness (ztst.zsh) hangs under MSYS2. Reuses the zsh build of a
-# windows run and tries one trivial script in a few setups, each with a short time limit.
+# Temporary: zsh's test scripts against MSYS2's own zsh, from MSYS2's source package.
 name: zsh-debug
 
 on:
@@ -14,29 +13,27 @@ jobs:
     timeout-minutes: 20
     env:
       MSYS: winsymlinks:nativestrict
+      ZSH_TEST_TIMEOUT: "60"
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: zsh-build
-          run-id: 46872920847
-          github-token: ${{ github.token }}
-      - name: Experiments
+      - uses: actions/checkout@v4
+      - name: Sources of MSYS2's zsh, a few scripts
         shell: pwsh
         run: |
-          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh make diffutils util-linux procps-ng > $null
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh diffutils util-linux procps-ng zstd > $null
           $env:MSYSTEM = 'MSYS'; $env:CHERE_INVOKING = '1'
           @'
           set -x
-          tar -xf zsh-build.tar
-          cd zsh-5.9/Test
-          export ZTST_srcdir=. ZTST_exe=../Src/zsh ZTST_verbose=2
-          run() { echo "=== $1"; shift; s=$(date +%s); timeout -k 5 40 "$@" > out.txt 2>&1; c=$?; echo "exit=$c after $(( $(date +%s) - s ))s"; tail -n 25 out.txt; ps -ef | grep -E 'zsh|sleep|cat' | grep -v grep | head; pkill -KILL -f 'Src/zsh'; }
-          run "E1 built zsh, ztst, no pty" ../Src/zsh +Z -f ./ztst.zsh ./B08shift.ztst
-          run "E2 built zsh, trivial fork/wait" ../Src/zsh -fc 'x=$(echo sub); echo $x; (exit 3); echo st=$?; sleep 0.2 & wait; echo waited'
-          run "E3 built zsh, subshell with redirection" ../Src/zsh -fc '( print hi ) > o.txt 2>&1; cat o.txt; exec 8>&1; print -u8 fd8'
-          run "E4 MSYS2 zsh, ztst" /usr/bin/zsh +Z -f ./ztst.zsh ./B08shift.ztst
-          run "E5 built zsh, ztst, in script pty" script -qec "../Src/zsh +Z -f ./ztst.zsh ./B08shift.ztst" /dev/null
-          ZTST_exe=/usr/bin/zsh run "E6 MSYS2 zsh as ZTST_exe, built zsh runs ztst" ../Src/zsh +Z -f ./ztst.zsh ./B08shift.ztst
-          ../Src/zsh -fc 'print $ZSH_VERSION; zmodload' 2>&1 | head
+          ver=$(pacman -Q zsh | cut -d' ' -f2); echo "zsh package $ver"; zsh --version
+          curl -fsSLO "https://repo.msys2.org/msys/sources/zsh-$ver.src.tar.zst" || curl -fsSLO "https://mirror.msys2.org/msys/sources/zsh-$ver.src.tar.zst"
+          mkdir srcpkg && tar -xf zsh-$ver.src.tar.zst -C srcpkg && find srcpkg -maxdepth 3 | head -30
+          cat srcpkg/*/PKGBUILD | head -60
+          up=$(find srcpkg -name 'zsh-*.tar.*' | head -1); echo "upstream: $up"
+          tar -xf "$up" && ls -d zsh-*/ && mv $(ls -d zsh-*/ | head -1) zsh-src && ls zsh-src/Test | head -5
+          for f in B08shift A01grammar W02jobs X02zlevi V01zmodload; do
+            ls zsh-src/Test/$f*.ztst > /dev/null 2>&1 || continue
+          done
+          mkdir -p sub/Test && for f in zsh-src/Test/{B08,A01,W02,X02,V01,Y01}*.ztst zsh-src/Test/ztst.zsh zsh-src/Test/runtests.zsh; do cp "$f" sub/Test/; done
+          cp -r zsh-src/Functions zsh-src/Completion sub/ 2>/dev/null
+          ZSH_SUITE_EXE=/usr/bin/zsh script -qec "bash tests/zsh-suite.sh sub" /dev/null
           '@ | Set-Content -Path exp.sh
           C:\msys64\usr\bin\bash.exe -l exp.sh

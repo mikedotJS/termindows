@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # zsh's own test suite, one script at a time, each under a time limit.
-#   tests/zsh-suite.sh <built zsh source tree> [<i>/<n>]
+#   tests/zsh-suite.sh <zsh source tree> [<i>/<n>]
+# The tree's own build is tested (make check), or with ZSH_SUITE_EXE an installed zsh is, against
+# the tree's Test/ scripts (no build needed).
 # With <i>/<n> only every n-th script from the i-th (0-based) runs: CI splits the suite into
 # parallel jobs that way.
 # `make check` runs every Test/*.ztst in one go and prints nothing until the end, so one
@@ -25,14 +27,20 @@ for f in "$src"/Test/*.ztst; do
   # (background) process group they would be stopped by SIGTTOU. Stdin stays the terminal, as
   # under make check. The output goes to a file, not $(...): a command substitution would wait
   # for every process holding the pipe, including a hung test's zsh that timeout does not kill.
-  timeout --foreground -k 10 "$limit" make -s -C "$src" check TESTNUM="$name" > "$log" 2>&1
+  if [ -n "$ZSH_SUITE_EXE" ]; then
+    # An installed zsh (MSYS2's): what make check does, with that zsh and its own modules.
+    (cd "$src/Test" && ZTST_testlist="./$name.ztst" ZTST_srcdir=. ZTST_exe="$ZSH_SUITE_EXE" \
+      timeout --foreground -k 10 "$limit" "$ZSH_SUITE_EXE" +Z -f ./runtests.zsh) > "$log" 2>&1
+  else
+    timeout --foreground -k 10 "$limit" make -s -C "$src" check TESTNUM="$name" > "$log" 2>&1
+  fi
   code=$?
   if [ $code -eq 124 ] || [ $code -eq 137 ]; then
     r=TIMEOUT; timedout=$((timedout + 1))
-    echo "    still running:"; ps -ef 2>/dev/null | grep -E 'Src/zsh|make' | grep -v grep | sed 's/^/    /' | head -n 10
+    echo "    still running:"; ps -ef 2>/dev/null | grep -E 'Src/zsh|ztst|runtests|make' | grep -v grep | sed 's/^/    /' | head -n 10
     tail -n 15 "$log" | sed 's/^/    /'
-    # --foreground only kills make: end the test's own zsh processes (../Src/zsh) too.
-    pkill -KILL -f 'Src/zsh' 2>/dev/null
+    # --foreground only kills the direct child: end the test's own zsh processes too.
+    pkill -KILL -f 'Src/zsh|ztst\.zsh|runtests\.zsh' 2>/dev/null
   elif grep -q '^1 successful test script, 0 failures, 0 skipped' "$log"; then
     r=ok; ok=$((ok + 1))
   elif grep -q '^0 successful test scripts, 0 failures, 1 skipped' "$log"; then
