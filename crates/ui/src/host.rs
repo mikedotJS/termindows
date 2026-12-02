@@ -66,6 +66,8 @@ pub struct TermState {
     echo: String,
     /// A Tab waiting for zsh's matches: the input it was asked for.
     comp_req: Option<(String, usize)>,
+    /// The shell is taking long to start (a question from a startup file?): show its screen.
+    pub slow_start: bool,
     /// zsh's line editor is waiting for input (it switched bracketed paste on, or time passed).
     zle_ready: bool,
 }
@@ -348,11 +350,11 @@ impl App {
 
     /// The pane shows the terminal screen rather than blocks (full-screen program, plain shell).
     pub fn screen_mode(&self, sid: u32) -> bool {
-        self.term(sid).map(|t| t.raw || t.vt.alt_screen()).unwrap_or(false)
+        self.term(sid).map(|t| t.raw || t.vt.alt_screen() || (t.slow_start && t.phase == Phase::Starting)).unwrap_or(false)
     }
     /// Keys go to the terminal rather than the UI's line editor.
     pub fn raw_keys(&self, sid: u32) -> bool {
-        self.term(sid).map(|t| t.exited.is_none() && (t.raw || matches!(t.phase, Phase::Sent | Phase::Running) || t.vt.alt_screen())).unwrap_or(false)
+        self.term(sid).map(|t| t.exited.is_none() && (t.raw || matches!(t.phase, Phase::Sent | Phase::Running) || t.vt.alt_screen() || (t.slow_start && t.phase == Phase::Starting))).unwrap_or(false)
     }
     /// A command is running in this pane (the UI prompt is hidden).
     pub fn busy(&self, sid: u32) -> bool {
@@ -387,8 +389,19 @@ impl App {
             echo: String::new(),
             comp_req: None,
             zle_ready: false,
+            slow_start: false,
         }));
         send(json!({ "t": "open", "sid": sid, "rows": rows, "cols": cols, "cwd": cwd }));
+        dom::set_timeout(2500.0, move || {
+            with(|a| {
+                if let Some(t) = a.term_mut(sid) {
+                    if t.phase == Phase::Starting {
+                        t.slow_start = true;
+                        a.refresh_session(sid);
+                    }
+                }
+            })
+        });
     }
     pub fn close_term(&mut self, sid: u32) {
         if let Some(s) = self.sessions.get_mut(&sid) {
@@ -780,7 +793,7 @@ impl App {
                 }
             }
         }
-        let alt = self.term(sid).map(|t| t.raw || t.vt.alt_screen() || matches!(t.phase, Phase::Running | Phase::Sent)).unwrap_or(false);
+        let alt = self.term(sid).map(|t| t.raw || t.vt.alt_screen() || matches!(t.phase, Phase::Running | Phase::Sent) || (t.slow_start && t.phase == Phase::Starting)).unwrap_or(false);
         if alt {
             self.refresh_session(sid);
         }

@@ -238,6 +238,9 @@ pub fn read_history(path: &Path, max: usize) -> Vec<String> {
 // ── Startup files ──
 
 const ZSHENV: &str = r#"# termindows: load the user's zsh startup files from their own ZDOTDIR.
+# The system zshrc's compinit can stop to ask about insecure directories; the integration runs
+# compinit -u itself when the user's files did not.
+skip_global_compinit=1
 __tw_dir=$ZDOTDIR
 ZDOTDIR=${TERMINDOWS_USER_ZDOTDIR:-$HOME}
 [[ -r $ZDOTDIR/.zshenv ]] && builtin source $ZDOTDIR/.zshenv
