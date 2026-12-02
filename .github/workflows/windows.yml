@@ -64,10 +64,10 @@ jobs:
       - name: zsh's own test suite (make check) under MSYS2, outside and inside termindows
         shell: pwsh
         run: |
-          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed gcc make patch ncurses-devel libiconv-devel util-linux
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed gcc make patch autoconf ncurses-devel libiconv-devel util-linux
           $env:MSYSTEM = 'MSYS'; $env:CHERE_INVOKING = '1'
           # Ubuntu's zsh 5.9 sources and patches (they build against current ncurses).
-          C:\msys64\usr\bin\bash.exe -lc "set -e; curl -fsSLO http://archive.ubuntu.com/ubuntu/pool/main/z/zsh/zsh_5.9.orig.tar.xz; curl -fsSLO http://archive.ubuntu.com/ubuntu/pool/main/z/zsh/zsh_5.9-6ubuntu2.debian.tar.xz; tar xf zsh_5.9.orig.tar.xz; tar xf zsh_5.9-6ubuntu2.debian.tar.xz -C zsh-5.9 --exclude='*.bug-script'; cd zsh-5.9; for p in `$(cat debian/patches/series); do patch -s -p1 < debian/patches/`$p; done; ./configure -q --with-tcsetpgrp > /dev/null; make -s -j4 > /dev/null; ls -la Src/zsh.exe"
+          C:\msys64\usr\bin\bash.exe -lc "set -e; curl -fsSLO http://archive.ubuntu.com/ubuntu/pool/main/z/zsh/zsh_5.9.orig.tar.xz; curl -fsSLO http://archive.ubuntu.com/ubuntu/pool/main/z/zsh/zsh_5.9-6ubuntu2.debian.tar.xz; tar xf zsh_5.9.orig.tar.xz; tar xf zsh_5.9-6ubuntu2.debian.tar.xz -C zsh-5.9 --exclude='*.bug-script'; cd zsh-5.9; for p in `$(cat debian/patches/series); do patch -s -p1 < debian/patches/`$p; done; ./Util/preconfig; ./configure -q --with-tcsetpgrp > /dev/null; make -s -j4 > /dev/null; ls -la Src/zsh.exe"
           # Outside: make check in a plain MSYS2 pseudo-terminal (script), the reference.
           C:\msys64\usr\bin\bash.exe -lc "script -qec 'make -C zsh-5.9 check' /dev/null > suite-outside.log 2>&1; grep -E 'successful test script' suite-outside.log"
       - name: zsh's own test suite inside termindows (ConPTY)
