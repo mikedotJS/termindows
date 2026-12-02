@@ -127,7 +127,7 @@ jobs:
       - name: Unpack the build; MSYS2's zsh and the test scripts of its exact sources
         shell: pwsh
         run: |
-          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh vim less procps-ng util-linux diffutils zstd
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh vim less procps-ng util-linux diffutils zstd patch
           $env:MSYSTEM = 'MSYS'; $env:CHERE_INVOKING = '1'
           # MSYS2's source package for the installed zsh: upstream tarball + MSYS2's patches.
           C:\msys64\usr\bin\bash.exe -lc "set -e; tar -xf win-build.tar; v=`$(pacman -Q zsh | cut -d' ' -f2); u=`${v%-*}; zsh --version; curl -fsSLO https://repo.msys2.org/msys/sources/zsh-`$v.src.tar.zst; mkdir srcpkg; tar -xf zsh-`$v.src.tar.zst -C srcpkg; tar -xf srcpkg/zsh/zsh-`$u.tar.xz; mv zsh-`$u zsh-src; cd zsh-src; patch -s -p0 -i ../srcpkg/zsh/Makefile.in.patch; for p in add-pwd-W-option msysize zsh-5.0.6-1 msys-symlink-hack fix-no-mmap-fallback; do patch -s -p1 -i ../srcpkg/zsh/`$p.patch; done; ls Test/*.ztst | wc -l"
