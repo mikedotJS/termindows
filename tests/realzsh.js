@@ -28,7 +28,7 @@ const FONT_CACHE = new Map();
 const ARGS = ['--disable-gpu', '--disable-gpu-compositing', '--disable-partial-raster', '--num-raster-threads=1', '--disable-threaded-scrolling', '--disable-threaded-animation', '--enable-prefer-compositing-to-lcd-text', '--force-color-profile=srgb', '--font-render-hinting=none'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** A path as zsh writes it: `C:\\x\\y` → `/c/x/y` under MSYS2. */
-const shPath = (p) => (WIN ? '/' + p[0].toLowerCase() + p.slice(2).replace(/\\/g, '/') : p);
+const shPath = (p) => (WIN && /^[A-Za-z]:/.test(p) ? '/' + p[0].toLowerCase() + p.slice(2).replace(/\\/g, '/') : p.replace(/\\/g, '/'));
 
 function decode(buf) {
   let p = 8, w, h, ct, idat = [];
