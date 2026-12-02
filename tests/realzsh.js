@@ -27,6 +27,8 @@ const T0 = new Date('2026-12-01T22:30:00+01:00').getTime();
 const FONT_CACHE = new Map();
 const ARGS = ['--disable-gpu', '--disable-gpu-compositing', '--disable-partial-raster', '--num-raster-threads=1', '--disable-threaded-scrolling', '--disable-threaded-animation', '--enable-prefer-compositing-to-lcd-text', '--force-color-profile=srgb', '--font-render-hinting=none'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** A path as zsh writes it: `C:\\x\\y` → `/c/x/y` under MSYS2. */
+const shPath = (p) => (WIN ? '/' + p[0].toLowerCase() + p.slice(2).replace(/\\/g, '/') : p);
 
 function decode(buf) {
   let p = 8, w, h, ct, idat = [];
@@ -89,7 +91,9 @@ function gitEnv(cwd, extra, ...args) {
 
 /** Starts termindows-host and bridges a page's IPC to it. */
 async function bridge(page, env, rewriteMs) {
-  const host = spawn(HOST, [], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, ...env } });
+  const full = { ...process.env, ...env };
+  for (const k of Object.keys(full)) if (full[k] === null) delete full[k];
+  const host = spawn(HOST, [], { stdio: ['pipe', 'pipe', 'inherit'], env: full });
   let buf = '';
   const queue = [];
   let flushing = false;
@@ -182,7 +186,7 @@ async function pixel(browser) {
   mockFiles(home);
   fs.mkdirSync(rc);
   // The real startup file: history = the mock-up's starting history; nothing else.
-  fs.writeFileSync(path.join(rc, '.zshrc'), `HISTFILE=${rc}/.zsh_history\nSAVEHIST=100\nHISTSIZE=100\n`);
+  fs.writeFileSync(path.join(rc, '.zshrc'), `HISTFILE=${shPath(rc)}/.zsh_history\nSAVEHIST=100\nHISTSIZE=100\n`);
   fs.writeFileSync(path.join(rc, '.zsh_history'), HIST0.map((h, i) => `: ${1700000000 + i}:0;${h}`).join('\n') + '\n');
   const repo = path.join(home, 'projects/termindows');
   // The mock-up lists main, feat/conpty, fix/unicode-width: oldest tip first.
@@ -268,7 +272,9 @@ async function pixel(browser) {
 // ── func: real zsh commands ──
 async function func(browser) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-func-'));
-  const env = {};
+  // On Windows the workflow wrote the .zshrc in the MSYS2 home: let MSYS2 pick its own HOME
+  // (a HOME inherited from Git Bash or the runner points at the Windows profile instead).
+  const env = WIN ? { HOME: null } : {};
   if (!WIN) {
     // On Linux the test brings its own .zshrc; on Windows the workflow wrote one in the MSYS2 home.
     const rc = path.join(tmp, 'rc');
@@ -380,11 +386,11 @@ async function func(browser) {
     if (!(await have(cmd))) { console.log(`- ${cmd}: not installed here, skipped`); continue; }
     await p.keyboard.type(line);
     await p.keyboard.press('Enter');
-    await sleep(2000);
+    await sleep(cmd === 'top' ? 4000 : 2000);
     // Full-screen programs use the alternate screen, or redraw the main one (top on some systems).
     const s = await p.evaluate(() => (document.querySelector('#out .tscr') || [...document.querySelectorAll('#out .blk')].pop() || document.body).innerText);
     if (cmd === 'man' && /No manual entry|man: can't|not found|minimized/i.test(s)) { console.log('- man: no manual pages installed here, skipped'); await waitPrompt(p); continue; }
-    await ok(`${cmd} draws its screen`, check.test(s), s.slice(0, 120));
+    await ok(`${cmd} draws its screen`, check.test(s), s.slice(0, 300));
     if (quit) await p.keyboard.press(quit);
     else { await p.keyboard.type('nano text'); await p.keyboard.press('Control+o'); await sleep(300); await p.keyboard.press('Enter'); await sleep(300); await p.keyboard.press('Control+x'); }
     await waitPrompt(p);
