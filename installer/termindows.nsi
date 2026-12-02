@@ -174,7 +174,8 @@ Section "Claude Code" SecClaude
   DetailPrint "Installing Claude Code"
   ; The 64-bit PowerShell (Sysnative: this installer is a 32-bit process, whose plain powershell
   ; is the 32-bit one, which Claude Code's script refuses).
-  nsExec::ExecToLog `"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "$$ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol='Tls12'; irm https://claude.ai/install.ps1 | iex"`
+  ; Its output goes to %TEMP%\termindows-claude-install.log (a silent install shows nothing).
+  nsExec::ExecToLog `"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "& { $$ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol='Tls12'; [Environment]::Is64BitProcess; irm https://claude.ai/install.ps1 | iex } *> '$TEMP\termindows-claude-install.log'"`
   Pop $0
   ${If} ${FileExists} "$PROFILE\.local\bin\claude.exe"
     DetailPrint "Claude Code installed"
