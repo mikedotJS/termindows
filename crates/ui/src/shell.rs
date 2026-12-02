@@ -502,6 +502,9 @@ impl App {
         let words: Vec<&str> = re_ws().split(&b).collect();
         let w = words.last().copied().unwrap_or("").to_string();
         let mut items: Vec<String>;
+        if words[0] != "theme" && self.zsh_complete(id, &buf, pos) {
+            return;
+        }
         if self.real.is_some() && words.len() > 1 && words[0] != "theme" {
             // Real shell: the host lists the real folder; the reply comes back to `complete_with`.
             if let Some(rcwd) = self.sess(id).rcwd.clone() {

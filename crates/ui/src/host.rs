@@ -64,6 +64,8 @@ pub struct TermState {
     done: Option<Done>,
     /// The line sent to the shell, which its line editor echoes before the output.
     echo: String,
+    /// A Tab waiting for zsh's matches: the input it was asked for.
+    comp_req: Option<(String, usize)>,
     /// zsh's line editor is waiting for input (it switched bracketed paste on, or time passed).
     zle_ready: bool,
 }
@@ -383,6 +385,7 @@ impl App {
             paint_due: false,
             done: None,
             echo: String::new(),
+            comp_req: None,
             zle_ready: false,
         }));
         send(json!({ "t": "open", "sid": sid, "rows": rows, "cols": cols, "cwd": cwd }));
@@ -482,6 +485,22 @@ impl App {
         // Until the shell says where the output starts, assume the line after the prompt
         // (a parse error or a continuation prompt shows there).
         t.start = t.vt.primary().cursor_abs() + 1;
+    }
+
+    /// Tab with a real zsh: asks zsh's completion system for the matches of the word before the
+    /// cursor (they come back in an `M` mark). False when the shell cannot be asked now.
+    pub fn zsh_complete(&mut self, id: u32, buf: &str, pos: usize) -> bool {
+        let Some(t) = self.term(id) else { return false };
+        if t.raw || t.phase != Phase::Prompt || !t.zle_ready || !t.queue.is_empty() {
+            return false;
+        }
+        let before = crate::util::cslice(buf, 0, pos);
+        let t = self.term_mut(id).unwrap();
+        // The previous block is final: the line editor is about to draw on its own line.
+        t.done = None;
+        t.comp_req = Some((buf.to_string(), pos));
+        send(json!({ "t": "write", "sid": id, "data": format!("\x1b[200~{before}\x1b[201~\x1b[6973~") }));
+        true
     }
 
     /// Keyboard input for a running program.
@@ -671,6 +690,23 @@ impl App {
                 self.refresh_session(sid);
                 if self.cur_sid() == Some(sid) {
                     self.focus_kb();
+                }
+            }
+            Some("M") => {
+                let raw = f.collect::<Vec<_>>().join(";");
+                let Some((buf, pos)) = self.term_mut(sid).and_then(|t| t.comp_req.take()) else { return };
+                let before = crate::util::cslice(&buf, 0, pos);
+                let w = before.rsplit(|c: char| c == ' ' || c == '\t').next().unwrap_or("").to_string();
+                let mut items: Vec<String> = vec![];
+                for m in raw.split('\u{1f}') {
+                    if !m.is_empty() && m.starts_with(&w) && !items.iter().any(|x| x == m) {
+                        items.push(m.to_string());
+                    }
+                }
+                items.truncate(200);
+                self.complete_with(sid, &buf, pos, items);
+                if self.cur_sid() == Some(sid) {
+                    self.render_live();
                 }
             }
             Some("H") => {

@@ -7,6 +7,7 @@
 
 #![windows_subsystem = "windows"]
 
+mod host;
 mod pty;
 mod shell;
 
@@ -49,6 +50,10 @@ enum Cmd {
 fn main() -> wry::Result<()> {
     let event_loop = EventLoopBuilder::<Cmd>::with_user_event().build();
     let proxy = event_loop.create_proxy();
+    let page = std::sync::Mutex::new(proxy.clone());
+    let out: host::Sender = std::sync::Arc::new(move |s| {
+        let _ = page.lock().unwrap().send_event(Cmd::ToPage(s));
+    });
     let window = WindowBuilder::new()
         .with_title("Termindows")
         .with_inner_size(LogicalSize::new(1040.0, 664.0))
@@ -77,7 +82,7 @@ fn main() -> wry::Result<()> {
                 "max" => Cmd::ToggleMaximize,
                 "close" => Cmd::Close,
                 _ => {
-                    on_message(body, &proxy);
+                    host::on_message(body, &out);
                     return;
                 }
             };
@@ -102,9 +107,7 @@ fn main() -> wry::Result<()> {
             Event::UserEvent(Cmd::Minimize) => window.set_minimized(true),
             Event::UserEvent(Cmd::ToggleMaximize) => window.set_maximized(!window.is_maximized()),
             Event::UserEvent(Cmd::Close) | Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
-                for (_, p) in PTYS.lock().unwrap().drain() {
-                    p.kill();
-                }
+                host::kill_all();
                 *control_flow = ControlFlow::Exit
             }
             Event::UserEvent(Cmd::ToPage(json)) => {
@@ -115,99 +118,3 @@ fn main() -> wry::Result<()> {
     });
 }
 
-/// The panes' pseudo-terminals, by session id.
-static PTYS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<u64, pty::Pty>>> = std::sync::LazyLock::new(Default::default);
-static SHELL: std::sync::LazyLock<shell::Shell> = std::sync::LazyLock::new(shell::find_shell);
-
-/// JSON messages from the page:
-/// `init`, `open {sid,rows,cols,cwd}`, `write {sid,data}`, `resize {sid,rows,cols}`, `close {sid}`,
-/// `place {sid,pwd}` (branch and OS path of the shell's folder), `hist {sid,path}`, `complete {..}`.
-fn on_message(body: &str, proxy: &tao::event_loop::EventLoopProxy<Cmd>) {
-    use serde_json::{json, Value};
-    let Ok(msg) = serde_json::from_str::<Value>(body) else { return };
-    let send = |p: &tao::event_loop::EventLoopProxy<Cmd>, v: Value| {
-        let _ = p.send_event(Cmd::ToPage(v.to_string()));
-    };
-    let sh = &*SHELL;
-    let sid = msg["sid"].as_u64().unwrap_or(0);
-    match msg["t"].as_str() {
-        Some("init") => {
-            let home = shell::home();
-            send(
-                proxy,
-                json!({
-                    "t": "init",
-                    "shell": sh.name,
-                    "version": shell::version(sh),
-                    "home": home.to_string_lossy(),
-                    "integrated": sh.kind != shell::Kind::Other,
-                    "cmds": shell::commands(sh),
-                    "skipSetup": std::env::var_os("TERMINDOWS_SKIP_SETUP").is_some(),
-                }),
-            );
-        }
-        Some("open") => {
-            let rows = msg["rows"].as_u64().unwrap_or(24) as u16;
-            let cols = msg["cols"].as_u64().unwrap_or(80) as u16;
-            let cwd = msg["cwd"].as_str().map(std::path::PathBuf::from).filter(|p| p.is_dir()).unwrap_or_else(shell::home);
-            let (args, env) = shell::launch(sh);
-            let spawn = pty::Spawn { program: &sh.path, args: &args, cwd: &cwd, env: &env, rows, cols };
-            let (p1, p2) = (proxy.clone(), proxy.clone());
-            let res = pty::Pty::spawn(
-                &spawn,
-                move |data| {
-                    // TERMINDOWS_PTY_LOG=<file>: every byte the terminal receives, for debugging.
-                    if let Some(path) = std::env::var_os("TERMINDOWS_PTY_LOG") {
-                        use std::io::Write;
-                        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-                            let _ = writeln!(f, "[{sid}] {:?}", data);
-                        }
-                    }
-                    let _ = p1.send_event(Cmd::ToPage(json!({ "t": "pty", "sid": sid, "data": data }).to_string()));
-                },
-                move |code| {
-                    PTYS.lock().unwrap().remove(&sid);
-                    let _ = p2.send_event(Cmd::ToPage(json!({ "t": "exit", "sid": sid, "code": code }).to_string()));
-                },
-            );
-            match res {
-                Ok(p) => {
-                    PTYS.lock().unwrap().insert(sid, p);
-                }
-                Err(e) => {
-                    send(proxy, json!({ "t": "pty", "sid": sid, "data": format!("termindows: cannot start {}: {e}\r\n", sh.path.display()) }));
-                    send(proxy, json!({ "t": "exit", "sid": sid, "code": 127 }));
-                }
-            }
-        }
-        Some("write") => {
-            if let Some(p) = PTYS.lock().unwrap().get(&sid) {
-                p.write(msg["data"].as_str().unwrap_or("").as_bytes());
-            }
-        }
-        Some("resize") => {
-            if let Some(p) = PTYS.lock().unwrap().get(&sid) {
-                p.resize(msg["rows"].as_u64().unwrap_or(24) as u16, msg["cols"].as_u64().unwrap_or(80) as u16);
-            }
-        }
-        Some("close") => {
-            if let Some(p) = PTYS.lock().unwrap().remove(&sid) {
-                p.kill();
-            }
-        }
-        Some("place") => {
-            let native = shell::native_path(sh, msg["pwd"].as_str().unwrap_or(""));
-            send(proxy, json!({ "t": "place", "sid": sid, "native": native.to_string_lossy(), "branch": shell::git_branch(&native) }));
-        }
-        Some("hist") => {
-            let path = shell::native_path(sh, msg["path"].as_str().unwrap_or(""));
-            send(proxy, json!({ "t": "hist", "sid": sid, "lines": shell::read_history(&path, 2000) }));
-        }
-        Some("complete") => {
-            let cwd = std::path::PathBuf::from(msg["cwd"].as_str().unwrap_or("."));
-            let items = shell::complete(sh, &cwd, &shell::home(), msg["word"].as_str().unwrap_or(""), msg["dirs"].as_bool().unwrap_or(false));
-            send(proxy, json!({ "t": "comp", "sid": msg["sid"], "buf": msg["buf"], "pos": msg["pos"], "items": items }));
-        }
-        _ => {}
-    }
-}

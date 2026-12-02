@@ -1,0 +1,112 @@
+//! The host side of the terminal: one pseudo-terminal per pane, driven by JSON messages from the
+//! UI and answering with JSON messages for it. The desktop app routes them through the WebView's
+//! IPC; `termindows-host` (src/bin) speaks the same protocol over stdin/stdout, for tests.
+
+use crate::{pty, shell};
+use serde_json::{json, Value};
+use std::sync::Arc;
+
+/// Where messages for the page go.
+pub type Sender = Arc<dyn Fn(String) + Send + Sync>;
+
+/// The panes' pseudo-terminals, by session id.
+pub static PTYS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<u64, pty::Pty>>> = std::sync::LazyLock::new(Default::default);
+static SHELL: std::sync::LazyLock<shell::Shell> = std::sync::LazyLock::new(shell::find_shell);
+
+/// JSON messages from the page:
+/// `init`, `open {sid,rows,cols,cwd}`, `write {sid,data}`, `resize {sid,rows,cols}`, `close {sid}`,
+/// `place {sid,pwd}` (branch and OS path of the shell's folder), `hist {sid,path}`, `complete {..}`.
+pub fn on_message(body: &str, out: &Sender) {
+    let Ok(msg) = serde_json::from_str::<Value>(body) else { return };
+    let send = |o: &Sender, v: Value| o(v.to_string());
+    let proxy = out;
+    let sh = &*SHELL;
+    let sid = msg["sid"].as_u64().unwrap_or(0);
+    match msg["t"].as_str() {
+        Some("init") => {
+            let home = shell::home();
+            send(
+                proxy,
+                json!({
+                    "t": "init",
+                    "shell": sh.name,
+                    "version": shell::version(sh),
+                    "home": home.to_string_lossy(),
+                    "integrated": sh.kind != shell::Kind::Other,
+                    "cmds": shell::commands(sh),
+                    "skipSetup": std::env::var_os("TERMINDOWS_SKIP_SETUP").is_some(),
+                }),
+            );
+        }
+        Some("open") => {
+            let rows = msg["rows"].as_u64().unwrap_or(24) as u16;
+            let cols = msg["cols"].as_u64().unwrap_or(80) as u16;
+            let cwd = msg["cwd"].as_str().map(std::path::PathBuf::from).filter(|p| p.is_dir()).unwrap_or_else(shell::home);
+            let (args, env) = shell::launch(sh);
+            let spawn = pty::Spawn { program: &sh.path, args: &args, cwd: &cwd, env: &env, rows, cols };
+            let (p1, p2) = (out.clone(), out.clone());
+            let res = pty::Pty::spawn(
+                &spawn,
+                move |data| {
+                    // TERMINDOWS_PTY_LOG=<file>: every byte the terminal receives, for debugging.
+                    if let Some(path) = std::env::var_os("TERMINDOWS_PTY_LOG") {
+                        use std::io::Write;
+                        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                            let _ = writeln!(f, "[{sid}] {:?}", data);
+                        }
+                    }
+                    p1(json!({ "t": "pty", "sid": sid, "data": data }).to_string());
+                },
+                move |code| {
+                    PTYS.lock().unwrap().remove(&sid);
+                    p2(json!({ "t": "exit", "sid": sid, "code": code }).to_string());
+                },
+            );
+            match res {
+                Ok(p) => {
+                    PTYS.lock().unwrap().insert(sid, p);
+                }
+                Err(e) => {
+                    send(proxy, json!({ "t": "pty", "sid": sid, "data": format!("termindows: cannot start {}: {e}\r\n", sh.path.display()) }));
+                    send(proxy, json!({ "t": "exit", "sid": sid, "code": 127 }));
+                }
+            }
+        }
+        Some("write") => {
+            if let Some(p) = PTYS.lock().unwrap().get(&sid) {
+                p.write(msg["data"].as_str().unwrap_or("").as_bytes());
+            }
+        }
+        Some("resize") => {
+            if let Some(p) = PTYS.lock().unwrap().get(&sid) {
+                p.resize(msg["rows"].as_u64().unwrap_or(24) as u16, msg["cols"].as_u64().unwrap_or(80) as u16);
+            }
+        }
+        Some("close") => {
+            if let Some(p) = PTYS.lock().unwrap().remove(&sid) {
+                p.kill();
+            }
+        }
+        Some("place") => {
+            let native = shell::native_path(sh, msg["pwd"].as_str().unwrap_or(""));
+            send(proxy, json!({ "t": "place", "sid": sid, "native": native.to_string_lossy(), "branch": shell::git_branch(&native) }));
+        }
+        Some("hist") => {
+            let path = shell::native_path(sh, msg["path"].as_str().unwrap_or(""));
+            send(proxy, json!({ "t": "hist", "sid": sid, "lines": shell::read_history(&path, 2000) }));
+        }
+        Some("complete") => {
+            let cwd = std::path::PathBuf::from(msg["cwd"].as_str().unwrap_or("."));
+            let items = shell::complete(sh, &cwd, &shell::home(), msg["word"].as_str().unwrap_or(""), msg["dirs"].as_bool().unwrap_or(false));
+            send(proxy, json!({ "t": "comp", "sid": msg["sid"], "buf": msg["buf"], "pos": msg["pos"], "items": items }));
+        }
+        _ => {}
+    }
+}
+
+/// Ends every shell (the window is closing).
+pub fn kill_all() {
+    for (_, p) in PTYS.lock().unwrap().drain() {
+        p.kill();
+    }
+}

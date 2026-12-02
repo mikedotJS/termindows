@@ -22,6 +22,10 @@ jobs:
           rustup target add wasm32-unknown-unknown
           cargo install wasm-bindgen-cli --version 0.2.130 --locked
 
+      - name: Emulator unit tests
+        shell: bash
+        run: cargo test -p termindows-vt
+
       - name: Build the web UI (Rust → WASM)
         shell: bash
         run: ./build.sh
@@ -44,11 +48,18 @@ jobs:
       - name: Install zsh and vim in MSYS2, with a .zshrc
         shell: pwsh
         run: |
-          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh vim
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh vim nano less procps-ng util-linux
           $home2 = "C:\msys64\home\$env:USERNAME"
           New-Item -ItemType Directory -Force -Path $home2 | Out-Null
           Set-Content -NoNewline -Path "$home2\.zshrc" -Value "export TW_RC_LOADED=yes`nalias ll='ls -la --color=always'`ngreet() { echo `"hello from .zshrc, `$1`" }`nHISTFILE=~/.zsh_history`nSAVEHIST=1000`nHISTSIZE=1000`nsetopt inc_append_history`n"
           Get-Content "$home2\.zshrc"
+
+      - name: Real zsh (MSYS2, ConPTY) behind the UI, pixel and functional checks
+        shell: bash
+        run: |
+          ./target/release/termindows-serve.exe . 8765 &
+          sleep 2
+          node tests/realzsh.js http://127.0.0.1:8765 tests/out-realzsh all
 
       - name: Run the app with the real shell
         shell: pwsh
@@ -63,4 +74,5 @@ jobs:
             tests/out/
             tests/out-terminal/
             tests/out-terminal-conpty/
+            tests/out-realzsh/
           if-no-files-found: ignore

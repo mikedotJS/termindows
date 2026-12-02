@@ -1,0 +1,53 @@
+# Linux: emulator unit tests, the pixel suites (web build vs reference, real terminal vs mock-up
+# with canned bytes and with a real zsh) and the real-zsh functional checks.
+name: linux
+
+on:
+  push:
+    branches: ["claude/**", "main"]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Packages (zsh and the programs the checks drive; WebKitGTK to build the app)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh vim nano less procps man-db libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev
+
+      - name: Rust toolchain
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+
+      - name: Emulator unit tests
+        run: cargo test -p termindows-vt
+
+      - name: Build
+        run: |
+          ./build.sh
+          cargo build --release -p termindows -p termindows-serve
+
+      - name: Pixel suites and real-zsh checks
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          ./target/release/termindows-serve . 8765 &
+          sleep 2
+          node tests/pixel.js http://127.0.0.1:8765 tests/out
+          node tests/terminal.js http://127.0.0.1:8765 tests/out-terminal
+          CONPTY=1 node tests/terminal.js http://127.0.0.1:8765 tests/out-terminal-conpty
+          node tests/realzsh.js http://127.0.0.1:8765 tests/out-realzsh all
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-run
+          path: tests/out*/
+          if-no-files-found: ignore

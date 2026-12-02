@@ -280,6 +280,33 @@ zle_highlight=(${zle_highlight:#paste:*} paste:none)
 precmd_functions=(__tw_precmd ${precmd_functions:#__tw_precmd})
 preexec_functions=(${preexec_functions:#__tw_preexec} __tw_preexec)
 precmd_functions+=(__tw_noprompt)
+
+# Tab in termindows: zsh's own completion system (compsys) runs on the line termindows sends,
+# with compadd capturing the matches instead of inserting them; they go back in a mark.
+(( ${+functions[compdef]} )) || { autoload -Uz compinit && compinit -u -d "${TMPDIR:-/tmp}/.termindows-zcompdump-${UID:-0}" }
+__tw_complete() {
+  typeset -ga __tw_hits
+  __tw_hits=()
+  compadd() {
+    if [[ ${@[1,(i)(-|--)]} == *-(O|A|D)\ * ]]; then builtin compadd "$@"; return $?; fi
+    local -a __h apre hpre hsuf asuf
+    builtin compadd -A __h "$@"
+    (( $#__h )) || return 1
+    zparseopts -E P:=apre p:=hpre S:=asuf s:=hsuf
+    local i d
+    for i in {1..$#__h}; do
+      d=
+      [[ -z ${hsuf[2]}${asuf[2]} && -d ${${hpre[2]}/#\~/$HOME}$__h[$i] ]] && d=/
+      __tw_hits+=("$IPREFIX${apre[2]}${hpre[2]}$__h[$i]$d${hsuf[2]}${asuf[2]}")
+    done
+  }
+  zle complete-word
+  unfunction compadd
+  BUFFER= CURSOR=0
+  __tw_mark "M;${(pj:\x1f:)${(u)__tw_hits}}"
+}
+zle -N __tw_complete
+bindkey '\e[6973~' __tw_complete
 "#;
 
 const ZLOGIN: &str = r#"ZDOTDIR=$TERMINDOWS_USER_ZDOTDIR
