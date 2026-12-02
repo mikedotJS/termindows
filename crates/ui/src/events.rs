@@ -33,6 +33,23 @@ fn zsh_key(a: &mut App, e: &KeyboardEvent) {
     if e.ctrl_key() && e.shift_key() {
         return;
     }
+    if a.raw_keys(sid) {
+        // A program is running: keys go to the terminal. Plain characters arrive via `input`.
+        let printable = k.chars().count() == 1 && !e.ctrl_key() && !e.alt_key() && !e.meta_key();
+        if printable || matches!(k.as_str(), "Shift" | "Control" | "Alt" | "Meta" | "CapsLock" | "Dead" | "Process" | "Unidentified") {
+            return;
+        }
+        if e.ctrl_key() && (k == "c" || k == "C") && !dom::selection_text().is_empty() {
+            return;
+        }
+        if e.ctrl_key() && (k == "v" || k == "V") {
+            return;
+        }
+        if a.term_key(sid, &k, e.ctrl_key(), e.alt_key(), e.shift_key()) {
+            e.prevent_default();
+        }
+        return;
+    }
     if k == "Tab" {
         e.prevent_default();
         let s = a.sess_mut(sid);
@@ -71,11 +88,6 @@ fn zsh_key(a: &mut App, e: &KeyboardEvent) {
     }
     if e.ctrl_key() && kl == "c" && dom::selection_text().is_empty() {
         e.prevent_default();
-        // Real shell: Ctrl+C stops the command still running in this pane.
-        if let Some(run) = a.sess(sid).blocks.iter().rev().find_map(|b| b.run_id) {
-            dom::ipc(&format!(r#"{{"t":"kill","id":{run}}}"#));
-            return;
-        }
         let buf = a.sess(sid).buf.clone();
         let body = format!("{}<span class=\"m\">^C</span>", a.hl(&buf));
         let prompt = a.prompt_for(sid, &body, &Meta { code: 130, dur: 0, t: dom::now() });
@@ -176,6 +188,10 @@ pub fn wire() {
             let Some(sid) = a.cur_sid() else { return };
             if a.sess(sid).cc.is_some() {
                 a.cc_input(&v);
+                return;
+            }
+            if a.raw_keys(sid) {
+                a.term_text(sid, &v, false);
                 return;
             }
             let t = v.replace("\r\n", "").replace('\n', "");
@@ -627,6 +643,10 @@ pub fn wire() {
         let t = e.clipboard_data().and_then(|d| d.get_data("text").ok()).unwrap_or_default();
         if !t.is_empty() {
             with(|a| {
+                if let Some(sid) = a.cur_sid().filter(|s| a.raw_keys(*s)) {
+                    a.term_text(sid, &t, true);
+                    return;
+                }
                 a.clip = t.clone();
                 a.paste_text(&t);
             });
@@ -744,6 +764,7 @@ pub fn watch_term_size() {
         with(|a| {
             a.cw_cache = 0.0;
             a.render_status();
+            a.sync_term_sizes();
         })
     });
     let ro = web_sys::ResizeObserver::new(cb.as_ref().unchecked_ref()).unwrap();

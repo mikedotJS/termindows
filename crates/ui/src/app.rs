@@ -12,9 +12,8 @@ pub struct Block {
     pub code: i32,
     pub prompt: String,
     pub out: String,
-    /// Real shell (desktop app): the running command's id, its raw output and the prompt snapshot.
+    /// Real terminal (desktop app): the running command's id and the prompt it started under.
     pub run_id: Option<u64>,
-    pub raw: String,
     pub snap: Option<Snap>,
 }
 
@@ -32,7 +31,8 @@ pub struct Real {
     pub shell: String,
     pub home: String,
     pub home_disp: Vec<String>,
-    pub home_branch: Option<String>,
+    /// The shell marks its commands (zsh/bash integration); without it panes show a plain screen.
+    pub integrated: bool,
 }
 
 pub struct Comp {
@@ -61,6 +61,8 @@ pub struct Session {
     /// Desktop app: the real working directory and git branch.
     pub rcwd: Option<String>,
     pub branch: Option<String>,
+    /// Desktop app: the pane's pseudo-terminal.
+    pub term: Option<Box<crate::host::TermState>>,
 }
 
 /// A pane tree; leaves hold session ids. Split ids are assigned lazily on first layout, like the mock-up.
@@ -181,6 +183,8 @@ pub struct App {
     pub ob_gen: u32,
     pub real: Option<Real>,
     pub exec_id: u64,
+    /// Desktop app: the folder the next pane opens in (a split opens where its neighbour is).
+    pub next_term_cwd: Option<String>,
 }
 
 thread_local! {
@@ -239,6 +243,7 @@ impl App {
             ob_gen: 0,
             real: None,
             exec_id: 0,
+            next_term_cwd: None,
         }
     }
 
@@ -264,10 +269,18 @@ impl App {
             motd: String::new(),
             draft: String::new(),
             cc: None,
-            rcwd: self.real.as_ref().map(|r| r.home.clone()),
-            branch: self.real.as_ref().and_then(|r| r.home_branch.clone()),
+            rcwd: None,
+            branch: None,
+            term: None,
         };
         self.sessions.insert(id, s);
+        if self.real.is_some() {
+            if let Some(m) = crate::host::real_motd() {
+                self.sess_mut(id).motd = m;
+            }
+            let cwd = self.next_term_cwd.take();
+            self.open_term(id, cwd);
+        }
         id
     }
     pub fn new_session(&mut self, cwd: Option<Vec<String>>) -> u32 {

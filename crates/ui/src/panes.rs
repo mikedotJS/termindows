@@ -71,12 +71,15 @@ impl App {
         if s.cc.is_some() {
             return format!(r#"<div class="ccv">{}</div>"#, self.cc_html(sid));
         }
+        if self.screen_mode(sid) {
+            return self.screen_html(sid);
+        }
         let body = format!("{}<span class=\"cur end\"></span>", self.hl(&s.buf));
         format!(
-            r#"<div>{}{}</div><div class="blk live">{}</div>"#,
+            r#"<div>{}{}</div>{}"#,
             s.motd,
             s.blocks.iter().map(App::block_html).collect::<String>(),
-            self.prompt_for(sid, &body, &Meta { code: s.last, dur: 0, t: dom::now() })
+            if self.busy(sid) { String::new() } else { format!(r#"<div class="blk live">{}</div>"#, self.prompt_for(sid, &body, &Meta { code: s.last, dur: 0, t: dom::now() })) }
         )
     }
     pub fn paint_static(&self, sid: u32) {
@@ -133,9 +136,10 @@ impl App {
         }
         let p = self.cur_sid().unwrap();
         let cwd = self.sess(p).cwd.clone();
+        // Desktop app: the new pane's shell starts where the focused one is.
+        self.next_term_cwd = self.sess(p).rcwd.clone();
         let n = self.make_session(Some(cwd.clone()));
         if self.real.is_some() {
-            // The new pane opens where the focused one is.
             let (rcwd, branch) = (self.sess(p).rcwd.clone(), self.sess(p).branch.clone());
             let s = self.sess_mut(n);
             s.cwd = cwd;
@@ -169,6 +173,7 @@ impl App {
                 dom::clear_interval(h);
             }
         }
+        self.close_term(p);
         if let Tab::Term { sid, tree, fp } = &mut self.tabs[self.cur] {
             let t = remove_leaf(tree.take().unwrap(), p);
             let ls = leaves(&t);
@@ -256,6 +261,7 @@ impl App {
                 if let Some(h) = self.sess(x).cc.as_ref().and_then(|c| c.timer) {
                     dom::clear_interval(h);
                 }
+                self.close_term(x);
             }
         }
         if matches!(self.tabs[i], Tab::Set { .. }) {

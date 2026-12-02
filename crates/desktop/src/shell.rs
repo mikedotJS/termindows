@@ -1,33 +1,47 @@
-//! The real shell behind the UI: runs each command line in zsh (or the best shell available),
-//! streams its output back, tracks the working directory and the git branch.
+//! The shell behind each pane: which one, how it is started, and the small integration that lets
+//! the UI cut its output into command blocks.
 //!
-//! Windows: `C:\msys64\usr\bin\zsh.exe`, then MSYS2 bash, then Git for Windows bash, then `cmd`.
-//! Elsewhere: zsh, then bash, then `sh`. `TERMINDOWS_SHELL` overrides the choice.
+//! zsh starts as an interactive login shell with `ZDOTDIR` pointing at termindows' own startup
+//! files. Each of them loads the user's file of the same name first (`~/.zshenv`, `~/.zprofile`,
+//! `~/.zshrc`, `~/.zlogin`, or under the user's own `ZDOTDIR`), so plugins, aliases, functions,
+//! options and the history file are the user's; the `.zshrc` then adds two hooks that print
+//! private OSC marks around every command. bash gets the same through `--rcfile`.
+//!
+//! Windows: `C:\msys64\usr\bin\zsh.exe`, then MSYS2 bash, then Git for Windows bash, then `cmd`
+//! (without integration). Elsewhere: zsh, then bash, then `sh`. `TERMINDOWS_SHELL` overrides it.
 
-use serde_json::{json, Value};
-use std::io::Read;
-use std::path::{Component, Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::time::Instant;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Kind {
+    Zsh,
+    Bash,
+    Other,
+}
 
 #[derive(Clone, Debug)]
 pub struct Shell {
     pub path: PathBuf,
-    /// `cmd.exe` takes `/C`, POSIX shells take `-c`.
-    pub is_cmd: bool,
+    pub kind: Kind,
     pub name: String,
 }
 
 pub fn find_shell() -> Shell {
     let mk = |p: PathBuf| {
         let stem = p.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
-        Shell { is_cmd: stem == "cmd", name: stem, path: p }
+        let kind = match stem.as_str() {
+            "zsh" => Kind::Zsh,
+            "bash" => Kind::Bash,
+            _ => Kind::Other,
+        };
+        Shell { kind, name: stem, path: p }
     };
     if let Ok(p) = std::env::var("TERMINDOWS_SHELL") {
         return mk(PathBuf::from(p));
     }
     let candidates: &[&str] = if cfg!(windows) {
-        &[r"C:\msys64\usr\bin\zsh.exe", r"C:\msys64\usr\bin\bash.exe", r"C:\Program Files\Git\bin\bash.exe"]
+        &[r"C:\msys64\usr\bin\zsh.exe", r"C:\msys64\usr\bin\bash.exe", r"C:\Program Files\Git\usr\bin\bash.exe", r"C:\Program Files\Git\bin\bash.exe"]
     } else {
         &["/usr/bin/zsh", "/bin/zsh", "/usr/local/bin/zsh", "/opt/homebrew/bin/zsh", "/bin/bash", "/usr/bin/bash"]
     };
@@ -47,26 +61,40 @@ pub fn home() -> PathBuf {
     std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
 }
 
-/// Path as the prompt shows it, as components: `["~", ...]` under home, else `["/", ...]`
-/// (`C:\x` becomes `/c/x`, the MSYS2 spelling).
-pub fn display(p: &Path, home: &Path) -> Vec<String> {
-    if let Ok(rest) = p.strip_prefix(home) {
-        let mut v = vec!["~".to_string()];
-        v.extend(rest.components().map(|c| c.as_os_str().to_string_lossy().into_owned()));
-        return v;
+/// MSYS2/Git root (`C:\msys64`) for a shell in `<root>\usr\bin` or `<root>\bin`.
+pub fn msys_root(shell: &Shell) -> Option<PathBuf> {
+    if !cfg!(windows) || shell.kind == Kind::Other {
+        return None;
     }
-    let mut v = vec!["/".to_string()];
-    for c in p.components() {
-        match c {
-            Component::Prefix(pre) => {
-                let s = pre.as_os_str().to_string_lossy().to_lowercase();
-                v.push(s.trim_end_matches(':').trim_start_matches(r"\\?\").trim_end_matches(':').to_string());
-            }
-            Component::RootDir | Component::CurDir => {}
-            other => v.push(other.as_os_str().to_string_lossy().into_owned()),
-        }
+    let bin = shell.path.parent()?;
+    let up = bin.parent()?;
+    Some(if up.file_name().map(|n| n.eq_ignore_ascii_case("usr")).unwrap_or(false) { up.parent()?.to_path_buf() } else { up.to_path_buf() })
+}
+
+/// A path as the shell sees it → a path for the OS: `/c/x` → `C:\x`, `/home/u` → `C:\msys64\home\u`.
+pub fn native_path(shell: &Shell, p: &str) -> PathBuf {
+    if !cfg!(windows) {
+        return PathBuf::from(p);
     }
-    v
+    let b = p.as_bytes();
+    if b.len() >= 2 && b[0] == b'/' && b[1].is_ascii_alphabetic() && (b.len() == 2 || b[2] == b'/') {
+        return PathBuf::from(format!("{}:\\{}", (b[1] as char).to_ascii_uppercase(), p.get(3..).unwrap_or("").replace('/', "\\")));
+    }
+    match (p.starts_with('/'), msys_root(shell)) {
+        (true, Some(root)) => root.join(p.trim_start_matches('/').replace('/', "\\")),
+        _ => PathBuf::from(p),
+    }
+}
+
+/// `C:\x` → `/c/x`, the spelling MSYS2 programs read.
+fn msys_path(p: &Path) -> String {
+    let s = p.to_string_lossy().replace('\\', "/");
+    let b = s.as_bytes();
+    if b.len() >= 2 && b[1] == b':' {
+        format!("/{}{}", (b[0] as char).to_ascii_lowercase(), &s[2..])
+    } else {
+        s
+    }
 }
 
 /// Current branch from `.git/HEAD` (walking up), or the short commit when detached.
@@ -93,84 +121,22 @@ pub fn git_branch(cwd: &Path) -> Option<String> {
     None
 }
 
-/// Resolves a `cd` argument: `~`, `~/x`, `/c/x` (MSYS2), absolute or relative.
-fn cd_target(arg: &str, cwd: &Path, home: &Path) -> PathBuf {
-    let a = arg.trim().trim_matches(|c| c == '"' || c == '\'');
-    if a.is_empty() || a == "~" {
-        return home.to_path_buf();
-    }
-    if let Some(r) = a.strip_prefix("~/") {
-        return home.join(r);
-    }
-    if cfg!(windows) {
-        let b = a.as_bytes();
-        if b.len() >= 2 && b[0] == b'/' && b[1].is_ascii_alphabetic() && (b.len() == 2 || b[2] == b'/') {
-            return PathBuf::from(format!("{}:\\{}", (b[1] as char).to_ascii_uppercase(), a.get(3..).unwrap_or("").replace('/', "\\")));
-        }
-    }
-    let p = PathBuf::from(a);
-    if p.is_absolute() { p } else { cwd.join(p) }
-}
-
-/// `PATH` for commands: on Windows, an MSYS2 or Git shell started from a GUI app does not get its
-/// own `usr\bin` (ls, git, grep…), so its folder goes first, as a login shell would put it.
-fn child_path(shell: &Shell) -> Option<std::ffi::OsString> {
-    if !cfg!(windows) || shell.is_cmd {
-        return None;
-    }
-    let dir = shell.path.parent()?.to_path_buf();
-    let rest = std::env::var_os("PATH").unwrap_or_default();
-    std::env::join_paths(std::iter::once(dir).chain(std::env::split_paths(&rest))).ok()
-}
-
-/// Command names the shell can run: executables on `PATH` plus the usual builtins and keywords.
-/// The UI uses it to underline unknown commands as you type, like zsh-syntax-highlighting.
-pub fn commands(shell: &Shell) -> Vec<String> {
-    let mut v: Vec<String> = [
-        "alias", "bg", "bindkey", "break", "builtin", "case", "cd", "command", "continue", "declare", "dirs", "disown", "do", "done", "echo", "elif", "else", "esac",
-        "eval", "exec", "exit", "export", "false", "fc", "fg", "fi", "for", "function", "functions", "getopts", "hash", "history", "if", "jobs", "kill", "let",
-        "local", "popd", "print", "printf", "pushd", "pwd", "read", "readonly", "return", "set", "setopt", "shift", "source", "test", "then", "time", "trap",
-        "true", "type", "typeset", "ulimit", "umask", "unalias", "unset", "unsetopt", "until", "wait", "whence", "where", "which", "while", ".", "[", "[[",
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect();
-    let exts = [".exe", ".bat", ".cmd", ".com"];
-    let path = child_path(shell).or_else(|| std::env::var_os("PATH")).unwrap_or_default();
-    for dir in std::env::split_paths(&path) {
-        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
-        for e in rd.flatten() {
-            let name = e.file_name().to_string_lossy().into_owned();
-            if cfg!(windows) {
-                let low = name.to_lowercase();
-                if let Some(x) = exts.iter().find(|x| low.ends_with(*x)) {
-                    v.push(name[..name.len() - x.len()].to_string());
-                }
-                v.push(name);
-            } else {
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::PermissionsExt;
-                    if e.metadata().map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0).unwrap_or(false) {
-                        v.push(name);
-                    }
-                }
-            }
-        }
-    }
-    v.sort();
-    v.dedup();
-    v
-}
-
 /// Tab completion of a path argument: entries of the folder the word points into whose names
 /// start with the rest of it, folders with a trailing `/`, sorted, hidden ones only on a leading dot.
-pub fn complete(cwd: &Path, home: &Path, word: &str, dirs_only: bool) -> Vec<String> {
+pub fn complete(shell: &Shell, cwd: &Path, home: &Path, word: &str, dirs_only: bool) -> Vec<String> {
     let (dir, base) = match word.rfind('/') {
         Some(i) => (&word[..=i], &word[i + 1..]),
         None => ("", word),
     };
-    let folder = if dir.is_empty() { cwd.to_path_buf() } else { cd_target(dir, cwd, home) };
+    let folder = if dir.is_empty() {
+        cwd.to_path_buf()
+    } else if let Some(rest) = dir.strip_prefix("~/") {
+        home.join(rest)
+    } else if dir.starts_with('/') {
+        native_path(shell, dir)
+    } else {
+        cwd.join(dir)
+    };
     let Ok(rd) = std::fs::read_dir(&folder) else { return vec![] };
     let mut v: Vec<String> = rd
         .flatten()
@@ -191,141 +157,209 @@ pub fn complete(cwd: &Path, home: &Path, word: &str, dirs_only: bool) -> Vec<Str
     v
 }
 
-/// What the host reports for a directory: the real path, its display form and the branch.
-pub fn place(p: &Path, home: &Path) -> Value {
-    json!({ "cwd": p.to_string_lossy(), "disp": display(p, home), "branch": git_branch(p) })
-}
-
-/// Runs one command line. `out` receives output chunks as they come; the return value is the
-/// final report (`code`, `ms` and, after `cd`, the new place).
-pub fn run(shell: &Shell, home: &Path, cwd: &Path, line: &str, run_id: Option<u64>, mut out: impl FnMut(String) + Send + 'static) -> Value {
-    let t0 = Instant::now();
-    let trimmed = line.trim();
-    let first = trimmed.split_whitespace().next().unwrap_or("");
-    if first == "cd" {
-        let arg = trimmed[2..].trim();
-        let target = cd_target(arg, cwd, home);
-        return match target.canonicalize() {
-            Ok(p) if p.is_dir() => {
-                let p = strip_verbatim(p);
-                let mut v = place(&p, home);
-                v["code"] = json!(0);
-                v["ms"] = json!(t0.elapsed().as_millis() as u64);
-                v
-            }
-            _ => {
-                out(format!("cd: no such file or directory: {arg}\n"));
-                json!({ "code": 1, "ms": t0.elapsed().as_millis() as u64 })
-            }
-        };
+/// Command names on `PATH` (plus the shell's own bin folders on Windows), for highlighting and Tab.
+/// The shell adds its builtins, aliases and functions through the `N` mark.
+pub fn commands(shell: &Shell) -> Vec<String> {
+    let mut v: Vec<String> = vec![];
+    let exts = [".exe", ".bat", ".cmd", ".com"];
+    let mut dirs: Vec<PathBuf> = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect();
+    if let Some(root) = msys_root(shell) {
+        dirs.insert(0, root.join("usr").join("bin"));
+        dirs.insert(0, root.join("bin"));
     }
-    let mut cmd = Command::new(&shell.path);
-    if shell.is_cmd {
-        cmd.arg("/C").arg(line);
-    } else {
-        cmd.arg("-c").arg(line);
-    }
-    if let Some(path) = child_path(shell) {
-        cmd.env("PATH", path);
-    }
-    cmd.current_dir(cwd)
-        .env("TERM", "xterm-256color")
-        .env("COLORTERM", "truecolor")
-        .env("CLICOLOR", "1")
-        .env("CLICOLOR_FORCE", "1")
-        .env("FORCE_COLOR", "1")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console flashes
-    }
-    #[cfg(unix)]
-    {
-        // Its own process group, so Ctrl+C can stop the whole pipeline.
-        use std::os::unix::process::CommandExt;
-        cmd.process_group(0);
-    }
-    let mut child = match cmd.spawn() {
-        Ok(c) => c,
-        Err(e) => {
-            out(format!("termindows: cannot start {}: {e}\n", shell.path.display()));
-            return json!({ "code": 127, "ms": t0.elapsed().as_millis() as u64 });
-        }
-    };
-    if let Some(id) = run_id {
-        RUNNING.lock().unwrap().insert(id, child.id());
-    }
-    let (tx, rx) = std::sync::mpsc::channel::<String>();
-    let mut readers = vec![];
-    for stream in [child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>), child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>)].into_iter().flatten() {
-        let tx = tx.clone();
-        readers.push(std::thread::spawn(move || {
-            let mut stream = stream;
-            let mut buf = [0u8; 8192];
-            let mut pending: Vec<u8> = vec![];
-            while let Ok(n) = stream.read(&mut buf) {
-                if n == 0 {
-                    break;
+    for dir in dirs {
+        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if cfg!(windows) {
+                let low = name.to_lowercase();
+                if let Some(x) = exts.iter().find(|x| low.ends_with(*x)) {
+                    v.push(name[..name.len() - x.len()].to_string());
                 }
-                pending.extend_from_slice(&buf[..n]);
-                // Send only complete UTF-8; keep a split multi-byte character for the next read.
-                let cut = match std::str::from_utf8(&pending) {
-                    Ok(_) => pending.len(),
-                    Err(e) if e.error_len().is_none() => e.valid_up_to(),
-                    Err(_) => pending.len(),
-                };
-                let chunk: Vec<u8> = pending.drain(..cut).collect();
-                let _ = tx.send(String::from_utf8_lossy(&chunk).into_owned());
+            } else {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    if std::fs::metadata(e.path()).map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0).unwrap_or(false) {
+                        v.push(name);
+                    }
+                }
             }
-            if !pending.is_empty() {
-                let _ = tx.send(String::from_utf8_lossy(&pending).into_owned());
-            }
-        }));
+        }
     }
-    drop(tx);
-    for chunk in rx {
-        out(chunk);
-    }
-    for r in readers {
-        let _ = r.join();
-    }
-    let status = child.wait().ok();
-    let killed = run_id.map(|id| RUNNING.lock().unwrap().remove(&id) == Some(u32::MAX)).unwrap_or(false);
-    let code = if killed { 130 } else { status.and_then(|s| s.code()).unwrap_or(130) };
-    json!({ "code": code, "ms": t0.elapsed().as_millis() as u64, "branch": git_branch(cwd) })
+    v.sort();
+    v.dedup();
+    v
 }
 
-/// Running commands by id → process id (`u32::MAX` once Ctrl+C stopped it).
-static RUNNING: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<u64, u32>>> = std::sync::LazyLock::new(Default::default);
-
-/// Ctrl+C: stops the command's whole process tree.
-pub fn kill(id: u64) {
-    let pid = {
-        let mut running = RUNNING.lock().unwrap();
-        match running.get_mut(&id) {
-            Some(p) if *p != u32::MAX => std::mem::replace(p, u32::MAX),
-            _ => return,
+/// The last commands of a shell history file (zsh plain or extended format, bash), oldest first.
+pub fn read_history(path: &Path, max: usize) -> Vec<String> {
+    let Ok(bytes) = std::fs::read(path) else { return vec![] };
+    // zsh "metafies" bytes 0x83..0xA2 as 0x83 followed by byte ^ 32.
+    let mut raw = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == 0x83 && i + 1 < bytes.len() {
+            raw.push(bytes[i + 1] ^ 32);
+            i += 2;
+        } else {
+            raw.push(bytes[i]);
+            i += 1;
         }
-    };
+    }
+    let text = String::from_utf8_lossy(&raw);
+    let mut out: Vec<String> = vec![];
+    let mut cont = false;
+    for line in text.lines() {
+        if cont {
+            cont = line.ends_with('\\');
+            continue;
+        }
+        if line.len() > 1 && line.starts_with('#') && line[1..].chars().all(|c| c.is_ascii_digit()) {
+            continue; // bash timestamps
+        }
+        let cmd = match line.strip_prefix(": ") {
+            Some(rest) => rest.split_once(';').map(|(_, c)| c).unwrap_or(rest),
+            None => line,
+        };
+        // Multi-line commands are skipped: the line editor holds one line.
+        cont = cmd.ends_with('\\');
+        if !cont && !cmd.trim().is_empty() {
+            out.push(cmd.to_string());
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut uniq: Vec<String> = out.into_iter().rev().filter(|c| seen.insert(c.clone())).take(max).collect();
+    uniq.reverse();
+    uniq
+}
+
+// ── Startup files ──
+
+const ZSHENV: &str = r#"# termindows: load the user's zsh startup files from their own ZDOTDIR.
+__tw_dir=$ZDOTDIR
+ZDOTDIR=${TERMINDOWS_USER_ZDOTDIR:-$HOME}
+[[ -r $ZDOTDIR/.zshenv ]] && builtin source $ZDOTDIR/.zshenv
+TERMINDOWS_USER_ZDOTDIR=$ZDOTDIR
+ZDOTDIR=$__tw_dir
+"#;
+
+const ZPROFILE: &str = r#"ZDOTDIR=$TERMINDOWS_USER_ZDOTDIR
+[[ -r $ZDOTDIR/.zprofile ]] && builtin source $ZDOTDIR/.zprofile
+TERMINDOWS_USER_ZDOTDIR=$ZDOTDIR
+ZDOTDIR=$__tw_dir
+"#;
+
+const ZSHRC: &str = r#"ZDOTDIR=$TERMINDOWS_USER_ZDOTDIR
+[[ -r $ZDOTDIR/.zshrc ]] && builtin source $ZDOTDIR/.zshrc
+TERMINDOWS_USER_ZDOTDIR=$ZDOTDIR
+ZDOTDIR=$__tw_dir
+
+# termindows shell integration: marks where each command starts and ends.
+zmodload zsh/datetime 2>/dev/null
+typeset -g __tw_t0= __tw_names= __tw_hist=
+__tw_mark() { builtin printf '\e]6973;%s\a' "$1" }
+__tw_preexec() { __tw_t0=$EPOCHREALTIME; __tw_mark C }
+__tw_precmd() {
+  local c=$? ms=-1
+  if [[ -n $__tw_t0 ]]; then
+    ms=$(( (EPOCHREALTIME - __tw_t0) * 1000 )); ms=${ms%%.*}; __tw_t0=
+  fi
+  if [[ -z $__tw_hist ]]; then __tw_hist=1; __tw_mark "H;${HISTFILE}"; fi
+  local names="${(j: :)${(k)aliases}} ${(j: :)${(k)functions}} ${(j: :)${(k)builtins}} ${(j: :)${(k)reswords}}"
+  if [[ $names != $__tw_names ]]; then __tw_names=$names; __tw_mark "N;$names"; fi
+  __tw_mark "D;$c;$ms;$HOME;$PWD"
+}
+precmd_functions=(__tw_precmd ${precmd_functions:#__tw_precmd})
+preexec_functions=(${preexec_functions:#__tw_preexec} __tw_preexec)
+"#;
+
+const ZLOGIN: &str = r#"ZDOTDIR=$TERMINDOWS_USER_ZDOTDIR
+[[ -r $ZDOTDIR/.zlogin ]] && builtin source $ZDOTDIR/.zlogin
+unset __tw_dir
+"#;
+
+const BASHRC: &str = r#"# termindows: the user's bash startup files, then the shell integration.
+[ -r ~/.bashrc ] && . ~/.bashrc
+__tw_mark() { builtin printf '\e]6973;%s\a' "$1"; }
+__tw_t0=
+__tw_names=
+__tw_hist=
+__tw_precmd() {
+  local c=$? ms=-1
+  if [ -n "$__tw_t0" ] && [ -n "$EPOCHREALTIME" ]; then
+    local now=${EPOCHREALTIME/[.,]/} t0=${__tw_t0/[.,]/}; ms=$(( (10#$now - 10#$t0) / 1000 )); __tw_t0=
+  fi
+  if [ -z "$__tw_hist" ]; then __tw_hist=1; __tw_mark "H;${HISTFILE}"; fi
+  local names; names="$(compgen -a; compgen -A function; compgen -b; compgen -k)"; names=${names//$'\n'/ }
+  if [ "$names" != "$__tw_names" ]; then __tw_names=$names; __tw_mark "N;$names"; fi
+  __tw_mark "D;$c;$ms;$HOME;$PWD"
+}
+PROMPT_COMMAND="__tw_precmd${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+trap '[ -z "$__tw_t0" ] && [ "$BASH_COMMAND" != "__tw_precmd" ] && { __tw_t0=${EPOCHREALTIME:-1}; __tw_mark C; }' DEBUG
+"#;
+
+/// Writes the startup files and returns how to start the shell: arguments and extra environment.
+pub fn launch(shell: &Shell) -> (Vec<OsString>, Vec<(OsString, OsString)>) {
+    let mut env: Vec<(OsString, OsString)> = vec![
+        ("TERM".into(), "xterm-256color".into()),
+        ("COLORTERM".into(), "truecolor".into()),
+        ("TERM_PROGRAM".into(), "termindows".into()),
+        ("TERM_PROGRAM_VERSION".into(), env!("CARGO_PKG_VERSION").into()),
+    ];
+    if cfg!(windows) && shell.kind != Kind::Other {
+        // Start in the folder we give, not in $HOME (MSYS2's login profile cds otherwise).
+        env.push(("CHERE_INVOKING".into(), "1".into()));
+        // A shell started from a GUI app does not get its own bin folders on PATH.
+        if let Some(root) = msys_root(shell) {
+            let rest = std::env::var_os("PATH").unwrap_or_default();
+            let dirs = [root.join("usr").join("bin"), root.join("bin")].into_iter().chain(std::env::split_paths(&rest));
+            if let Ok(p) = std::env::join_paths(dirs) {
+                env.push(("PATH".into(), p));
+            }
+        }
+    }
+    let dir = std::env::temp_dir().join(format!("termindows-{}", env!("CARGO_PKG_VERSION")));
+    let shell_dir = |p: &Path| -> OsString { if cfg!(windows) { msys_path(p).into() } else { p.as_os_str().to_owned() } };
+    match shell.kind {
+        Kind::Zsh => {
+            let zd = dir.join("zsh");
+            let _ = std::fs::create_dir_all(&zd);
+            for (name, body) in [(".zshenv", ZSHENV), (".zprofile", ZPROFILE), (".zshrc", ZSHRC), (".zlogin", ZLOGIN)] {
+                let _ = std::fs::write(zd.join(name), body);
+            }
+            if let Some(user) = std::env::var_os("ZDOTDIR") {
+                env.push(("TERMINDOWS_USER_ZDOTDIR".into(), user));
+            }
+            env.push(("ZDOTDIR".into(), shell_dir(&zd)));
+            (vec!["-l".into(), "-i".into()], env)
+        }
+        Kind::Bash => {
+            let bd = dir.join("bash");
+            let _ = std::fs::create_dir_all(&bd);
+            let rc = bd.join("bashrc");
+            let _ = std::fs::write(&rc, BASHRC);
+            (vec!["--rcfile".into(), shell_dir(&rc), "-i".into()], env)
+        }
+        Kind::Other => (vec![], env),
+    }
+}
+
+/// `zsh --version` and friends, for the welcome line.
+pub fn version(shell: &Shell) -> String {
+    if shell.kind == Kind::Other {
+        return shell.name.clone();
+    }
+    let mut cmd = std::process::Command::new(&shell.path);
+    cmd.arg("--version");
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).creation_flags(0x0800_0000).status();
+        cmd.creation_flags(0x0800_0000);
     }
-    #[cfg(unix)]
-    {
-        let _ = Command::new("kill").args(["-TERM", "--", &format!("-{pid}")]).status();
-    }
-}
-
-/// `C:\x` instead of `\\?\C:\x` after `canonicalize` on Windows.
-fn strip_verbatim(p: PathBuf) -> PathBuf {
-    let s = p.to_string_lossy();
-    match s.strip_prefix(r"\\?\") {
-        Some(rest) if !rest.starts_with("UNC") => PathBuf::from(rest),
-        _ => p,
-    }
+    cmd.output()
+        .ok()
+        .and_then(|o| String::from_utf8_lossy(&o.stdout).lines().next().map(|l| l.split(" (").next().unwrap_or(l).replace("GNU bash, version ", "bash ").trim().to_string()))
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| shell.name.clone())
 }

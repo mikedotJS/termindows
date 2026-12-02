@@ -1995,8 +1995,10 @@ dependencies = [
 name = "termindows"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "serde_json",
  "tao",
+ "windows-sys 0.61.2",
  "wry",
 ]
 
@@ -2012,9 +2014,14 @@ dependencies = [
  "js-sys",
  "regex",
  "serde_json",
+ "termindows-vt",
  "wasm-bindgen",
  "web-sys",
 ]
+
+[[package]]
+name = "termindows-vt"
+version = "0.1.0"
 
 [[package]]
 name = "thiserror"

@@ -1,0 +1,7 @@
+[package]
+name = "termindows-vt"
+version = "0.1.0"
+edition = "2021"
+description = "termindows: a VT/xterm terminal emulator (parser + screen), written from scratch"
+
+[dependencies]

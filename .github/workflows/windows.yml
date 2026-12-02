@@ -38,10 +38,16 @@ jobs:
           ./target/release/termindows-serve.exe . 8765 &
           sleep 2
           node tests/pixel.js http://127.0.0.1:8765 tests/out
+          node tests/terminal.js http://127.0.0.1:8765 tests/out-terminal
 
-      - name: Install zsh in MSYS2
+      - name: Install zsh and vim in MSYS2, with a .zshrc
         shell: pwsh
-        run: C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh
+        run: |
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zsh vim
+          $home2 = "C:\msys64\home\$env:USERNAME"
+          New-Item -ItemType Directory -Force -Path $home2 | Out-Null
+          Set-Content -NoNewline -Path "$home2\.zshrc" -Value "export TW_RC_LOADED=yes`nalias ll='ls -la --color=always'`ngreet() { echo `"hello from .zshrc, `$1`" }`nHISTFILE=~/.zsh_history`nSAVEHIST=1000`nHISTSIZE=1000`nsetopt inc_append_history`n"
+          Get-Content "$home2\.zshrc"
 
       - name: Run the app with the real shell
         shell: pwsh
@@ -54,4 +60,5 @@ jobs:
           path: |
             shots/
             tests/out/
+            tests/out-terminal/
           if-no-files-found: ignore

@@ -44,13 +44,30 @@ impl App {
             return;
         }
         dom::set_hidden(&id("out"), false);
-        dom::set_hidden(&id("live"), false);
         dom::set_hidden(&id("ccv"), true);
+        if self.screen_mode(sid) {
+            // Full-screen program (or a shell without integration): the terminal screen itself.
+            dom::set_hidden(&id("live"), true);
+            dom::set_html(&id("out"), &self.screen_html(sid));
+            self.render_tabs();
+            self.render_status();
+            self.sync_term_sizes();
+            return;
+        }
+        let busy = self.busy(sid);
+        dom::set_hidden(&id("live"), busy);
         let s = self.sess(sid);
         let html = format!("{}{}", s.motd, s.blocks.iter().map(App::block_html).collect::<String>());
         dom::set_html(&id("out"), &html);
-        self.render_live();
+        if busy {
+            self.render_status();
+            let term = id("term");
+            term.set_scroll_top(term.scroll_height());
+        } else {
+            self.render_live();
+        }
         self.render_tabs();
+        self.sync_term_sizes();
     }
 
     pub fn render_live(&mut self) {

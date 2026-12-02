@@ -471,3 +471,4 @@ input.ctl.num{width:120px;font-variant-numeric:tabular-nums}
 :root.app .area{padding:0}
 :root.app .win{width:100%;height:100%;border-radius:0;box-shadow:none}
 :root.app .drag{-webkit-app-region:drag}
+.tscr{margin:0;padding:4px 16px 0}
