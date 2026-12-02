@@ -142,6 +142,70 @@ jobs:
             tests/out-realzsh/
           if-no-files-found: ignore
 
+  claude:
+    # The real Claude Code CLI in termindows on ConPTY, against a fake API (tests/claude.js): a
+    # prompt typed in the tab must get its reply on screen. Colours on and off, ConPTY passthrough on
+    # and off; each run leaves a byte log of the pseudo-terminal in tests/out-claude.
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: win-build
+
+      - name: Unpack the build
+        shell: bash
+        run: tar -xf win-build.tar && ls -la target/release/*.exe
+
+      - uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\ms-playwright
+          key: playwright-1.63.0-${{ runner.os }}
+
+      - name: Chromium, zsh, Claude Code
+        shell: bash
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install chromium
+          /c/msys64/usr/bin/pacman.exe -S --noconfirm --needed zsh
+          npm install -g @anthropic-ai/claude-code
+          claude --version
+          cmd //c ver
+
+      - name: Claude Code with colours
+        id: colours
+        continue-on-error: true
+        shell: bash
+        run: node tests/claude.js colours
+
+      - name: Claude Code with NO_COLOR (control)
+        id: nocolour
+        continue-on-error: true
+        shell: bash
+        run: CLAUDE_TEST_NO_COLOR=1 node tests/claude.js nocolour
+
+      - name: Claude Code with colours, ConPTY without passthrough
+        id: nopass
+        continue-on-error: true
+        shell: bash
+        run: TERMINDOWS_NO_PASSTHROUGH=1 node tests/claude.js nopassthrough
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: claude-run
+          path: tests/out-claude/
+          if-no-files-found: ignore
+
+      - name: Result
+        shell: bash
+        run: |
+          echo "colours: ${{ steps.colours.outcome }}, NO_COLOR: ${{ steps.nocolour.outcome }}, no passthrough: ${{ steps.nopass.outcome }}"
+          test "${{ steps.colours.outcome }}" = success
+
   installer:
     # The installer on a machine without zsh: MSYS2 is moved away first, so the installer has to
     # download and install MSYS2 and zsh itself. Then the installed app runs the smoke test, and

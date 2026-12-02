@@ -164,7 +164,7 @@ fn handle(msg: &Value, out: &Sender) {
             let res = pty::Pty::spawn(
                 &spawn,
                 move |data| {
-                    // TERMINDOWS_PTY_LOG=<file>: every byte the terminal receives, for debugging.
+                    // TERMINDOWS_PTY_LOG=<file>: every byte the terminal receives (and, as `<`, sends), for debugging.
                     if let Some(path) = std::env::var_os("TERMINDOWS_PTY_LOG") {
                         use std::io::Write;
                         if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
@@ -190,6 +190,12 @@ fn handle(msg: &Value, out: &Sender) {
             }
         }
         Some("write") => {
+            if let Some(path) = std::env::var_os("TERMINDOWS_PTY_LOG") {
+                use std::io::Write;
+                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                    let _ = writeln!(f, "[{sid}] < {:?}", msg["data"].as_str().unwrap_or(""));
+                }
+            }
             if let Some(p) = PTYS.lock().unwrap().get(&sid) {
                 p.write(msg["data"].as_str().unwrap_or("").as_bytes());
             }
