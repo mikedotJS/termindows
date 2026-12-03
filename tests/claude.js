@@ -127,7 +127,15 @@ const api = http.createServer((req, res) => {
   for (let i = 0; i < 60 && !ready; i++) {
     await sleep(1000);
     const t = (await screen()).slice(-2500);
-    if (/trust (this|the files in this) folder/i.test(t)) { await page.keyboard.press('ArrowDown'); await sleep(200); await page.keyboard.press('Enter'); await sleep(1500); continue; }
+    if (/trust (this|the files in this) folder/i.test(t)) {
+      // Move to "Yes" and press Enter only once the dialog shows it selected (a key sent before
+      // Claude Code listens is lost, and Enter would then pick "No, exit").
+      await page.keyboard.press('ArrowDown'); await sleep(500);
+      const sel = (await screen()).slice(-2500);
+      if (/❯\s*(\d\.\s*)?Yes, I trust/.test(sel)) { await page.keyboard.press('Enter'); await sleep(1500); }
+      else await page.keyboard.press('ArrowUp');
+      continue;
+    }
     if (/use this API key/i.test(t)) { await page.keyboard.press('ArrowUp'); await sleep(200); await page.keyboard.press('Enter'); await sleep(1500); continue; }
     if (/Press Enter to continue/i.test(t)) { await page.keyboard.press('Enter'); await sleep(1500); continue; }
     ready = /─{10,}\s*\n\s*❯/.test(t) && !/❯ \d\./.test(t);
@@ -157,10 +165,29 @@ const api = http.createServer((req, res) => {
   console.log(`${replied ? '✓' : '✗'} [${LABEL}] the reply to a prompt shows up in the tab`);
   console.log(`${errors.length ? '✗' : '✓'} [${LABEL}] no error in the page${errors.length ? ': ' + errors[0].slice(0, 500) : ''}`);
 
-  // Ctrl+C twice ends Claude Code before the shell goes away.
-  try { await page.keyboard.press('Control+c'); await sleep(300); await page.keyboard.press('Control+c'); await sleep(500); } catch {}
+  // Closing the tab while Claude Code runs ends it and everything it started (Windows: the tab's
+  // job object), and the window goes on working.
+  let closed = null;
+  const procs = () => {
+    if (!WIN) return [];
+    const r = require('child_process').spawnSync('powershell.exe', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'claude' -and $_.CommandLine -notmatch 'claude\\.js' -and $_.Name -notmatch 'powershell' } | ForEach-Object { \"$($_.ProcessId) $($_.Name)\" }"], { encoding: 'utf8' });
+    return (r.stdout || '').split(/\r?\n/).filter(Boolean);
+  };
+  try {
+    const before = procs();
+    await page.keyboard.press('Control+Shift+T'); await sleep(2500);
+    await page.keyboard.press('Control+Tab'); await sleep(800);
+    await page.keyboard.press('Control+Shift+W'); await sleep(4000);
+    const after = procs();
+    const alive = await page.evaluate(() => window.__termindowsAlive());
+    await page.keyboard.type('echo after-close-$((3*3))'); await page.keyboard.press('Enter'); await sleep(1500);
+    const typed = /after-close-9/.test(await screen());
+    closed = alive && typed && (!WIN || after.length === 0);
+    console.log(`[${LABEL}] Claude Code processes before closing the tab: ${before.length}, after: ${after.length}${after.length ? ' (' + after.join(', ') + ')' : ''}; window alive ${alive}, typing works ${typed}`);
+  } catch (e) { console.log(`[${LABEL}] closing the tab: ${e.message}`); closed = false; }
+  if (replied) console.log(`${closed ? '✓' : '✗'} [${LABEL}] closing the tab ends Claude Code, the window goes on`);
   await browser.close();
   serve.kill();
   api.close();
-  process.exit(replied && !errors.length ? 0 : 1);
+  process.exit(replied && !errors.length && closed !== false ? 0 : 1);
 })();

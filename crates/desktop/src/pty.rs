@@ -171,9 +171,10 @@ mod sys {
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
     use windows_sys::Win32::System::Console::{ClosePseudoConsole, CreatePseudoConsole, ResizePseudoConsole, COORD, HPCON};
     use windows_sys::Win32::System::Pipes::CreatePipe;
+    use windows_sys::Win32::System::JobObjects::{AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject, TerminateJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE};
     use windows_sys::Win32::System::Threading::{
-        CreateProcessW, DeleteProcThreadAttributeList, GetExitCodeProcess, InitializeProcThreadAttributeList, TerminateProcess, UpdateProcThreadAttribute, WaitForSingleObject, CREATE_UNICODE_ENVIRONMENT, EXTENDED_STARTUPINFO_PRESENT,
-        INFINITE, LPPROC_THREAD_ATTRIBUTE_LIST, PROCESS_INFORMATION, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, STARTF_USESTDHANDLES, STARTUPINFOEXW,
+        CreateProcessW, DeleteProcThreadAttributeList, GetExitCodeProcess, InitializeProcThreadAttributeList, ResumeThread, TerminateProcess, UpdateProcThreadAttribute, WaitForSingleObject, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT,
+        EXTENDED_STARTUPINFO_PRESENT, INFINITE, LPPROC_THREAD_ATTRIBUTE_LIST, PROCESS_INFORMATION, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, STARTF_USESTDHANDLES, STARTUPINFOEXW,
     };
 
     /// Raw handles shared between threads; ConPTY handles are thread-safe.
@@ -185,6 +186,16 @@ mod sys {
     pub struct Handle {
         hpc: std::sync::Arc<std::sync::Mutex<Option<HpcBox>>>,
         process: H,
+        /// Every process the shell starts (Claude Code and what it runs) is in this job, so
+        /// closing the tab ends all of them; and so does the app going away (kill on close).
+        job: Option<H>,
+    }
+    impl Drop for Handle {
+        fn drop(&mut self) {
+            if let Some(j) = self.job {
+                unsafe { CloseHandle(j.0) };
+            }
+        }
     }
     struct HpcBox(HPCON);
     unsafe impl Send for HpcBox {}
@@ -279,13 +290,14 @@ mod sys {
             env.push(0);
             let cwd = wide(sp.cwd.as_os_str());
             let mut pi: PROCESS_INFORMATION = std::mem::zeroed();
+            // Started suspended, so it is in its job before it can start anything.
             let ok = CreateProcessW(
                 std::ptr::null(),
                 cmdline.as_mut_ptr(),
                 std::ptr::null(),
                 std::ptr::null(),
                 0,
-                EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
+                EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED,
                 env.as_ptr() as *const c_void,
                 cwd.as_ptr(),
                 &si.StartupInfo,
@@ -297,6 +309,21 @@ mod sys {
                 ClosePseudoConsole(hpc);
                 return Err(e);
             }
+            let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            let job = if job.is_null() {
+                None
+            } else {
+                let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+                info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info as *const _ as *const c_void, std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32);
+                if AssignProcessToJobObject(job, pi.hProcess) == 0 {
+                    CloseHandle(job);
+                    None
+                } else {
+                    Some(H(job))
+                }
+            };
+            ResumeThread(pi.hThread);
             CloseHandle(pi.hThread);
             let reader = File::from_raw_handle(out_r as _);
             let writer = File::from_raw_handle(in_w as _);
@@ -309,13 +336,15 @@ mod sys {
                 if WaitForSingleObject(p.0, INFINITE) == WAIT_OBJECT_0 {
                     GetExitCodeProcess(p.0, &mut code);
                 }
-                // Closing the pseudo console ends the output pipe, so the reader finishes.
-                if let Some(h) = hpc2.lock().unwrap().take() {
+                // Closing the pseudo console ends the output pipe, so the reader finishes. It can
+                // take a while (it waits for conhost): never while holding the lock resize takes.
+                let h = hpc2.lock().unwrap().take();
+                if let Some(h) = h {
                     ClosePseudoConsole(h.0);
                 }
                 code as i32
             });
-            Ok((Handle { hpc, process }, Box::new(reader), Box::new(writer), waiter))
+            Ok((Handle { hpc, process, job }, Box::new(reader), Box::new(writer), waiter))
         }
     }
 
@@ -327,7 +356,17 @@ mod sys {
         }
     }
 
+    /// Ends the shell and everything it started.
     pub fn kill(h: &Handle) {
-        unsafe { TerminateProcess(h.process.0, 1) };
+        unsafe {
+            match h.job {
+                Some(j) => {
+                    TerminateJobObject(j.0, 1);
+                }
+                None => {
+                    TerminateProcess(h.process.0, 1);
+                }
+            }
+        }
     }
 }

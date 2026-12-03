@@ -10,7 +10,7 @@ use std::sync::Arc;
 pub type Sender = Arc<dyn Fn(String) + Send + Sync>;
 
 /// The panes' pseudo-terminals, by session id.
-pub static PTYS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<u64, pty::Pty>>> = std::sync::LazyLock::new(Default::default);
+pub static PTYS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<u64, std::sync::Arc<pty::Pty>>>> = std::sync::LazyLock::new(Default::default);
 static SHELL: std::sync::LazyLock<shell::Shell> = std::sync::LazyLock::new(shell::find_shell);
 
 /// JSON messages from the page:
@@ -225,7 +225,7 @@ fn handle(msg: &Value, out: &Sender) {
             );
             match res {
                 Ok(p) => {
-                    PTYS.lock().unwrap().insert(sid, p);
+                    PTYS.lock().unwrap().insert(sid, std::sync::Arc::new(p));
                 }
                 Err(e) => {
                     send(proxy, json!({ "t": "pty", "sid": sid, "data": format!("termindows: cannot start {}: {e}\r\n", sh.path.display()) }));
@@ -250,18 +250,24 @@ fn handle(msg: &Value, out: &Sender) {
                 None => mask(data),
             };
             remember(sid, true, &shown);
-            if let Some(p) = PTYS.lock().unwrap().get(&sid) {
+            let p = PTYS.lock().unwrap().get(&sid).cloned();
+            if let Some(p) = p {
                 p.write(msg["data"].as_str().unwrap_or("").as_bytes());
             }
         }
         Some("resize") => {
-            if let Some(p) = PTYS.lock().unwrap().get(&sid) {
+            // Never holding the terminals' lock while ConPTY works.
+            let p = PTYS.lock().unwrap().get(&sid).cloned();
+            if let Some(p) = p {
                 p.resize(msg["rows"].as_u64().unwrap_or(24) as u16, msg["cols"].as_u64().unwrap_or(80) as u16);
             }
         }
         Some("close") => {
-            if let Some(p) = PTYS.lock().unwrap().remove(&sid) {
-                p.kill();
+            // Off the host's thread, and without holding the terminals' lock: ending a program
+            // and its pseudo console may take a moment, and keys for the other tabs go on.
+            let p = PTYS.lock().unwrap().remove(&sid);
+            if let Some(p) = p {
+                std::thread::spawn(move || p.kill());
             }
         }
         Some("place") => {
@@ -283,7 +289,8 @@ fn handle(msg: &Value, out: &Sender) {
 
 /// Ends every shell (the window is closing).
 pub fn kill_all() {
-    for (_, p) in PTYS.lock().unwrap().drain() {
+    let all: Vec<_> = PTYS.lock().unwrap().drain().map(|(_, p)| p).collect();
+    for p in all {
         p.kill();
     }
 }
